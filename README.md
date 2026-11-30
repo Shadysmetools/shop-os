@@ -126,7 +126,11 @@ To re-run one database by hand: Actions → Deploy database → Run workflow, **
 
 Vercel puts the new code live at the same time, so a migration must work with the code that is already running: add a column first, use it in a later PR, remove old things last. A PR that adds a migration is tested against local Supabase in CI; its preview only sees the new tables after the merge.
 
-Setup (repo admin): GitHub environments `staging` and `production`, each with the secret `SUPABASE_ACCESS_TOKEN` and the variable `SUPABASE_PROJECT_REF`, **Deployment branches: `main` only** (otherwise a workflow on any branch could read the token), and a required reviewer on `production`. The token is the mentor's, from the account that owns the Supabase org.
+Setup (repo admin): GitHub environments `staging` and `production`, each with the secret `SUPABASE_DB_URL`, **Deployment branches: `main` only** (otherwise a workflow on any branch could read it), and a required reviewer on `production`.
+
+`SUPABASE_DB_URL` is that project's **Session pooler** connection string (Supabase dashboard → Connect → Session pooler), with the database password filled in (URL-encode special characters). Why the pooler: GitHub runners only have IPv4, and the direct database address is IPv6 only. Different value per environment, never in chat or code.
+
+To rotate it (if it leaks, or someone leaves): reset the database password in Supabase (Project Settings → Database), then update `SUPABASE_DB_URL` in that GitHub environment and re-run **Deploy database** on `main` to check it.
 
 ### Vercel environment variables
 
