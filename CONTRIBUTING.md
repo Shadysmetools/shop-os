@@ -34,9 +34,8 @@ Staging is an **environment**, not a branch:
 
 | Environment | What runs there | How code gets there |
 |---|---|---|
-| Preview | The Vercel preview deploy of one PR | Automatic on every push to a PR |
-| Staging | Vercel staging env + the `shop-os-staging` Supabase project | Automatic after a merge to `main` |
-| Production | Vercel production + the `shop-os-prod` Supabase project | Promoted from `main` after staging looks good |
+| Preview (staging) | The Vercel preview deploy of one PR + the `shop-os-staging` Supabase project | Automatic on every push to a PR |
+| Production | Vercel production + the `shop-os-prod` Supabase project | Automatic on every merge to `main`. Migrations wait for the mentor's approval (see README, Environments) |
 
 Why: one developer, small PRs and a preview per PR. A staging branch would only add merge work.
 

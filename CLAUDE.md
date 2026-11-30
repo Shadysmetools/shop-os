@@ -77,7 +77,7 @@ scripts/board.mjs     Ticket board CLI
 - Conventional commits: `feat(sales): reserve stock on order confirm`.
 - PRs stay small (under about 400 lines), say `Closes #<issue>` (or `Part of #<issue>` if the ticket isn't finished yet), and need green CI.
 - CI (`.github/workflows/ci.yml`) runs `pnpm lint`, `format:check`, `typecheck`, `test` and `build` on Node from `.nvmrc`, plus `test:db` and `test:e2e` against local Supabase. Run them locally before pushing.
-- Hosted databases change only through `.github/workflows/deploy-db.yml` (staging after a merge to `main`, production by hand). Environments are in the README.
+- Hosted databases change only through `.github/workflows/deploy-db.yml` (after a merge to `main`: staging, then production once the mentor approves). Migrations must work with the code already running. Environments are in the README.
 - Write tests first for business rules. Never commit to `main`.
 - Khaled must be able to explain every line. Explain what you write; do not hide changes.
 - Only the mentor moves a ticket to Done. Details in `CONTRIBUTING.md`.

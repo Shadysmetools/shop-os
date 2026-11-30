@@ -98,24 +98,34 @@ pnpm build         # production build
 
 ## Environments
 
-Staging is an environment, not a branch. Every PR goes to `main` (see [CONTRIBUTING.md](CONTRIBUTING.md#branch-flow-and-environments)).
+Staging is an environment, not a branch. Every PR goes to `main` (see [CONTRIBUTING.md](CONTRIBUTING.md#branch-flow-and-environments)). Vercel (Hobby plan, owned by the mentor) has two environments:
 
-| Name | URL | Database | Who deploys |
-|---|---|---|---|
-| Local | http://localhost:3000 | Supabase in Docker (`pnpm db:start`) | You, on your laptop |
-| Preview | Vercel preview link on each PR | `shop-os-staging` | Vercel, on every push to a PR |
-| Staging | Vercel staging URL (added when Vercel is linked) | `shop-os-staging` | Vercel app + the **Deploy database** workflow, automatic after a merge to `main` |
-| Production | Vercel production URL (added when Vercel is linked) | `shop-os-prod` | The mentor: run **Deploy database** with target `production` first, then promote in Vercel (new code must never run on an old schema) |
+| Name | URL | Database | `APP_ENV` | Who deploys |
+|---|---|---|---|---|
+| Local | http://localhost:3000 | Supabase in Docker (`pnpm db:start`) | (empty, shows `development`) | You, on your laptop |
+| Preview (staging) | Vercel preview link on each PR | `shop-os-staging` | `staging` | Vercel, on every push to a PR |
+| Production | Vercel production URL (added after the first deploy) | `shop-os-prod` | `production` | Vercel, on every merge to `main` |
 
 Check any deploy at `/api/health`. It answers `{ "status": "ok", "env": "staging", "commit": "abc1234" }`.
 
-Migrations reach hosted databases only through `.github/workflows/deploy-db.yml`, never by hand. It needs one GitHub environment per target (`staging`, `production`), each with the secret `SUPABASE_ACCESS_TOKEN` and the variable `SUPABASE_PROJECT_REF`. Set **Deployment branches** to `main` only on both (otherwise a workflow on any branch could read the token), and add a required reviewer on `production`.
+### Database migrations
 
-On staging, the app and the migration go out at the same time, so write migrations that old code still works with: add a column first, use it in a later PR, remove old ones last.
+Migrations reach hosted databases only through the **Deploy database** workflow (`.github/workflows/deploy-db.yml`), never by hand. After a merge to `main` that adds a migration:
 
-Vercel environment variables (names from `.env.example`):
+1. `shop-os-staging` is migrated automatically.
+2. `shop-os-prod` waits for the mentor's approval in the Actions tab, then is migrated.
 
-| Variable | Preview and Staging | Production | Browser can see it? |
+To re-run one database by hand: Actions → Deploy database → Run workflow, **on `main`**. On any other branch both jobs are skipped (shown grey), so nothing was deployed.
+
+Vercel puts the new code live at the same time, so a migration must work with the code that is already running: add a column first, use it in a later PR, remove old things last. A PR that adds a migration is tested against local Supabase in CI; its preview only sees the new tables after the merge.
+
+Setup (repo admin): GitHub environments `staging` and `production`, each with the secret `SUPABASE_ACCESS_TOKEN` and the variable `SUPABASE_PROJECT_REF`, **Deployment branches: `main` only** (otherwise a workflow on any branch could read the token), and a required reviewer on `production`. The token is the mentor's, from the account that owns the Supabase org.
+
+### Vercel environment variables
+
+Names from `.env.example`:
+
+| Variable | Preview | Production | Browser can see it? |
 |---|---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | `shop-os-staging` URL | `shop-os-prod` URL | Yes |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `shop-os-staging` publishable key | `shop-os-prod` publishable key | Yes (RLS protects the data) |
