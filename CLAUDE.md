@@ -72,7 +72,7 @@ scripts/board.mjs     Ticket board CLI
 
 ## Hard rules
 
-1. **Every business table has `shop_id uuid not null references shops(id)` and RLS enabled**, with policies that use `current_shop_id()`. Add the table to the cross-tenant test. See `docs/adr/0002-multi-tenancy-rls.md`.
+1. **Every business table has `shop_id uuid not null references shops(id)` and RLS enabled.** `shops` and `shop_members` use `private.is_member(shop_id)` ("do I belong to this shop?"). Business tables (products, sales...) use `current_shop_id()` ("the shop I'm working in now") once `profiles` exists. Writes start closed. Add the table to the cross-tenant test. See `docs/adr/0002-multi-tenancy-rls.md`.
 2. **Never commit secrets.** No API keys, Supabase keys, Telegram tokens or Paymob keys in code, commits, logs or screenshots. Secrets live in `.env.local` (git-ignored), Vercel settings and GitHub Actions secrets. `.env.example` has names only, no values.
 3. **No `service_role` key in browser code.** It skips RLS. Use it only in the reviewed server-side allow list (invite accept, Paymob webhook, Telegram webhook, cron jobs).
 4. **Money is an integer in piastres** (12.50 EGP = 1250). All money math lives in `src/lib/pricing.ts`. Never compute totals in two places.

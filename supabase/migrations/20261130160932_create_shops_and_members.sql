@@ -13,8 +13,8 @@ create table public.shops (
   logo_url text,
   currency text not null default 'EGP' check (currency ~ '^[A-Z]{3}$'),
   language text not null default 'ar' check (language in ('ar', 'en')),
-  phone text,
-  address text,
+  phone text check (length(phone) <= 20),
+  address text check (length(address) <= 200),
   plan text not null default 'free' check (plan in ('free', 'basic', 'pro')),
   created_at timestamptz not null default now()
 );

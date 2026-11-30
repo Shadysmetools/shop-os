@@ -178,3 +178,27 @@ describe("a removed member loses access at once", () => {
     expect(after.body).toEqual([]);
   });
 });
+
+describe("shop details have length limits (the database's last defence)", () => {
+  it("10. refuses a phone over 20 characters or an address over 200", async () => {
+    const longPhone = await asAdmin("POST", "shops", {
+      name: `Limits ${run}`,
+      phone: "0".repeat(21),
+    });
+    expect(longPhone.status).toBe(400);
+
+    const longAddress = await asAdmin("POST", "shops", {
+      name: `Limits ${run}`,
+      address: "a".repeat(201),
+    });
+    expect(longAddress.status).toBe(400);
+
+    const okay = await asAdmin("POST", "shops", {
+      name: `Limits ${run}`,
+      phone: "0".repeat(20),
+      address: "a".repeat(200),
+    });
+    expect(okay.status).toBe(201);
+    await asAdmin("DELETE", `shops?id=eq.${rowsOf(okay)[0]?.id}`);
+  });
+});
