@@ -53,6 +53,48 @@ create policy products_select on products
 
 This is a starting point, not final code. Write tests before you trust it.
 
+## The policy pattern (T-ACC-2)
+
+Built in `supabase/migrations/20261130160932_create_shops_and_members.sql` and tested in `src/lib/shops-rls.db.test.ts`.
+
+**Two helpers, two questions:**
+
+| Helper | Question it answers | Used by |
+|---|---|---|
+| `private.is_member(shop_id)` | "Does the logged-in user belong to this shop?" | `shops` and `shop_members`. A user in two shops must see both (shop switcher, ACC-7). |
+| `current_shop_id()` (later, with `profiles`) | "Which shop is the user working in right now?" | Business tables (products, sales...), so you only see the shop you picked. |
+
+**`is_member` is written like this, and every rule matters:**
+
+```sql
+create function private.is_member(p_shop_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.shop_members m
+    where m.shop_id = p_shop_id and m.user_id = (select auth.uid())
+  );
+$$;
+```
+
+- `security definer`: its own read of `shop_members` skips RLS. Without it, the `shop_members` policy calls `is_member`, which reads `shop_members`, which runs the policy again. We saw the result: `stack depth limit exceeded`. It is safe because it only checks the current user (`auth.uid()`).
+- `private` schema: the API only exposes `public`, so nobody can call it over HTTP. Execute is granted to `authenticated` only.
+- `search_path = ''` and full names (`public.shop_members`): a look-alike table in another schema can't be used instead.
+- `(select auth.uid())`: evaluated once per query, not once per row.
+
+**Every tenant table then gets:**
+
+```sql
+alter table <t> enable row level security;
+revoke all on <t> from anon;                                   -- no anonymous reading
+revoke truncate, references, trigger on <t> from authenticated; -- TRUNCATE ignores RLS
+create policy <t>_select_if_member on <t>
+  for select to authenticated using (private.is_member(shop_id));
+```
+
+**Writes start closed.** With RLS, no policy means nobody can write. Each ticket adds only the write it needs, with its role check (`has_role`, T-ACC-5). Creating a shop and its owner membership happens in one `security definer` function (T-ACC-3), so it is all or nothing.
+
+**Proof the tests bite:** with the policies changed to `using (true)`, 7 of the 12 RLS tests fail (every read test). Anonymous and write tests stay green because separate locks (revoked grants, no write policies) still hold.
+
 ## Consequences
 
 **Good**

@@ -85,6 +85,13 @@ Local database:
 
 Supabase Studio (a web view of the local database) is at http://127.0.0.1:54323.
 
+`pnpm db:reset` also loads two demo shops (local only, never staging or production). In Studio's Table editor, "impersonate user" one of them to see RLS at work: each owner sees only their own shop.
+
+| Demo login | Password | Shop |
+|---|---|---|
+| `ahmed@demo.shop-os.test` | `demo-password-ahmed` | Ahmed Mobile |
+| `mona@demo.shop-os.test` | `demo-password-mona` | Mona Beauty |
+
 Checks:
 
 ```bash

@@ -1,0 +1,99 @@
+// Helpers for database tests (*.db.test.ts) against the LOCAL Supabase
+// (`pnpm db:start`). They talk to the same HTTP API the browser will use, so a
+// test sees exactly what a real user would see.
+//
+// The secret key appears here only to set up and clean up test data. It skips
+// RLS, so it must never be used in app or browser code (CLAUDE.md rule 3).
+
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
+const secretKey = process.env.SUPABASE_SECRET_KEY!;
+
+export type TestUser = { id: string; email: string; token: string };
+export type ApiResult = { status: number; body: unknown };
+
+async function call(path: string, init: RequestInit): Promise<ApiResult> {
+  const res = await fetch(`${url}${path}`, init);
+  const text = await res.text();
+  try {
+    return { status: res.status, body: text ? JSON.parse(text) : null };
+  } catch {
+    // Not JSON (for example an HTML error page): keep the text so the failing
+    // test shows what really came back.
+    return { status: res.status, body: text };
+  }
+}
+
+function headers(key: string, token?: string, extra: HeadersInit = {}) {
+  return {
+    apikey: key,
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...extra,
+  };
+}
+
+/** Creates a confirmed user with a random password and signs them in. */
+export async function createUser(email: string): Promise<TestUser> {
+  const password = crypto.randomUUID();
+  const created = await call("/auth/v1/admin/users", {
+    method: "POST",
+    headers: headers(secretKey),
+    body: JSON.stringify({ email, password, email_confirm: true }),
+  });
+  if (created.status !== 200)
+    throw new Error(`createUser: ${JSON.stringify(created)}`);
+
+  const login = await call("/auth/v1/token?grant_type=password", {
+    method: "POST",
+    headers: headers(publishableKey),
+    body: JSON.stringify({ email, password }),
+  });
+  if (login.status !== 200) throw new Error(`signIn: ${JSON.stringify(login)}`);
+
+  const { access_token } = login.body as { access_token: string };
+  return {
+    id: (created.body as { id: string }).id,
+    email,
+    token: access_token,
+  };
+}
+
+export async function deleteUser(id: string) {
+  await call(`/auth/v1/admin/users/${id}`, {
+    method: "DELETE",
+    headers: headers(secretKey),
+  });
+}
+
+type Method = "GET" | "POST" | "PATCH" | "DELETE";
+
+/** Calls the REST API (/rest/v1/...) as a signed-in user, or as an anonymous visitor. */
+export function asUser(
+  user: TestUser | null,
+  method: Method,
+  path: string,
+  body?: unknown,
+) {
+  return call(`/rest/v1/${path}`, {
+    method,
+    headers: headers(publishableKey, user?.token, {
+      Prefer: "return=representation",
+    }),
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+/** Same call with the secret key: skips RLS. Only for test setup and checks. */
+export function asAdmin(method: Method, path: string, body?: unknown) {
+  return call(`/rest/v1/${path}`, {
+    method,
+    headers: headers(secretKey, undefined, { Prefer: "return=representation" }),
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+/** The rows of a 200 response, or [] when the database refused to answer. */
+export function rowsOf(result: ApiResult): Record<string, unknown>[] {
+  return result.status === 200 && Array.isArray(result.body) ? result.body : [];
+}

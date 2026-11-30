@@ -1,5 +1,57 @@
--- Sample data loaded after every `supabase db reset` (local only, never staging or prod).
--- The demo shop and its products come in T-ACC-2, when the shops table exists.
+-- Sample data loaded after every `pnpm db:reset`.
+-- LOCAL ONLY: `supabase db push` (the Deploy database workflow) never sends
+-- this file, so none of it reaches staging or production.
 
 insert into public.schema_check (note)
 values ('seed loaded');
+
+-- Two demo shops, so you can see RLS at work (Studio → Table editor →
+-- "impersonate user"): each owner sees only their own shop.
+--
+-- Demo logins (local test accounts, not real people):
+--   ahmed@demo.shop-os.test  / demo-password-ahmed   → Ahmed Mobile
+--   mona@demo.shop-os.test   / demo-password-mona    → Mona Beauty
+-- Products and sales come with their own tickets (SO-M2, SO-M4).
+
+-- Demo users, inserted straight into Supabase Auth's table. The empty-string
+-- token columns are required: Supabase Auth cannot read NULL there.
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change, email_change_token_new
+)
+values
+  (
+    '00000000-0000-0000-0000-000000000000', 'a0000000-0000-4000-8000-000000000001',
+    'authenticated', 'authenticated', 'ahmed@demo.shop-os.test',
+    extensions.crypt('demo-password-ahmed', extensions.gen_salt('bf')), now(),
+    '{"provider":"email","providers":["email"]}', '{"full_name":"Ahmed (demo)"}',
+    now(), now(), '', '', '', ''
+  ),
+  (
+    '00000000-0000-0000-0000-000000000000', 'b0000000-0000-4000-8000-000000000002',
+    'authenticated', 'authenticated', 'mona@demo.shop-os.test',
+    extensions.crypt('demo-password-mona', extensions.gen_salt('bf')), now(),
+    '{"provider":"email","providers":["email"]}', '{"full_name":"Mona (demo)"}',
+    now(), now(), '', '', '', ''
+  );
+
+-- Supabase Auth also needs an "email" identity per user to allow email login.
+insert into auth.identities (
+  id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at
+)
+select gen_random_uuid(), u.id, u.id::text, 'email',
+       jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true),
+       now(), now(), now()
+from auth.users u
+where u.email like '%@demo.shop-os.test';
+
+insert into public.shops (id, name, phone, address)
+values
+  ('5a000000-0000-4000-8000-00000000000a', 'Ahmed Mobile', '01000000001', 'Cairo, Downtown'),
+  ('5b000000-0000-4000-8000-00000000000b', 'Mona Beauty', '01000000002', 'Giza, Dokki');
+
+insert into public.shop_members (shop_id, user_id, role)
+values
+  ('5a000000-0000-4000-8000-00000000000a', 'a0000000-0000-4000-8000-000000000001', 'owner'),
+  ('5b000000-0000-4000-8000-00000000000b', 'b0000000-0000-4000-8000-000000000002', 'owner');
