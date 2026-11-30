@@ -10,8 +10,8 @@
 # the old code too (add first, use later, remove last; see README).
 #
 # Each GitHub environment (staging, production) has the secret
-# SUPABASE_ACCESS_TOKEN and the variable SUPABASE_PROJECT_REF, and allows the
-# main branch only. The seed (supabase/seed.sql) is never sent.
+# SUPABASE_DB_URL (that project's Session pooler connection string, IPv4) and
+# allows the main branch only. The seed (supabase/seed.sql) is never sent.
 name: Deploy database
 
 on:
@@ -50,8 +50,7 @@ jobs:
     timeout-minutes: 10
     environment: staging
     env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
       - name: Check out the code
         uses: actions/checkout@v5
@@ -69,8 +68,7 @@ jobs:
     # Waits here until the required reviewer approves the deployment.
     environment: production
     env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
       - name: Check out the code
         uses: actions/checkout@v5
