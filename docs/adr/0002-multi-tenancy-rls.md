@@ -110,4 +110,6 @@ create policy <t>_select_if_member on <t>
 
 ## Rules for reviewers
 
-A PR that adds a table must show: the `shop_id` column, `enable row level security`, the policies, and the table appearing in the cross-tenant test output.
+A PR that adds a table must show: the `shop_id` column, `enable row level security`, the policies, demo rows for **both** demo shops in `supabase/seed.sql`, and the table appearing in the `pnpm test:rls` output.
+
+**How the tests enforce this (T-ACC-4):** `supabase/tests/rls_enabled.test.sql` fails and names any `public` table without RLS. `supabase/tests/cross_tenant.test.sql` finds every table with a `shop_id` column by itself and, logged in as the demo owner of shop A (role `authenticated` + his id in `request.jwt.claims`, never the service role), checks that he sees his own rows, sees none of shop B's, and cannot insert, update or delete shop B's rows. It also fails if a table has no seed rows for both shops, because a read test on an empty table proves nothing. Both run in CI on every PR.

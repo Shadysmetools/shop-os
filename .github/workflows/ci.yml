@@ -97,6 +97,11 @@ jobs:
       - name: Database tests
         run: pnpm test:db
 
+      # T-ACC-4: every public table has RLS, and shop A's user can't read or
+      # write shop B's rows in any shop_id table (supabase/tests/*.sql).
+      - name: RLS gate and cross-tenant tests (pgTAP)
+        run: pnpm test:rls
+
       # Downloads Chromium plus the Linux libraries it needs.
       - name: Install Playwright browser
         run: pnpm exec playwright install --with-deps chromium
