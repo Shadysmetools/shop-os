@@ -56,3 +56,66 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  e2e:
+    # Runs in parallel with the checks above, on its own fresh machine.
+    name: E2E tests (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: true
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v5
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Local Supabase in Docker (Docker is preinstalled on ubuntu-latest).
+      # Applies every migration, then writes the local keys to .env.local
+      # so the build, the e2e tests and the RLS tests all talk to it.
+      - name: Start local Supabase
+        run: |
+          pnpm db:start -x studio,imgproxy,inbucket,edge-runtime,logflare,vector,supavisor
+          eval "$(pnpm exec supabase status -o env)"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${PUBLISHABLE_KEY:-$ANON_KEY}"
+            echo "SUPABASE_SECRET_KEY=${SECRET_KEY:-$SERVICE_ROLE_KEY}"
+          } > .env.local
+
+      # RLS tests against the real local database (T-FND-3 follow-up).
+      - name: Database tests
+        run: pnpm test:db
+
+      # Downloads Chromium plus the Linux libraries it needs.
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      # Playwright starts this production build with `pnpm start` (see playwright.config.ts).
+      - name: Build
+        run: pnpm build
+
+      - name: E2E tests
+        run: pnpm test:e2e
+
+      # Only when a test failed: the HTML report and the trace files (a replay of each
+      # failed test) are attached to the run, under "Artifacts" on its summary page.
+      - name: Upload Playwright report and traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
