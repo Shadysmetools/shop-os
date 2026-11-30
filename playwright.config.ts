@@ -1,4 +1,10 @@
+import { existsSync } from "node:fs";
+
 import { defineConfig, devices } from "@playwright/test";
+
+// Some tests set up users with the local Supabase keys from .env.local
+// (CI writes that file right after `pnpm db:start`).
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
 const isCI = !!process.env.CI;
 const port = 3000;

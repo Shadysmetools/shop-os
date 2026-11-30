@@ -93,6 +93,8 @@ create policy <t>_select_if_member on <t>
 
 **Writes start closed.** With RLS, no policy means nobody can write. Each ticket adds only the write it needs, with its role check (`has_role`, T-ACC-5). Creating a shop and its owner membership happens in one `security definer` trigger on `auth.users`, `private.handle_new_user()` (T-ACC-3). It runs in the same transaction as the new user, so a failure leaves no user, shop or membership. It takes the owner from `new.id`, never from the request, and replaces constraint errors with a plain message so table names never reach the browser.
 
+**Roles (T-ACC-5).** `private.has_role(shop_id, roles text[])` is `is_member` plus a role check, with the same safety rules. Write policies use it, for example `shop_members` update and delete: `using (private.has_role(shop_id, '{owner}'))`. Column grants limit what an update may touch (on `shop_members`, only `role`). A `before update or delete` trigger keeps at least one owner per shop. The app reads the same rules from one map, `can(role, action)` in `src/lib/permissions.ts`: it hides menu items and refuses on the server, and the database is the final check.
+
 **Proof the tests bite:** with the policies changed to `using (true)`, 7 of the 12 RLS tests fail (every read test). Anonymous and write tests stay green because separate locks (revoked grants, no write policies) still hold.
 
 ## Consequences
