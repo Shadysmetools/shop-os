@@ -51,6 +51,7 @@ src/lib/              Plain TypeScript logic: repositories, pricing, patterns. N
 src/lib/pricing.ts    The only place for money math (from SO-M4)
 src/**/*.test.ts      Vitest unit tests, next to the code they test
 src/**/*.db.test.ts   Tests against the local database (pnpm test:db)
+src/test/             Test helpers: local-supabase.ts (create users, call the API as a user)
 messages/ar.json      Arabic UI text (next-intl). Same keys as en.json, a unit test checks it.
 messages/en.json      English UI text
 e2e/                  Playwright tests (smoke, language switch)

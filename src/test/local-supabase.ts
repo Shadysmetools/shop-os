@@ -15,7 +15,13 @@ export type ApiResult = { status: number; body: unknown };
 async function call(path: string, init: RequestInit): Promise<ApiResult> {
   const res = await fetch(`${url}${path}`, init);
   const text = await res.text();
-  return { status: res.status, body: text ? JSON.parse(text) : null };
+  try {
+    return { status: res.status, body: text ? JSON.parse(text) : null };
+  } catch {
+    // Not JSON (for example an HTML error page): keep the text so the failing
+    // test shows what really came back.
+    return { status: res.status, body: text };
+  }
 }
 
 function headers(key: string, token?: string, extra: HeadersInit = {}) {

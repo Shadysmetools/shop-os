@@ -147,6 +147,14 @@ describe("no writes yet (later tickets open them one by one)", () => {
     );
     expect(rowsOf(karimRow)).toEqual([{ role: "cashier" }]);
   });
+
+  it("7d. Ahmed cannot rename or delete even his own shop yet (T-ACC-7)", async () => {
+    await asUser(ahmed, "PATCH", `shops?id=eq.${shopA}`, { name: "Renamed" });
+    await asUser(ahmed, "DELETE", `shops?id=eq.${shopA}`);
+
+    const shopRow = await asAdmin("GET", `shops?select=name&id=eq.${shopA}`);
+    expect(rowsOf(shopRow)).toEqual([{ name: `Ahmed Mobile ${run}` }]);
+  });
 });
 
 describe("the is_member helper", () => {
