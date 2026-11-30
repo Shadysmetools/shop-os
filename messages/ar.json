@@ -12,5 +12,42 @@
     "label": "اللغة",
     "ar": "العربية",
     "en": "English"
+  },
+  "Auth": {
+    "signUpTitle": "أنشئ محلك",
+    "signUpSubtitle": "مجاناً. في أقل من دقيقة.",
+    "logInTitle": "تسجيل الدخول",
+    "fullName": "الاسم الكامل",
+    "shopName": "اسم المحل",
+    "email": "البريد الإلكتروني",
+    "password": "كلمة المرور",
+    "passwordHint": "8 حروف على الأقل",
+    "signUpButton": "أنشئ محلي",
+    "logInButton": "دخول",
+    "haveAccount": "عندك حساب؟",
+    "noAccount": "جديد على Shop OS؟",
+    "goToLogIn": "سجّل دخول",
+    "goToSignUp": "أنشئ محلك",
+    "checkEmail": "افتح بريدك الإلكتروني وأكّد حسابك، وبعدين سجّل دخول.",
+    "errors": {
+      "fullNameRequired": "اكتب اسمك",
+      "fullNameTooLong": "الاسم لازم يكون 100 حرف أو أقل",
+      "shopNameRequired": "اكتب اسم المحل",
+      "shopNameTooLong": "اسم المحل لازم يكون 100 حرف أو أقل",
+      "emailInvalid": "اكتب بريد إلكتروني صحيح",
+      "passwordTooShort": "كلمة المرور لازم تكون 8 حروف على الأقل",
+      "passwordTooLong": "كلمة المرور لازم تكون 72 حرف أو أقل",
+      "passwordRequired": "اكتب كلمة المرور",
+      "emailTaken": "البريد ده عليه حساب بالفعل. سجّل دخول بدل كده.",
+      "wrongCredentials": "البريد أو كلمة المرور غلط",
+      "emailNotConfirmed": "أكّد بريدك الإلكتروني الأول: افتح الرابط اللي بعتناه لك.",
+      "generic": "حصلت مشكلة. جرّب تاني."
+    }
+  },
+  "App": {
+    "logOut": "تسجيل الخروج",
+    "noShop": "لسه مفيش محل",
+    "welcome": "أهلاً بك في {shop}",
+    "emptyDashboard": "لوحة التحكم فاضية دلوقتي. المنتجات والمبيعات والتقارير جاية."
   }
 }

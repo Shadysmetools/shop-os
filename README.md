@@ -99,7 +99,7 @@ pnpm lint          # ESLint
 pnpm typecheck     # TypeScript check
 pnpm test          # Vitest unit tests
 pnpm test:db       # database tests (needs pnpm db:start)
-pnpm test:e2e      # Playwright e2e tests (starts the app for you)
+pnpm test:e2e      # Playwright e2e tests (starts the app; needs pnpm db:start)
 pnpm build         # production build
 ```
 
