@@ -99,6 +99,7 @@ pnpm lint          # ESLint
 pnpm typecheck     # TypeScript check
 pnpm test          # Vitest unit tests
 pnpm test:db       # database tests (needs pnpm db:start)
+pnpm test:rls      # RLS gate + cross-tenant SQL tests, supabase/tests (needs pnpm db:start)
 pnpm test:e2e      # Playwright e2e tests (starts the app for you)
 pnpm build         # production build
 ```

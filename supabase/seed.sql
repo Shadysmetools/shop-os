@@ -12,6 +12,8 @@ values ('seed loaded');
 --   ahmed@demo.shop-os.test  / demo-password-ahmed   → Ahmed Mobile
 --   mona@demo.shop-os.test   / demo-password-mona    → Mona Beauty
 -- Products and sales come with their own tickets (SO-M2, SO-M4).
+-- Every new table with a shop_id needs seed rows for BOTH shops:
+-- `pnpm test:rls` (supabase/tests/cross_tenant.test.sql) fails without them.
 
 -- Demo users, inserted straight into Supabase Auth's table. The empty-string
 -- token columns are required: Supabase Auth cannot read NULL there.
