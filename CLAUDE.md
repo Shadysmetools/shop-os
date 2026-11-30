@@ -29,6 +29,7 @@ pnpm typecheck        # next typegen (route types) + tsc --noEmit
 pnpm test             # Vitest unit tests, run once
 pnpm test:watch       # Vitest in watch mode
 pnpm test:db          # database tests (*.db.test.ts), need pnpm db:start
+pnpm test:rls         # pgTAP: every public table has RLS + shop A cannot touch shop B (supabase/tests)
 pnpm test:e2e         # Playwright e2e tests (starts the app; needs pnpm db:start)
 pnpm build            # production build
 pnpm format           # Prettier on src/
@@ -62,7 +63,8 @@ messages/ar.json      Arabic UI text (next-intl). Same keys as en.json, a unit t
 messages/en.json      English UI text
 e2e/                  Playwright tests (smoke, language switch)
 supabase/migrations/  Every database change, as SQL files. Never edit one that already ran on staging.
-supabase/seed.sql     Local sample data, loaded by db:reset (never staging or prod)
+supabase/seed.sql     Local sample data, loaded by db:reset (never staging or prod). Two demo shops; every shop_id table needs rows for both
+supabase/tests/       pgTAP tests (pnpm test:rls): RLS gate, cross-tenant loop over every shop_id table
 supabase/config.toml  Local Supabase settings (ports, auth)
 docs/prd/             What to build, per milestone
 docs/adr/             Why we decided things
@@ -72,7 +74,7 @@ scripts/board.mjs     Ticket board CLI
 
 ## Hard rules
 
-1. **Every business table has `shop_id uuid not null references shops(id)` and RLS enabled.** `shops` and `shop_members` use `private.is_member(shop_id)` ("do I belong to this shop?"). Business tables (products, sales...) use `current_shop_id()` ("the shop I'm working in now") once `profiles` exists. Writes start closed. Add the table to the cross-tenant test. See `docs/adr/0002-multi-tenancy-rls.md`.
+1. **Every business table has `shop_id uuid not null references shops(id)` and RLS enabled.** `shops` and `shop_members` use `private.is_member(shop_id)` ("do I belong to this shop?"). Business tables (products, sales...) use `current_shop_id()` ("the shop I'm working in now") once `profiles` exists. Writes start closed. `pnpm test:rls` checks every table automatically: add seed rows for both demo shops (Ahmed Mobile, Mona Beauty) in `supabase/seed.sql`. See `docs/adr/0002-multi-tenancy-rls.md`.
 2. **Never commit secrets.** No API keys, Supabase keys, Telegram tokens or Paymob keys in code, commits, logs or screenshots. Secrets live in `.env.local` (git-ignored), Vercel settings and GitHub Actions secrets. `.env.example` has names only, no values.
 3. **No `service_role` key in browser code.** It skips RLS. Use it only in the reviewed server-side allow list (invite accept, Paymob webhook, Telegram webhook, cron jobs).
 4. **Money is an integer in piastres** (12.50 EGP = 1250). All money math lives in `src/lib/pricing.ts`. Never compute totals in two places.
