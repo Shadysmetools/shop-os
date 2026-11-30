@@ -91,7 +91,7 @@ create policy <t>_select_if_member on <t>
   for select to authenticated using (private.is_member(shop_id));
 ```
 
-**Writes start closed.** With RLS, no policy means nobody can write. Each ticket adds only the write it needs, with its role check (`has_role`, T-ACC-5). Creating a shop and its owner membership happens in one `security definer` function (T-ACC-3), so it is all or nothing.
+**Writes start closed.** With RLS, no policy means nobody can write. Each ticket adds only the write it needs, with its role check (`has_role`, T-ACC-5). Creating a shop and its owner membership happens in one `security definer` trigger on `auth.users`, `private.handle_new_user()` (T-ACC-3). It runs in the same transaction as the new user, so a failure leaves no user, shop or membership. It takes the owner from `new.id`, never from the request, and replaces constraint errors with a plain message so table names never reach the browser.
 
 **Proof the tests bite:** with the policies changed to `using (true)`, 7 of the 12 RLS tests fail (every read test). Anonymous and write tests stay green because separate locks (revoked grants, no write policies) still hold.
 

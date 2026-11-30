@@ -30,7 +30,7 @@ pnpm test             # Vitest unit tests, run once
 pnpm test:watch       # Vitest in watch mode
 pnpm test:db          # database tests (*.db.test.ts), need pnpm db:start
 pnpm test:rls         # pgTAP: every public table has RLS + shop A cannot touch shop B (supabase/tests)
-pnpm test:e2e         # Playwright e2e tests (starts the app for you)
+pnpm test:e2e         # Playwright e2e tests (starts the app; needs pnpm db:start)
 pnpm build            # production build
 pnpm format           # Prettier on src/
 pnpm dlx shadcn@latest add <component>   # add a shadcn/ui component
@@ -49,6 +49,12 @@ src/components/ui/    shadcn/ui components (generated, RTL-safe)
 src/components/       Our own shared components (e.g. language-switcher.tsx)
 src/i18n/             Languages: config.ts (ar default, en), request.ts (picks the language from the NEXT_LOCALE cookie), actions.ts (switch)
 src/lib/              Plain TypeScript logic: repositories, pricing, patterns. Not in pages.
+src/lib/supabase/     Supabase client for server code (publishable key + the user's cookies, RLS applies)
+src/lib/auth.ts       Data Access Layer: getUser, requireUser (use on every /app page), getMyShop
+src/lib/auth-actions.ts  Server Actions: sign up, log in, log out
+src/lib/validation/   zod schemas, shared by forms and Server Actions; messages are keys in messages/*.json
+src/proxy.ts          Next 16 proxy: refreshes the login cookie, redirects logged-out /app visitors
+src/components/auth/  Sign-up and log-in forms
 src/lib/pricing.ts    The only place for money math (from SO-M4)
 src/**/*.test.ts      Vitest unit tests, next to the code they test
 src/**/*.db.test.ts   Tests against the local database (pnpm test:db)

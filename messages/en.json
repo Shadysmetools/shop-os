@@ -12,5 +12,42 @@
     "label": "Language",
     "ar": "العربية",
     "en": "English"
+  },
+  "Auth": {
+    "signUpTitle": "Create your shop",
+    "signUpSubtitle": "Free. Takes less than a minute.",
+    "logInTitle": "Log in",
+    "fullName": "Full name",
+    "shopName": "Shop name",
+    "email": "Email",
+    "password": "Password",
+    "passwordHint": "At least 8 characters",
+    "signUpButton": "Create my shop",
+    "logInButton": "Log in",
+    "haveAccount": "Already have an account?",
+    "noAccount": "New to Shop OS?",
+    "goToLogIn": "Log in",
+    "goToSignUp": "Create your shop",
+    "checkEmail": "Check your email to confirm your account, then log in.",
+    "errors": {
+      "fullNameRequired": "Enter your name",
+      "fullNameTooLong": "Name must be 100 characters or less",
+      "shopNameRequired": "Enter your shop's name",
+      "shopNameTooLong": "Shop name must be 100 characters or less",
+      "emailInvalid": "Enter a valid email",
+      "passwordTooShort": "Password must be at least 8 characters",
+      "passwordTooLong": "Password must be 72 characters or less",
+      "passwordRequired": "Enter your password",
+      "emailTaken": "This email already has an account. Log in instead.",
+      "wrongCredentials": "Email or password is wrong",
+      "emailNotConfirmed": "Confirm your email first: open the link we sent you.",
+      "generic": "Something went wrong. Please try again."
+    }
+  },
+  "App": {
+    "logOut": "Log out",
+    "noShop": "No shop yet",
+    "welcome": "Welcome to {shop}",
+    "emptyDashboard": "Your dashboard is empty for now. Products, sales and reports come next."
   }
 }

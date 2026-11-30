@@ -21,7 +21,7 @@ test("switches between Arabic (RTL) and English (LTR) on the same page", async (
   await expect(
     page.getByText("Your shop's system, in one place."),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Get started" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Get started" })).toBeVisible();
   expect(page.url()).toBe(url);
 
   // The choice is remembered: a reload stays in English.
@@ -31,6 +31,6 @@ test("switches between Arabic (RTL) and English (LTR) on the same page", async (
   await page.getByRole("button", { name: "العربية" }).click();
 
   await expect(html).toHaveAttribute("dir", "rtl");
-  await expect(page.getByRole("button", { name: "ابدأ الآن" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "ابدأ الآن" })).toBeVisible();
   expect(page.url()).toBe(url);
 });
