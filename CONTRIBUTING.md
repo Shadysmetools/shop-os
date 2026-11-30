@@ -22,6 +22,24 @@ git switch -c feat/24-quick-sale-screen
 
 Working on two tickets at once? Use a worktree (Week 1 doc 02b) instead of switching branches with uncommitted work.
 
+### Branch flow and environments
+
+There is no `staging` branch. Every PR targets `main`:
+
+```
+feat/<issue>-slug  →  PR (CI + review)  →  squash-merge into main
+```
+
+Staging is an **environment**, not a branch:
+
+| Environment | What runs there | How code gets there |
+|---|---|---|
+| Preview | The Vercel preview deploy of one PR | Automatic on every push to a PR |
+| Staging | Vercel staging env + the `shop-os-staging` Supabase project | Automatic after a merge to `main` |
+| Production | Vercel production + the `shop-os-prod` Supabase project | Promoted from `main` after staging looks good |
+
+Why: one developer, small PRs and a preview per PR. A staging branch would only add merge work.
+
 ## 2. Commits
 
 Use [Conventional Commits](https://www.conventionalcommits.org/):
