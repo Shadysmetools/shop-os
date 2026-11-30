@@ -92,10 +92,35 @@ pnpm lint          # ESLint
 pnpm typecheck     # TypeScript check
 pnpm test          # Vitest unit tests
 pnpm test:db       # database tests (needs pnpm db:start)
+pnpm test:e2e      # Playwright e2e tests (starts the app for you)
 pnpm build         # production build
 ```
 
-Coming next in SO-M0: Playwright e2e tests (T-FND-5).
+## Environments
+
+Staging is an environment, not a branch. Every PR goes to `main` (see [CONTRIBUTING.md](CONTRIBUTING.md#branch-flow-and-environments)).
+
+| Name | URL | Database | Who deploys |
+|---|---|---|---|
+| Local | http://localhost:3000 | Supabase in Docker (`pnpm db:start`) | You, on your laptop |
+| Preview | Vercel preview link on each PR | `shop-os-staging` | Vercel, on every push to a PR |
+| Staging | Vercel staging URL (added when Vercel is linked) | `shop-os-staging` | Vercel app + the **Deploy database** workflow, automatic after a merge to `main` |
+| Production | Vercel production URL (added when Vercel is linked) | `shop-os-prod` | The mentor: run **Deploy database** with target `production` first, then promote in Vercel (new code must never run on an old schema) |
+
+Check any deploy at `/api/health`. It answers `{ "status": "ok", "env": "staging", "commit": "abc1234" }`.
+
+Migrations reach hosted databases only through `.github/workflows/deploy-db.yml`, never by hand. It needs one GitHub environment per target (`staging`, `production`), each with the secret `SUPABASE_ACCESS_TOKEN` and the variable `SUPABASE_PROJECT_REF`. Set **Deployment branches** to `main` only on both (otherwise a workflow on any branch could read the token), and add a required reviewer on `production`.
+
+On staging, the app and the migration go out at the same time, so write migrations that old code still works with: add a column first, use it in a later PR, remove old ones last.
+
+Vercel environment variables (names from `.env.example`):
+
+| Variable | Preview and Staging | Production | Browser can see it? |
+|---|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | `shop-os-staging` URL | `shop-os-prod` URL | Yes |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `shop-os-staging` publishable key | `shop-os-prod` publishable key | Yes (RLS protects the data) |
+| `SUPABASE_SECRET_KEY` | `shop-os-staging` secret key | `shop-os-prod` secret key | **No**, server only, never `NEXT_PUBLIC_` |
+| `APP_ENV` | `staging` | `production` | No |
 
 ## How to work
 
