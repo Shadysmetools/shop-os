@@ -7,9 +7,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-app);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-app);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -126,5 +126,16 @@
   }
   html {
     @apply font-sans;
+  }
+  /* The app font follows the language. Geist has no Arabic letters, so
+     anything in Arabic (the whole page when lang="ar", or one element with
+     lang="ar") switches the variable to Cairo. Because font-sans and
+     font-heading read this variable, every font utility follows it too. */
+  :root {
+    --font-app: var(--font-geist-sans);
+  }
+  :lang(ar) {
+    --font-app: var(--font-cairo);
+    font-family: var(--font-app);
   }
 }
