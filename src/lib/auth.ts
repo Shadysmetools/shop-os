@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
+import { can, type Action, type Role } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 
 // Data Access Layer: the real login check, as close to the data as possible.
@@ -23,17 +24,36 @@ export async function requireUser() {
   return user;
 }
 
+type Membership = { role: Role; shop: { id: string; name: string } };
+
 /**
- * The user's shop, read through RLS with their own session. Today a user has
- * one shop; the shop switcher (ACC-7) and current_shop_id() come later.
+ * The user's shop and their role in it, read through RLS with their own
+ * session. Today a user has one shop; the shop switcher (ACC-7) and
+ * current_shop_id() come later.
  */
-export const getMyShop = cache(async () => {
+export const getMyMembership = cache(async (): Promise<Membership | null> => {
+  const user = await getUser();
+  if (!user) return null;
+
   const supabase = await createClient();
   const { data } = await supabase
-    .from("shops")
-    .select("id, name")
+    .from("shop_members")
+    .select("role, shop:shops!inner(id, name)")
+    .eq("user_id", user.id)
     .order("created_at")
     .limit(1)
     .maybeSingle();
-  return data;
+  return (data as Membership | null) ?? null;
 });
+
+export async function getMyShop() {
+  return (await getMyMembership())?.shop ?? null;
+}
+
+/**
+ * Server-side role check for a page or Server Action. The menu hides links
+ * with can() too, but this is the check that counts after the database.
+ */
+export async function userCan(action: Action) {
+  return can((await getMyMembership())?.role, action);
+}

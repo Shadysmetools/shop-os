@@ -43,6 +43,21 @@ This is the most important security milestone. If it is wrong, every later featu
 | See all sales | Yes | Yes | Own only (D4) |
 | Approve discount over 20% | Yes | No | No (D1) |
 
+**In the code (T-ACC-5):** one map in `src/lib/permissions.ts`, read with `can(role, action)` by the UI and the server. `src/lib/permissions.test.ts` checks it against this table, row by row. The database enforces the same rules with `private.has_role(shop_id, roles)` in RLS policies.
+
+| Action key | Owner | Manager | Cashier |
+|---|---|---|---|
+| `settings.manage` (shop settings, billing) | Yes | No | No |
+| `staff.manage` (invite, remove, change roles) | Yes | No | No |
+| `products.manage` (products, purchasing) | Yes | Yes | No |
+| `products.view` | Yes | Yes | Yes |
+| `costPrices.view` (cost prices, profit) | Yes | Yes | No |
+| `sales.create` (sell) | Yes | Yes | Yes |
+| `sales.viewAll` (see all sales; a cashier sees own only, D4) | Yes | Yes | No |
+| `discounts.approveOver20` (D1) | Yes | No | No |
+
+A shop always keeps at least one owner (ACC-4): the database refuses to demote or remove the last owner.
+
 ## Acceptance criteria
 
 **ACC-1**

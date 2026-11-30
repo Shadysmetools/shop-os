@@ -48,6 +48,25 @@
     "logOut": "Log out",
     "noShop": "No shop yet",
     "welcome": "Welcome to {shop}",
-    "emptyDashboard": "Your dashboard is empty for now. Products, sales and reports come next."
+    "emptyDashboard": "Your dashboard is empty for now. Products, sales and reports come next.",
+    "nav": {
+      "label": "Main menu",
+      "dashboard": "Dashboard",
+      "staff": "Staff",
+      "settings": "Settings"
+    },
+    "notAllowed": {
+      "title": "Not allowed",
+      "body": "Your role can't open this page. Ask the shop owner if you need it.",
+      "back": "Back to the dashboard"
+    },
+    "staff": {
+      "title": "Staff",
+      "comingSoon": "Inviting staff and changing roles comes next."
+    },
+    "settings": {
+      "title": "Shop settings",
+      "comingSoon": "Your shop's name, logo, currency and language come next."
+    }
   }
 }

@@ -52,9 +52,11 @@ src/lib/              Plain TypeScript logic: repositories, pricing, patterns. N
 src/lib/supabase/     Supabase client for server code (publishable key + the user's cookies, RLS applies)
 src/lib/auth.ts       Data Access Layer: getUser, requireUser (use on every /app page), getMyShop
 src/lib/auth-actions.ts  Server Actions: sign up, log in, log out
+src/lib/permissions.ts  Roles: can(role, action), the one map of who may do what (PRD 01 Roles). DB side: private.has_role
 src/lib/validation/   zod schemas, shared by forms and Server Actions; messages are keys in messages/*.json
 src/proxy.ts          Next 16 proxy: refreshes the login cookie, redirects logged-out /app visitors
 src/components/auth/  Sign-up and log-in forms
+src/components/app/   /app menu (filtered by can()) and the Not allowed view
 src/lib/pricing.ts    The only place for money math (from SO-M4)
 src/**/*.test.ts      Vitest unit tests, next to the code they test
 src/**/*.db.test.ts   Tests against the local database (pnpm test:db)

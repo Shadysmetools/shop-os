@@ -136,8 +136,10 @@ describe("no writes yet (later tickets open them one by one)", () => {
     expect(ids(rowsOf(monaRow), "user_id")).toEqual([mona.id]);
   });
 
-  it("7c. Ahmed cannot change roles in his own shop yet (T-ACC-5)", async () => {
-    await asUser(ahmed, "PATCH", `shop_members?user_id=eq.${karim.id}`, {
+  // Owners may change roles since T-ACC-5 (see roles.db.test.ts); a cashier
+  // still may not.
+  it("7c. Karim (cashier) cannot change roles, not even his own", async () => {
+    await asUser(karim, "PATCH", `shop_members?user_id=eq.${karim.id}`, {
       role: "owner",
     });
 
