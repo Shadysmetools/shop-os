@@ -67,11 +67,12 @@ export async function createUser(email: string): Promise<TestUser> {
 export async function signUp(
   email: string,
   data: Record<string, string> = {},
+  password: string = crypto.randomUUID(),
 ): Promise<{ status: number; body: unknown; user: TestUser | null }> {
   const res = await call("/auth/v1/signup", {
     method: "POST",
     headers: headers(publishableKey),
-    body: JSON.stringify({ email, password: crypto.randomUUID(), data }),
+    body: JSON.stringify({ email, password, data }),
   });
   const body = res.body as { access_token?: string; user?: { id: string } };
   const user =

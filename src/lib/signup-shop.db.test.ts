@@ -98,3 +98,15 @@ describe("the trigger function", () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe("password rules in Supabase Auth itself", () => {
+  it("7. refuses a 7-character password, even if the form check is skipped", async () => {
+    const res = await signUp(
+      email("short"),
+      { shop_name: `Short ${run}` },
+      "1234567",
+    );
+    expect(res.status).toBe(422);
+    expect(await findUserByEmail(email("short"))).toBeNull();
+  });
+});
