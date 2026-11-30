@@ -29,7 +29,7 @@ pnpm typecheck        # next typegen (route types) + tsc --noEmit
 pnpm test             # Vitest unit tests, run once
 pnpm test:watch       # Vitest in watch mode
 pnpm test:db          # database tests (*.db.test.ts), need pnpm db:start
-pnpm test:e2e         # Playwright e2e tests (set up in T-FND-5)
+pnpm test:e2e         # Playwright e2e tests (starts the app for you)
 pnpm build            # production build
 pnpm format           # Prettier on src/
 pnpm dlx shadcn@latest add <component>   # add a shadcn/ui component
@@ -78,8 +78,9 @@ scripts/board.mjs     Ticket board CLI
 
 - One ticket = one branch = one PR. Branch names: `feat/<issue>-slug`, `fix/<issue>-slug`, `docs/<issue>-slug`, `chore/<issue>-slug`.
 - Conventional commits: `feat(sales): reserve stock on order confirm`.
-- PRs stay small (under about 400 lines), say `Closes #<issue>`, and need green CI.
-- CI (`.github/workflows/ci.yml`) runs `pnpm lint`, `format:check`, `typecheck`, `test` and `build` on Node from `.nvmrc`. Run them locally before pushing.
+- PRs stay small (under about 400 lines), say `Closes #<issue>` (or `Part of #<issue>` if the ticket isn't finished yet), and need green CI.
+- CI (`.github/workflows/ci.yml`) runs `pnpm lint`, `format:check`, `typecheck`, `test` and `build` on Node from `.nvmrc`, plus `test:db` and `test:e2e` against local Supabase. Run them locally before pushing.
+- Hosted databases change only through `.github/workflows/deploy-db.yml` (after a merge to `main`: staging, then production once the mentor approves). Migrations must work with the code already running. Environments are in the README.
 - Write tests first for business rules. Never commit to `main`.
 - Khaled must be able to explain every line. Explain what you write; do not hide changes.
 - Only the mentor moves a ticket to Done. Details in `CONTRIBUTING.md`.
