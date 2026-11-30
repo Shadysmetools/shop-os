@@ -59,6 +59,38 @@ export async function createUser(email: string): Promise<TestUser> {
   };
 }
 
+/**
+ * Signs up through the public API, exactly like the app does, with extra
+ * user data (for example { shop_name }). Locally, email confirmation is off,
+ * so a successful sign-up returns a session straight away.
+ */
+export async function signUp(
+  email: string,
+  data: Record<string, string> = {},
+): Promise<{ status: number; body: unknown; user: TestUser | null }> {
+  const res = await call("/auth/v1/signup", {
+    method: "POST",
+    headers: headers(publishableKey),
+    body: JSON.stringify({ email, password: crypto.randomUUID(), data }),
+  });
+  const body = res.body as { access_token?: string; user?: { id: string } };
+  const user =
+    res.status === 200 && body.access_token && body.user
+      ? { id: body.user.id, email, token: body.access_token }
+      : null;
+  return { ...res, user };
+}
+
+/** Finds a user by email with the secret key (null if there is none). */
+export async function findUserByEmail(email: string) {
+  const res = await call("/auth/v1/admin/users?per_page=1000", {
+    method: "GET",
+    headers: headers(secretKey),
+  });
+  const users = (res.body as { users: { id: string; email: string }[] }).users;
+  return users.find((u) => u.email === email) ?? null;
+}
+
 export async function deleteUser(id: string) {
   await call(`/auth/v1/admin/users/${id}`, {
     method: "DELETE",
