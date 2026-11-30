@@ -1,0 +1,16 @@
+{
+  "Metadata": {
+    "title": "Shop OS",
+    "description": "Your shop's system, in one place."
+  },
+  "Home": {
+    "title": "Shop OS",
+    "tagline": "Your shop's system, in one place.",
+    "cta": "Get started"
+  },
+  "LanguageSwitcher": {
+    "label": "Language",
+    "ar": "العربية",
+    "en": "English"
+  }
+}

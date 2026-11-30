@@ -1,0 +1,16 @@
+{
+  "Metadata": {
+    "title": "Shop OS",
+    "description": "نظام محلك في مكان واحد"
+  },
+  "Home": {
+    "title": "Shop OS",
+    "tagline": "نظام محلك في مكان واحد",
+    "cta": "ابدأ الآن"
+  },
+  "LanguageSwitcher": {
+    "label": "اللغة",
+    "ar": "العربية",
+    "en": "English"
+  }
+}

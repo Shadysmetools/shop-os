@@ -45,12 +45,15 @@ node scripts/board.mjs show T-FND-1   # read a ticket (needs SHOP_OS_BOARD_KEY)
 ```
 src/app/              Next.js routes and pages (App Router). Keep them thin.
 src/components/ui/    shadcn/ui components (generated, RTL-safe)
+src/components/       Our own shared components (e.g. language-switcher.tsx)
+src/i18n/             Languages: config.ts (ar default, en), request.ts (picks the language from the NEXT_LOCALE cookie), actions.ts (switch)
 src/lib/              Plain TypeScript logic: repositories, pricing, patterns. Not in pages.
 src/lib/pricing.ts    The only place for money math (from SO-M4)
 src/**/*.test.ts      Vitest unit tests, next to the code they test
 src/**/*.db.test.ts   Tests against the local database (pnpm test:db)
-messages/ar.json      Arabic UI text (next-intl)
+messages/ar.json      Arabic UI text (next-intl). Same keys as en.json, a unit test checks it.
 messages/en.json      English UI text
+e2e/                  Playwright tests (smoke, language switch)
 supabase/migrations/  Every database change, as SQL files. Never edit one that already ran on staging.
 supabase/seed.sql     Local sample data, loaded by db:reset (never staging or prod)
 supabase/config.toml  Local Supabase settings (ports, auth)
