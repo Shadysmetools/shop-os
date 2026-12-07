@@ -135,3 +135,28 @@ export function rowsOf(result: ApiResult): Record<string, unknown>[] {
     ? result.body
     : [];
 }
+
+/**
+ * Supabase Storage as a user (T-ACC-7): upload ("POST", with bytes), replace
+ * ("PUT"), download ("GET") or delete a file at `bucket/path`. Storage has
+ * its own RLS on storage.objects, so this shows what that user may do.
+ */
+export async function asStorageUser(
+  user: TestUser | null,
+  method: "POST" | "PUT" | "GET" | "DELETE",
+  bucketPath: string,
+  file?: { bytes: Uint8Array; type: string },
+): Promise<ApiResult> {
+  const where = method === "GET" ? `authenticated/${bucketPath}` : bucketPath;
+  const res = await fetch(`${url}/storage/v1/object/${where}`, {
+    method,
+    headers: {
+      apikey: publishableKey,
+      ...(user ? { Authorization: `Bearer ${user.token}` } : {}),
+      ...(file ? { "Content-Type": file.type } : {}),
+    },
+    body: file ? Buffer.from(file.bytes) : undefined,
+  });
+  const text = await res.text();
+  return { status: res.status, body: text };
+}

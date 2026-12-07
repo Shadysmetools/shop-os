@@ -6,6 +6,14 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
   /* config options here */
+  experimental: {
+    serverActions: {
+      // Shop logos can be up to 2 MB (PRD 01) and travel in a Server Action
+      // with the settings form; the default limit is 1 MB. 3 MB leaves room
+      // for the other fields and the form's own overhead.
+      bodySizeLimit: "3mb",
+    },
+  },
   turbopack: {
     rules: {
       "*.css": {

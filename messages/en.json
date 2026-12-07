@@ -106,5 +106,32 @@
       "alreadyMember": "You're already a member of this shop.",
       "generic": "Something went wrong. Please try again."
     }
+  },
+  "Settings": {
+    "title": "Shop settings",
+    "name": "Shop name",
+    "logo": "Logo",
+    "logoHint": "PNG, JPG or WebP, under 2 MB.",
+    "currency": "Currency",
+    "language": "Shop language",
+    "languageHint": "Staff who haven't picked a language see the app in this one.",
+    "phone": "Phone",
+    "address": "Address",
+    "save": "Save",
+    "saved": "Saved.",
+    "samplePrice": "Example price: {price}",
+    "errors": {
+      "nameRequired": "Enter your shop's name",
+      "nameTooLong": "Shop name must be 100 characters or less",
+      "currencyInvalid": "Choose a currency from the list",
+      "languageInvalid": "Choose Arabic or English",
+      "phoneTooLong": "Phone must be 20 characters or less",
+      "addressTooLong": "Address must be 200 characters or less",
+      "logoType": "Logo must be a PNG, JPG or WebP image.",
+      "logoTooBig": "Logo must be under 2 MB.",
+      "logoFailed": "The logo couldn't be uploaded. Please try again.",
+      "notAllowed": "Only the shop owner can change settings.",
+      "generic": "Something went wrong. Please try again."
+    }
   }
 }
