@@ -10,6 +10,13 @@ const email = z
   .trim()
   .pipe(z.email({ error: "emailInvalid" }));
 
+// A password someone chooses (sign-up, reset). 72 is the most Supabase Auth
+// (bcrypt) can use.
+const newPassword = z
+  .string()
+  .min(8, { error: "passwordTooShort" })
+  .max(72, { error: "passwordTooLong" });
+
 export const signUpSchema = z.object({
   fullName: z
     .string()
@@ -23,17 +30,18 @@ export const signUpSchema = z.object({
     .min(1, { error: "shopNameRequired" })
     .max(100, { error: "shopNameTooLong" }),
   email,
-  // 72 is the most Supabase Auth (bcrypt) can use.
-  password: z
-    .string()
-    .min(8, { error: "passwordTooShort" })
-    .max(72, { error: "passwordTooLong" }),
+  password: newPassword,
 });
 
 export const logInSchema = z.object({
   email,
   password: z.string().min(1, { error: "passwordRequired" }),
 });
+
+// T-ACC-8: /forgot-password asks for the email, /reset-password for the new
+// password (same rule as sign-up).
+export const forgotPasswordSchema = z.object({ email });
+export const resetPasswordSchema = z.object({ password: newPassword });
 
 export type SignUpInput = z.infer<typeof signUpSchema>;
 export type LogInInput = z.infer<typeof logInSchema>;

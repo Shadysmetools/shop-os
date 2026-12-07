@@ -29,6 +29,15 @@
     "goToLogIn": "Log in",
     "goToSignUp": "Create your shop",
     "checkEmail": "Check your email to confirm your account, then log in.",
+    "forgotPasswordLink": "Forgot password?",
+    "forgotTitle": "Reset your password",
+    "forgotSubtitle": "Enter your email and we'll send you a link to choose a new password.",
+    "sendResetButton": "Send reset link",
+    "resetSent": "Check your email. If this address has an account, we've sent it a link to reset your password.",
+    "resetTitle": "Choose a new password",
+    "newPassword": "New password",
+    "saveNewPassword": "Save new password",
+    "rememberedPassword": "Remembered it?",
     "errors": {
       "fullNameRequired": "Enter your name",
       "fullNameTooLong": "Name must be 100 characters or less",
@@ -43,6 +52,8 @@
       "emailNotConfirmed": "Confirm your email first: open the link we sent you.",
       "emailRejected": "This email address isn't valid",
       "tooManySignUps": "Too many sign-ups right now, try again in a few minutes",
+      "linkExpired": "This link has expired or was already used. Ask for a new one below.",
+      "samePassword": "That's your current password. Choose a different one.",
       "generic": "Something went wrong. Please try again."
     }
   },

@@ -1,37 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { signUp } from "../src/test/local-supabase";
+import { linkFromEmail } from "./mailpit";
 
 // T-ACC-6: the owner invites a cashier by email; the cashier opens the link
 // from the email, joins, and lands in the shop. The email is read from
 // Mailpit, the mail catcher inside the local Supabase stack.
 // Needs local Supabase (`pnpm db:start`).
 
-const mailpit = "http://127.0.0.1:54324";
 const password = "a-good-password-1";
-
-async function linkFromEmail(to: string): Promise<string> {
-  // Emails arrive within a second or two; poll briefly.
-  for (let i = 0; i < 20; i++) {
-    const search = await fetch(
-      `${mailpit}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`,
-    ).then((r) => r.json());
-    const id = search.messages?.[0]?.ID;
-    if (id) {
-      const message = await fetch(`${mailpit}/api/v1/message/${id}`).then((r) =>
-        r.json(),
-      );
-      // Supabase sends HTML only: take the link from href="…" and undo
-      // the HTML escaping of "&".
-      const href = String(message.HTML).match(
-        /href="(http[^"]*\/auth\/confirm\?[^"]*)"/,
-      )?.[1];
-      if (href) return href.replaceAll("&amp;", "&");
-    }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  throw new Error(`No invite email for ${to}`);
-}
 
 async function useEnglish(page: Page) {
   await page

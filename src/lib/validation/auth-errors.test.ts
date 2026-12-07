@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import en from "../../../messages/en.json";
-import { signUpErrorKey } from "./auth-errors";
+import { signUpErrorKey, updatePasswordErrorKey } from "./auth-errors";
 
 // T-ACC-11 (found in the Dec 1 production test): Supabase error codes from
 // sign-up become our own translated messages. Supabase's text never
@@ -40,6 +40,29 @@ describe("signUpErrorKey", () => {
       "emailTaken",
       "generic",
     ]) {
+      expect(en.Auth.errors, key).toHaveProperty(key);
+    }
+  });
+});
+
+// T-ACC-8: errors when saving the new password on /reset-password.
+describe("updatePasswordErrorKey", () => {
+  it("the same password as before asks for a different one", () => {
+    expect(updatePasswordErrorKey("same_password")).toBe("samePassword");
+  });
+
+  it("a password Supabase finds weak uses the 8-character message", () => {
+    expect(updatePasswordErrorKey("weak_password")).toBe("passwordTooShort");
+  });
+
+  it("anything else stays generic", () => {
+    for (const code of ["unexpected_failure", "", undefined]) {
+      expect(updatePasswordErrorKey(code), String(code)).toBe("generic");
+    }
+  });
+
+  it("every key it can return has a message", () => {
+    for (const key of ["samePassword", "passwordTooShort", "generic"]) {
       expect(en.Auth.errors, key).toHaveProperty(key);
     }
   });

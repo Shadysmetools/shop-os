@@ -51,11 +51,11 @@ src/i18n/             Languages: config.ts (pickLocale: your cookie, else your s
 src/lib/              Plain TypeScript logic: repositories, pricing, patterns. Not in pages.
 src/lib/supabase/     Supabase client for server code (publishable key + the user's cookies, RLS applies)
 src/lib/auth.ts       Data Access Layer: getUser, requireUser (use on every /app page), getMyShop
-src/lib/auth-actions.ts  Server Actions: sign up, log in, log out
+src/lib/auth-actions.ts  Server Actions: sign up, log in, log out, forgot password, set a new password
 src/lib/permissions.ts  Roles: can(role, action), the one map of who may do what (PRD 01 Roles). DB side: private.has_role
 src/lib/validation/   zod schemas, shared by forms and Server Actions; messages are keys in messages/*.json
 src/proxy.ts          Next 16 proxy: refreshes the login cookie, redirects logged-out /app visitors
-src/components/auth/  Sign-up and log-in forms
+src/components/auth/  Sign-up, log-in, forgot-password and reset-password forms
 src/components/app/   /app menu (filtered by can()) and the Not allowed view
 src/components/settings/  Shop settings form (T-ACC-7)
 src/lib/settings-actions.ts  Server Action: save settings + upload the logo to Storage (<shop_id>/logo)
@@ -64,7 +64,7 @@ src/components/staff/ Invite form and accept-invite button (T-ACC-6)
 src/lib/invites.ts    Invite tokens: random token in the email link, only its SHA-256 hash in the DB
 src/lib/invite-actions.ts  Server Actions: send, cancel, accept an invite
 src/app/auth/confirm/ Email links land here: verifyOtp logs the person in on their own device, then safeNext()
-supabase/templates/   Supabase Auth email templates (magic link = staff invite)
+supabase/templates/   Supabase Auth email templates (magic link = staff invite, recovery = forgot password)
 src/lib/pricing.ts    The only place for money math (from SO-M4)
 src/**/*.test.ts      Vitest unit tests, next to the code they test
 src/**/*.db.test.ts   Tests against the local database (pnpm test:db)

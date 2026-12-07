@@ -3,8 +3,17 @@
 import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
-import { fieldErrors, logInSchema, signUpSchema } from "@/lib/validation/auth";
-import { signUpErrorKey } from "@/lib/validation/auth-errors";
+import {
+  fieldErrors,
+  forgotPasswordSchema,
+  logInSchema,
+  resetPasswordSchema,
+  signUpSchema,
+} from "@/lib/validation/auth";
+import {
+  signUpErrorKey,
+  updatePasswordErrorKey,
+} from "@/lib/validation/auth-errors";
 
 // Server Actions for the sign-up and log-in forms. They check the input again
 // with zod (the browser check can be skipped by anyone), then talk to Supabase
@@ -13,7 +22,7 @@ import { signUpErrorKey } from "@/lib/validation/auth-errors";
 export type AuthFormState = {
   errors?: Record<string, string>; // field -> key under Auth.errors
   formError?: string; // key under Auth.errors, shown above the button
-  notice?: "checkEmail";
+  notice?: "checkEmail" | "resetSent";
   values?: Record<string, string>; // what the user typed, minus the password
 };
 
@@ -98,6 +107,49 @@ export async function logInAction(
     return { formError: "wrongCredentials", values };
   }
 
+  redirect("/app");
+}
+
+// T-ACC-8, step 1 (/forgot-password): email a reset link. The link comes
+// from supabase/templates/recovery.html and goes through /auth/confirm.
+export async function requestPasswordResetAction(
+  _prev: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
+  const input = readForm(formData, ["email"]);
+  const values = { email: input.email };
+
+  const parsed = forgotPasswordSchema.safeParse(input);
+  if (!parsed.success) return { errors: fieldErrors(parsed), values };
+
+  const supabase = await createClient();
+  // We never look at the answer: an unknown email, a refused address or a
+  // rate limit all get the same message, so this form can't be used to find
+  // out which emails have an account.
+  await supabase.auth.resetPasswordForEmail(parsed.data.email);
+  return { notice: "resetSent", values };
+}
+
+// T-ACC-8, step 2 (/reset-password): the reset link has logged the user in,
+// so they can set a new password for their own account.
+export async function updatePasswordAction(
+  _prev: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
+  const input = readForm(formData, ["password"]);
+
+  const parsed = resetPasswordSchema.safeParse(input);
+  if (!parsed.success) return { errors: fieldErrors(parsed) };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({
+    password: parsed.data.password,
+  });
+  if (error) return { formError: updatePasswordErrorKey(error.code) };
+
+  // Log out every OTHER device: if someone else knew the old password,
+  // they lose access now. This device stays logged in.
+  await supabase.auth.signOut({ scope: "others" });
   redirect("/app");
 }
 
