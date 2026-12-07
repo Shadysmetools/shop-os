@@ -21,10 +21,13 @@ export function moneyDecimals(currency: string): number {
  * negative, and no more decimals than the currency has.
  */
 export function parseMoney(text: string, decimals = 2): number | null {
-  const western = text
+  const digits = text
     .trim()
-    .replace(/[٠-٩]/g, (d) => String(arabicDigits.indexOf(d)))
-    .replace(/[٫,]/, ".");
+    .replace(/[٠-٩]/g, (d) => String(arabicDigits.indexOf(d)));
+  // "1,000" is a thousands separator, not 1.000: refuse it rather than
+  // guess. A comma counts as the decimal mark only before 1 or 2 digits.
+  if (/,\d{3}/.test(digits)) return null;
+  const western = digits.replace(/[٫,]/, ".");
   if (western === "") return 0;
 
   const match = new RegExp(`^(\\d*)(?:\\.(\\d{0,${decimals}}))?$`).exec(

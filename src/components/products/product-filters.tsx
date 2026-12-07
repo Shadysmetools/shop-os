@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 
+import { ProductSearchInput } from "@/components/products/product-search-input";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Category } from "@/lib/products/category-repository";
 
@@ -26,14 +26,13 @@ export async function ProductFilters({
     <form method="get" role="search" className="flex flex-wrap items-end gap-2">
       <div className="flex min-w-48 flex-1 flex-col gap-1">
         <Label htmlFor="q">{t("searchLabel")}</Label>
-        <Input
+        <ProductSearchInput
           id="q"
           name="q"
           type="search"
           defaultValue={query}
           placeholder={t("searchPlaceholder")}
           autoComplete="off"
-          autoFocus
         />
       </div>
       <div className="flex flex-col gap-1">

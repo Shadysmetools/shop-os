@@ -131,23 +131,42 @@ export class SupabaseProductRepository implements ProductRepository {
 
   async search(shopId: string, search: ProductSearch): Promise<ProductPage> {
     const from = (search.page - 1) * search.pageSize;
-    let query = this.supabase
-      .from("products")
-      .select(columns, { count: "exact" })
-      .eq("shop_id", shopId)
-      .eq("is_active", true)
+    const { data, error, count } = await this.matching(shopId, search, {
+      head: false,
+    })
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(from, from + search.pageSize - 1);
+
+    // Asking past the last page: PostgREST answers 416 (PGRST103) and no
+    // count. Ask again for the count only, so "Page 9 of 2" can say 2.
+    if (error?.code === "PGRST103") {
+      const counted = await this.matching(shopId, search, { head: true });
+      if (counted.error) throw counted.error;
+      return { items: [], total: counted.count ?? 0 };
+    }
+    if (error) throw error;
+    return {
+      items: (data as unknown as Row[]).map(toProduct),
+      total: count ?? 0,
+    };
+  }
+
+  // The search's filters, shared by the page query and the count query.
+  private matching(
+    shopId: string,
+    search: ProductSearch,
+    { head }: { head: boolean },
+  ) {
+    let query = this.supabase
+      .from("products")
+      .select(head ? "id" : (columns as string), { count: "exact", head })
+      .eq("shop_id", shopId)
+      .eq("is_active", true);
     if (search.categoryId) query = query.eq("category_id", search.categoryId);
     const text = search.query?.trim();
     if (text) query = query.or(containsFilter(text));
-
-    const { data, error, count } = await query;
-    // Asking past the last page: PostgREST answers 416 (PGRST103).
-    if (error?.code === "PGRST103") return { items: [], total: count ?? 0 };
-    if (error) throw error;
-    return { items: (data as Row[]).map(toProduct), total: count ?? 0 };
+    return query;
   }
 
   async get(shopId: string, id: string) {

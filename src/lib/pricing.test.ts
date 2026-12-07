@@ -42,6 +42,12 @@ describe("parseMoney", () => {
     expect(parseMoney("100000000000000000")).toBeNull();
   });
 
+  it("refuses a comma followed by 3 digits: a thousands separator, not decimals", () => {
+    expect(parseMoney("1,000")).toBeNull();
+    expect(parseMoney("1,500", 3)).toBeNull(); // not 1.500 KWD
+    expect(parseMoney("1,5", 3)).toBe(1500);
+  });
+
   it("allows 3 decimals for 3-decimal currencies", () => {
     expect(parseMoney("1.234", 3)).toBe(1234);
     expect(parseMoney("1.5", 3)).toBe(1500);

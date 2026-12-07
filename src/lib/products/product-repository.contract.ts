@@ -282,7 +282,7 @@ export function productRepositoryContract(
         expect(first.items.map((p) => p.id)).toEqual(ids.slice(0, 2));
         expect(second.items.map((p) => p.id)).toEqual(ids.slice(2));
         expect([first.total, second.total]).toEqual([3, 3]);
-        expect(past.items).toEqual([]);
+        expect(past).toEqual({ items: [], total: 3 });
       });
 
       it("matches %, _, commas, brackets and quotes as plain text", async () => {

@@ -127,6 +127,13 @@ test("owner: empty state, then search, scan, filter and pages; cashier: no cost"
     page.getByRole("cell", { name: /iPhone 15 case, black/ }),
   ).toBeVisible();
 
+  // A second scan right after: the box is focused with the old code
+  // selected, so the scanner's typing replaces it (no clearing by hand).
+  await page.keyboard.type("CBL-USBC");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/q=CBL-USBC&/);
+  await expect(page.getByRole("cell", { name: /USB-C cable/ })).toBeVisible();
+
   // Category filter.
   await search.fill("");
   await page.getByLabel("Category").selectOption({ label: "Cables" });
