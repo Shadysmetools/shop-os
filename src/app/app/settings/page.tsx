@@ -2,12 +2,13 @@ import { getLocale, getTranslations } from "next-intl/server";
 
 import { NotAllowed } from "@/components/app/not-allowed";
 import { SettingsForm } from "@/components/settings/settings-form";
-import { getMyMembership, userCan } from "@/lib/auth";
+import { getMyMembership, requireUser, userCan } from "@/lib/auth";
 import { formatMoney } from "@/lib/format-money";
 import { createClient } from "@/lib/supabase/server";
 
 // Shop settings (T-ACC-7). Owner only (PRD 01 Roles: "Shop settings").
 export default async function SettingsPage() {
+  await requireUser();
   if (!(await userCan("settings.manage"))) return <NotAllowed />;
   const t = await getTranslations("Settings");
   const locale = (await getLocale()) as "ar" | "en";

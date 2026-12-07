@@ -55,7 +55,7 @@ Only one thing in this milestone: the migrations folder and the first migration.
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `schema_check` | `id`, `created_at` | A tiny table in migration 0001 to prove migrations run in CI. Remove it in SO-M1. |
+| `schema_check` | `id`, `created_at` | A tiny table in migration 0001 to prove migrations run in CI. Removed in SO-M1 (migration `drop_schema_check`). |
 
 Rule for every later business table: it has `shop_id uuid not null references shops(id)` and RLS enabled. This is written in CLAUDE.md now, before any business table exists.
 

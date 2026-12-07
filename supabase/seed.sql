@@ -2,9 +2,6 @@
 -- LOCAL ONLY: `supabase db push` (the Deploy database workflow) never sends
 -- this file, so none of it reaches staging or production.
 
-insert into public.schema_check (note)
-values ('seed loaded');
-
 -- Two demo shops, so you can see RLS at work (Studio → Table editor →
 -- "impersonate user"): each owner sees only their own shop.
 --
