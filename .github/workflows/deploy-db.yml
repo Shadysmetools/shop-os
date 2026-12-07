@@ -31,10 +31,13 @@ on:
         options: [staging, production]
         default: staging
 
-# One deploy at a time, and never cancel a migration that is running.
-# If several merges queue up, the newest run pushes all of their migrations.
+# One deploy at a time PER DATABASE, and never cancel a migration that is
+# running. If several merges queue up, the newest run pushes all of their
+# migrations. Staging and production need separate queues: a production run
+# can wait hours for the reviewer's approval, and with one shared queue every
+# staging migration waited behind it (and newer ones cancelled older ones).
 concurrency:
-  group: deploy-db
+  group: deploy-db-${{ github.ref_name }}
   cancel-in-progress: false
 
 permissions:
