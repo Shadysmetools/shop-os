@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { afterAll, beforeAll } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
   asAdmin,
@@ -65,3 +65,27 @@ productRepositoryContract("supabase", () => ({
   categoryId: categoryA,
   otherShop: { repo: repoFor(mona), shopId: shopB, categoryId: categoryB },
 }));
+
+// Issue #16: "Given 500 products, search by name, SKU or barcode answers in
+// under 1 second".
+describe("search with 500 products", () => {
+  it("answers in under 1 second", async () => {
+    await asAdmin(
+      "POST",
+      "products",
+      Array.from({ length: 500 }, (_, n) => ({
+        shop_id: shopA,
+        name_en: `Bulk ${run} ${n}`,
+        sku: `BULK-${run}-${n}`,
+        barcode: `9${run}${n}`,
+      })),
+    );
+    const repo = repoFor(ahmed);
+    for (const query of [`Bulk ${run} 42`, `BULK-${run}-499`, `9${run}7`]) {
+      const started = performance.now();
+      const found = await repo.search(shopA, { query, page: 1, pageSize: 25 });
+      expect(performance.now() - started).toBeLessThan(1000);
+      expect(found.total).toBeGreaterThan(0);
+    }
+  });
+});

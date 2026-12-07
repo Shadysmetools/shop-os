@@ -1,9 +1,11 @@
 import type {
   Product,
+  ProductPage,
   ProductChanges,
   ProductInput,
   ProductRepository,
   ProductResult,
+  ProductSearch,
 } from "./product-repository";
 
 // T-INV-1: an in-memory ProductRepository for unit tests. Same rules as the
@@ -42,6 +44,24 @@ export class FakeProductRepository implements ProductRepository {
         (p) => p.shopId === shopId && (options.includeArchived || p.isActive),
       )
       .map(copy);
+  }
+
+  async search(shopId: string, search: ProductSearch): Promise<ProductPage> {
+    const query = search.query?.trim().toLowerCase() ?? "";
+    const matches = this.products.filter(
+      (p) =>
+        p.shopId === shopId &&
+        p.isActive &&
+        (!search.categoryId || p.categoryId === search.categoryId) &&
+        [p.nameAr, p.nameEn, p.sku, p.barcode].some((field) =>
+          (field ?? "").toLowerCase().includes(query),
+        ),
+    );
+    const start = (search.page - 1) * search.pageSize;
+    return {
+      items: matches.slice(start, start + search.pageSize).map(copy),
+      total: matches.length,
+    };
   }
 
   async get(shopId: string, id: string) {
