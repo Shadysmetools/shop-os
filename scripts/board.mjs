@@ -5,13 +5,13 @@
 // Usage:
 //   node scripts/board.mjs list [status]               e.g. list "In progress"
 //   node scripts/board.mjs show T-FND-1
-//   node scripts/board.mjs move T-FND-1 "In progress"  (To do | In progress | Blocked | In review | Done*)
+//   node scripts/board.mjs move T-FND-1 "In progress"  (To do | In progress | Blocked | Staging | In review | Done*)
 //   node scripts/board.mjs comment T-FND-1 "Pushed the CI workflow, PR #12"
 //   node scripts/board.mjs create "Title" [milestone] [priority]   (body from stdin if piped)
 // *Only the mentor can move a task to Done. Full API: docs/board-api.md
 const BASE = process.env.SHOP_OS_BOARD_URL || "https://khaled-quest.vercel.app/api/board";
 const KEY = process.env.SHOP_OS_BOARD_KEY;
-const STATUSES = ["To do", "In progress", "Blocked", "In review", "Done"];
+const STATUSES = ["To do", "In progress", "Blocked", "Staging", "In review", "Done"];
 
 async function api(method, body, qs = "") {
   if (!KEY) throw new Error("Set SHOP_OS_BOARD_KEY first (ask the mentor for the key).");

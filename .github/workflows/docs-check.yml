@@ -1,11 +1,11 @@
-# Runs on every pull request and every push to main.
+# Runs on every pull request and every push to staging or main.
 # Fails if README, CLAUDE.md or the two core ADRs are missing or incomplete.
 name: Docs check
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [staging, main]
 
 # Least privilege: this workflow only needs to read the code.
 permissions:

@@ -21,7 +21,7 @@ B=https://khaled-quest.vercel.app/api/board
 
 ## Statuses
 
-In order: `To do`, `In progress`, `Blocked`, `In review`, `Done`. Status names are case-insensitive in requests.
+In order: `To do`, `In progress`, `Blocked`, `Staging`, `In review`, `Done`. Status names are case-insensitive in requests.
 
 ## Task fields
 
@@ -104,13 +104,14 @@ curl -s -X POST $B -H "Authorization: Bearer $MENTOR_KEY" -H "content-type: appl
 
 ## Rules
 
-1. **Only the mentor sets `Done`.** The mentor does it after merging the PR. Anyone else gets `403` with a message. Do not retry.
+1. **Only the mentor sets `Done`.** The mentor does it after promoting `staging` to `main`. Anyone else gets `403` with a message. Do not retry.
 2. **Only the mentor deletes** tasks.
 3. **In progress:** keep it to one or two tasks at a time.
 4. **Blocked:** add a comment saying what you tried and what you need.
-5. **In review:** only once a PR exists with `Closes #<gh>` and CI is green. Comment the PR link.
-6. Every status change posts one line to the Telegram **Shop OS** topic. Comments and edits do not post. So move a task once, not back and forth.
-7. Every write is logged to the mentor's activity view with your role.
+5. **Staging:** once the PR (`Closes #<gh>` or `Part of #<gh>`, CI green) is merged into `staging`. Comment the PR link.
+6. **In review:** only after the change was tested on https://shop-os-staging.vercel.app and the screenshots and checklist are in the Telegram **Shop OS** topic.
+7. Every status change posts one line to the Telegram **Shop OS** topic. Comments and edits do not post. So move a task once, not back and forth.
+8. Every write is logged to the mentor's activity view with your role.
 
 ## Status codes
 
