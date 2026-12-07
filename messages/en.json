@@ -68,5 +68,43 @@
       "title": "Shop settings",
       "comingSoon": "Your shop's name, logo, currency and language come next."
     }
+  },
+  "Staff": {
+    "title": "Staff",
+    "inviteTitle": "Invite someone",
+    "email": "Email",
+    "role": "Role",
+    "roles": {
+      "owner": "Owner",
+      "manager": "Manager",
+      "cashier": "Cashier"
+    },
+    "send": "Send invite",
+    "sent": "Invite sent to {email}. The link works for 7 days.",
+    "pendingTitle": "Pending invites",
+    "pendingEmpty": "No pending invites.",
+    "cancel": "Cancel",
+    "errors": {
+      "emailInvalid": "Enter a valid email",
+      "roleInvalid": "Choose manager or cashier",
+      "notAllowed": "Only the shop owner can invite staff.",
+      "emailFailed": "The email couldn't be sent. Try again in a minute.",
+      "generic": "Something went wrong. Please try again."
+    }
+  },
+  "Invite": {
+    "title": "You're invited",
+    "body": "<strong>{shop}</strong> invited you to join as <strong>{role}</strong>.",
+    "join": "Join",
+    "logInFirst": "Log in with the invited email to accept.",
+    "logIn": "Log in",
+    "errors": {
+      "used": "This invite has already been used.",
+      "expired": "This invite has expired. Ask the owner for a new one.",
+      "wrongEmail": "This invite is for another email. Log in with the invited email.",
+      "notFound": "This invite link isn't valid.",
+      "alreadyMember": "You're already a member of this shop.",
+      "generic": "Something went wrong. Please try again."
+    }
   }
 }

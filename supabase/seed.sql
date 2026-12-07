@@ -57,3 +57,12 @@ insert into public.shop_members (shop_id, user_id, role)
 values
   ('5a000000-0000-4000-8000-00000000000a', 'a0000000-0000-4000-8000-000000000001', 'owner'),
   ('5b000000-0000-4000-8000-00000000000b', 'b0000000-0000-4000-8000-000000000002', 'owner');
+
+-- One pending invite per demo shop (T-ACC-6), so the cross-tenant tests have
+-- rows to check. The hashes are made-up placeholders: no link opens them.
+insert into public.invites (shop_id, email, role, token_hash, invited_by)
+values
+  ('5a000000-0000-4000-8000-00000000000a', 'karim@demo.shop-os.test', 'cashier',
+   repeat('a', 64), 'a0000000-0000-4000-8000-000000000001'),
+  ('5b000000-0000-4000-8000-00000000000b', 'sara@demo.shop-os.test', 'manager',
+   repeat('b', 64), 'b0000000-0000-4000-8000-000000000002');
