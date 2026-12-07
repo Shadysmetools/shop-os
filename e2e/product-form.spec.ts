@@ -124,6 +124,15 @@ test("the form is right-to-left in Arabic; a cashier can't add or edit", async (
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByRole("heading", { name: "إضافة منتج" })).toBeVisible();
   await expect(page.getByLabel("الاسم بالعربي")).toHaveAttribute("dir", "rtl");
+  // A negative margin keeps its minus on the left in Arabic ("-25%").
+  await page.getByLabel("سعر التكلفة").fill("200");
+  await page.getByLabel("سعر البيع").fill("١٦٠");
+  await expect(page.locator('bdi[dir="ltr"]')).toHaveText("-25%");
+  // Letters are allowed in barcodes: no number-only keypad.
+  await expect(page.getByLabel("الباركود")).not.toHaveAttribute(
+    "inputmode",
+    "numeric",
+  );
 
   const cashier = await signUp(`form-cashier-${id}@example.com`, {}, password);
   await asAdmin("POST", "shop_members", {

@@ -9,6 +9,7 @@ const membership = vi.hoisted(() => ({
   },
 }));
 const saveProduct = vi.hoisted(() => vi.fn());
+const addCategory = vi.hoisted(() => vi.fn());
 const createClient = vi.hoisted(() => vi.fn(async () => ({})));
 
 vi.mock("@/lib/auth", () => ({
@@ -16,6 +17,7 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient }));
 vi.mock("@/lib/products/product-form", () => ({ saveProduct }));
+vi.mock("@/lib/products/category-form", () => ({ addCategory }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn(() => {
@@ -23,7 +25,8 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-const { saveProductAction } = await import("./product-actions");
+const { addCategoryAction, saveProductAction } =
+  await import("./product-actions");
 
 const owner = { role: "owner", shop: { id: "shop-a", currency: "EGP" } };
 
@@ -84,5 +87,49 @@ describe("saveProductAction", () => {
       formError: "generic",
     });
     expect(log).toHaveBeenCalledWith("saveProductAction failed", problem);
+  });
+});
+
+describe("addCategoryAction", () => {
+  it.each([
+    ["a cashier", { ...owner, role: "cashier" }],
+    ["someone with no shop", null],
+  ])("refuses %s before touching the database", async (_, who) => {
+    membership.current = who;
+    expect(await addCategoryAction({}, new FormData())).toEqual({
+      formError: "notAllowed",
+    });
+    expect(createClient).not.toHaveBeenCalled();
+    expect(addCategory).not.toHaveBeenCalled();
+  });
+
+  it("adds to the user's shop and says which name was added", async () => {
+    addCategory.mockResolvedValue({
+      ok: true,
+      category: { id: "c1", shopId: "shop-a", name: "Chargers" },
+    });
+    const data = new FormData();
+    expect(await addCategoryAction({}, data)).toEqual({ added: "Chargers" });
+    expect(addCategory).toHaveBeenCalledWith(expect.anything(), "shop-a", data);
+  });
+
+  it("returns field errors", async () => {
+    addCategory.mockResolvedValue({
+      ok: false,
+      errors: { name: "categoryNameTaken" },
+    });
+    expect(await addCategoryAction({}, new FormData())).toEqual({
+      errors: { name: "categoryNameTaken" },
+    });
+  });
+
+  it("an unexpected error is logged and shown as a general message", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const problem = new Error("database is down");
+    addCategory.mockRejectedValue(problem);
+    expect(await addCategoryAction({}, new FormData())).toEqual({
+      formError: "generic",
+    });
+    expect(log).toHaveBeenCalledWith("addCategoryAction failed", problem);
   });
 });

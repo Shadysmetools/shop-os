@@ -119,7 +119,6 @@ export function ProductForm({
         name="barcode"
         label={t("form.barcode")}
         dir="ltr"
-        inputMode="numeric"
         autoComplete="off"
         defaultValue={product?.barcode ?? ""}
         error={err("barcode")}
@@ -192,7 +191,15 @@ export function ProductForm({
         />
       </div>
       <div aria-live="polite" className="flex flex-col gap-1 text-sm">
-        {margin !== null && <p>{t("form.margin", { percent: margin })}</p>}
+        {margin !== null && (
+          <p>
+            {/* <bdi dir="ltr">: keeps the minus of "-25%" on the left in Arabic. */}
+            {t.rich("form.margin", {
+              percent: margin,
+              n: (chunks) => <bdi dir="ltr">{chunks}</bdi>,
+            })}
+          </p>
+        )}
         {belowCost && (
           <p className="rounded-lg border border-amber-500/50 bg-amber-50 px-3 py-2 text-amber-900 dark:bg-amber-950 dark:text-amber-100">
             {t("form.belowCost")}

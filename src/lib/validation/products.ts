@@ -73,3 +73,13 @@ export const productSearchSchema = z.object({
     return typeof text === "string" && /^\d+$/.test(text) ? Number(text) : 1;
   }, z.int().min(1).max(100_000).catch(1)),
 });
+
+// T-INV-2: the "Add category" form. Same rules as the database (trimmed,
+// 1 to 100 characters). Messages are keys under Products.errors.
+export const categoryNameSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, { error: "categoryNameRequired" })
+    .max(100, { error: "categoryNameTooLong" }),
+});

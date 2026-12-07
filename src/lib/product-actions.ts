@@ -6,12 +6,14 @@ import { redirect } from "next/navigation";
 import { getMyMembership } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { moneyDecimals } from "@/lib/pricing";
+import { addCategory } from "@/lib/products/category-form";
 import { saveProduct } from "@/lib/products/product-form";
 import { ProductService } from "@/lib/products/product-service";
+import { SupabaseCategoryRepository } from "@/lib/products/supabase-category-repository";
 import { SupabaseProductRepository } from "@/lib/products/supabase-product-repository";
 import { createClient } from "@/lib/supabase/server";
 
-// Server Action for the add/edit product form (T-INV-2). Runs with the
+// Server Actions for the add/edit product form and "Add category" (T-INV-2). Runs with the
 // user's own session, so RLS (owner/manager write, own shop only) is the
 // real check; can() just gives a clear message first. Errors come back as
 // keys under Products.errors.
@@ -58,4 +60,38 @@ export async function saveProductAction(
 
   revalidatePath("/app/products");
   redirect("/app/products");
+}
+
+export type CategoryFormState = {
+  errors?: Record<string, string>; // field -> key under Products.errors
+  formError?: string;
+  added?: string; // the name just added
+};
+
+// "Add category" (T-INV-2, INV-2). Owner and manager, like products. Stays
+// on the page, so you can add several in a row.
+export async function addCategoryAction(
+  _prev: CategoryFormState,
+  formData: FormData,
+): Promise<CategoryFormState> {
+  const membership = await getMyMembership();
+  if (!membership || !can(membership.role, "products.manage")) {
+    return { formError: "notAllowed" };
+  }
+
+  let result;
+  try {
+    result = await addCategory(
+      new SupabaseCategoryRepository(await createClient()),
+      membership.shop.id,
+      formData,
+    );
+  } catch (error) {
+    console.error("addCategoryAction failed", error);
+    return { formError: "generic" };
+  }
+  if (!result.ok) return { errors: result.errors };
+
+  revalidatePath("/app/products/categories");
+  return { added: result.category.name };
 }
