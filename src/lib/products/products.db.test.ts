@@ -246,6 +246,11 @@ describe("products: rules the database enforces", () => {
       { unit: "dozen" },
       { sku: " CASE-1 " },
       { barcode: "" },
+      // A scanner's Enter or Tab counts as untrimmed too (review I1).
+      { sku: "CASE-1\n" },
+      { barcode: "6291041500213\r\n" },
+      { barcode: "\t6291041500213" },
+      { name_ar: "\n", name_en: null },
     ];
     for (const extra of bad) {
       const res = await asUser(
@@ -292,6 +297,13 @@ describe("categories", () => {
       name: "Cases",
     });
     expect(dup.status).toBe(409);
+
+    // "Cases " would be a second "Cases": names are stored trimmed.
+    const untrimmed = await asUser(ahmed, "POST", "categories", {
+      shop_id: shopA,
+      name: "Cases ",
+    });
+    expect(untrimmed.status).toBe(400);
   });
 
   it("13. everyone in the shop reads its categories; another shop doesn't", async () => {
@@ -301,5 +313,21 @@ describe("categories", () => {
     expect(
       rowsOf(await asUser(mona, "GET", `categories?id=eq.${categoryA}`)),
     ).toEqual([]);
+  });
+
+  it("14. another shop's owner and my cashier can't rename my category", async () => {
+    for (const user of [mona, karim]) {
+      await asUser(
+        user,
+        "PATCH",
+        `categories?id=eq.${categoryA}`,
+        { name: `Hacked ${run}` },
+        "return=minimal",
+      );
+    }
+    const [row] = rowsOf(
+      await asAdmin("GET", `categories?select=name&id=eq.${categoryA}`),
+    );
+    expect(row.name).toBe("Cases");
   });
 });

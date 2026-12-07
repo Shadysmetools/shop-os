@@ -11,7 +11,9 @@
 create table public.categories (
   id uuid primary key default gen_random_uuid(),
   shop_id uuid not null references public.shops (id) on delete cascade,
-  name text not null check (length(btrim(name)) between 1 and 100),
+  -- Stored trimmed, so "Cases " can't sit next to "Cases".
+  name text not null
+    check (name = btrim(name, E' \t\r\n') and length(name) between 1 and 100),
   created_at timestamptz not null default now(),
   -- Two categories in one shop can't have the same name.
   unique (shop_id, name),
@@ -29,10 +31,13 @@ create table public.products (
   -- Arabic and English names: at least one of them is filled in.
   name_ar text check (length(name_ar) <= 200),
   name_en text check (length(name_en) <= 200),
-  -- Optional codes. Stored trimmed: barcode scanners add a space or Enter,
-  -- and " A1" must not count as a different SKU from "A1".
-  sku text check (sku = btrim(sku) and length(sku) between 1 and 50),
-  barcode text check (barcode = btrim(barcode) and length(barcode) between 1 and 50),
+  -- Optional codes. Stored trimmed: barcode scanners add a space, Tab or
+  -- Enter, and " A1" must not count as a different SKU from "A1".
+  -- (btrim alone strips only spaces, so the other characters are listed.)
+  sku text
+    check (sku = btrim(sku, E' \t\r\n') and length(sku) between 1 and 50),
+  barcode text
+    check (barcode = btrim(barcode, E' \t\r\n') and length(barcode) between 1 and 50),
   category_id uuid,
   unit text not null default 'piece'
     check (unit in ('piece', 'box', 'kg', 'liter')),
@@ -45,8 +50,8 @@ create table public.products (
   is_active boolean not null default true,
   created_at timestamptz not null default now(),
   constraint products_name_check check (
-    length(btrim(coalesce(name_ar, ''))) > 0
-    or length(btrim(coalesce(name_en, ''))) > 0
+    length(btrim(coalesce(name_ar, ''), E' \t\r\n')) > 0
+    or length(btrim(coalesce(name_en, ''), E' \t\r\n')) > 0
   ),
   -- Unique per shop, not across shops (PRD 02, INV-1): shop B may use the
   -- same SKU as shop A. Several products may have no SKU (null).
