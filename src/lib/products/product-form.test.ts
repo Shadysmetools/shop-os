@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { FakeProductRepository } from "./fake-product-repository";
+import { toMoneyInput } from "@/lib/pricing";
+
 import { readProductForm, saveProduct } from "./product-form";
 import { ProductService } from "./product-service";
 
@@ -128,5 +130,81 @@ describe("saveProduct", () => {
     expect(
       await saveProduct(service, shop, form({}), 2, crypto.randomUUID()),
     ).toEqual({ ok: false, errors: { form: "notFound" } });
+  });
+});
+
+describe("saveProduct when editing (review follow-ups)", () => {
+  const category = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+  let service: ProductService;
+  beforeEach(() => {
+    service = new ProductService(
+      new FakeProductRepository({
+        categories: [{ shopId: shop, id: category }],
+      }),
+    );
+  });
+
+  it("saving the edit form unchanged keeps every value (prices round-trip)", async () => {
+    for (const decimals of [2, 3]) {
+      const added = await saveProduct(
+        service,
+        shop,
+        form({ sku: `RT-${decimals}`, costPrice: "80.5", salePrice: "150.25" }),
+        decimals,
+      );
+      if (!added.ok) throw new Error(JSON.stringify(added.errors));
+      const p = added.product;
+      // What the edit page fills in (product-form.tsx), sent back as is.
+      const again = await saveProduct(
+        service,
+        shop,
+        form({
+          nameAr: p.nameAr ?? "",
+          nameEn: p.nameEn ?? "",
+          sku: p.sku ?? "",
+          barcode: p.barcode ?? "",
+          categoryId: p.categoryId ?? "",
+          unit: p.unit,
+          costPrice: toMoneyInput(p.costPrice, decimals),
+          salePrice: toMoneyInput(p.salePrice, decimals),
+          minStock: String(p.minStock),
+        }),
+        decimals,
+        p.id,
+      );
+      expect(again).toEqual({ ok: true, product: p });
+    }
+  });
+
+  it("clearing the barcode and category saves them as empty (null)", async () => {
+    const added = await saveProduct(
+      service,
+      shop,
+      form({ barcode: "629100", categoryId: category }),
+      2,
+    );
+    if (!added.ok) throw new Error(JSON.stringify(added.errors));
+    const edited = await saveProduct(
+      service,
+      shop,
+      form({ barcode: "", categoryId: "" }),
+      2,
+      added.product.id,
+    );
+    expect(edited.ok && edited.product).toMatchObject({
+      barcode: null,
+      categoryId: null,
+    });
+  });
+
+  it("an id that isn't a product (or is another shop's) is notFound", async () => {
+    const other = await saveProduct(service, "shop-b", form({}), 2);
+    if (!other.ok) throw new Error("setup");
+    for (const id of ["not-a-uuid", other.product.id]) {
+      expect(await saveProduct(service, shop, form({}), 2, id)).toEqual({
+        ok: false,
+        errors: { form: "notFound" },
+      });
+    }
   });
 });

@@ -44,9 +44,11 @@ export async function saveProductAction(
       moneyDecimals(membership.shop.currency),
       id,
     );
-  } catch {
-    // Not an expected problem (for example the role changed meanwhile and
-    // the database said no): a general message, nothing saved.
+  } catch (error) {
+    // Not an expected problem (an outage, or the role changed meanwhile and
+    // the database said no): a general message, nothing saved. Logged, so
+    // it shows in the Vercel logs instead of vanishing.
+    console.error("saveProductAction failed", error);
     return { formError: "generic" };
   }
   if (!result.ok) {
