@@ -5,7 +5,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [staging, main]
 
 # On a PR, a new push cancels the older, now useless run.
 # On main, every merge keeps its own run, so each commit gets a result.
@@ -83,9 +83,10 @@ jobs:
       # Local Supabase in Docker (Docker is preinstalled on ubuntu-latest).
       # Applies every migration, then writes the local keys to .env.local
       # so the build, the e2e tests and the RLS tests all talk to it.
+      # The mail catcher (Mailpit) stays on: the invite E2E reads its email.
       - name: Start local Supabase
         run: |
-          pnpm db:start -x studio,imgproxy,inbucket,edge-runtime,logflare,vector,supavisor
+          pnpm db:start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor
           eval "$(pnpm exec supabase status -o env)"
           {
             echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"

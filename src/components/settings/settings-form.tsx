@@ -1,0 +1,168 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useActionState, useState, type SubmitEvent } from "react";
+
+import { FormField } from "@/components/auth/form-field";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { currencies } from "@/lib/format-money";
+import {
+  saveSettingsAction,
+  type SettingsFormState,
+} from "@/lib/settings-actions";
+import { fieldErrors } from "@/lib/validation/auth";
+import { logoRules, settingsSchema } from "@/lib/validation/settings";
+
+type Shop = {
+  name: string;
+  currency: string;
+  language: string;
+  phone: string | null;
+  address: string | null;
+};
+
+const selectClass =
+  "h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm";
+
+// Shop settings form (PRD 01 screen): name, logo, currency, language,
+// phone, address. Checked here, again in the Server Action, and finally by
+// RLS and Storage RLS (owner only, own shop folder only).
+export function SettingsForm({ shop }: { shop: Shop }) {
+  const t = useTranslations("Settings");
+  const [state, formAction, pending] = useActionState<
+    SettingsFormState,
+    FormData
+  >(saveSettingsAction, {});
+  const [clientErrors, setClientErrors] = useState<Record<
+    string,
+    string
+  > | null>(null);
+  const errors = clientErrors ?? state.errors ?? {};
+  const err = (field: string) =>
+    errors[field] ? t(`errors.${errors[field]}`) : undefined;
+
+  function onSubmit(event: SubmitEvent<HTMLFormElement>) {
+    const data = new FormData(event.currentTarget);
+    const result = settingsSchema.safeParse(
+      Object.fromEntries(
+        ["name", "currency", "language", "phone", "address"].map((k) => [
+          k,
+          String(data.get(k) ?? ""),
+        ]),
+      ),
+    );
+    const found = fieldErrors(result);
+    const logo = data.get("logo");
+    if (logo instanceof File && logo.size > 0) {
+      const problem = logoRules.check(logo);
+      if (problem) found.logo = problem;
+    }
+    if (Object.keys(found).length) {
+      event.preventDefault();
+      setClientErrors(found);
+      return;
+    }
+    setClientErrors(null);
+  }
+
+  return (
+    <form
+      action={formAction}
+      onSubmit={onSubmit}
+      noValidate
+      className="flex flex-col gap-4"
+    >
+      <FormField
+        name="name"
+        label={t("name")}
+        defaultValue={shop.name}
+        error={err("name")}
+      />
+
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="logo">{t("logo")}</Label>
+        <Input
+          id="logo"
+          name="logo"
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          aria-invalid={errors.logo ? true : undefined}
+          aria-describedby={errors.logo ? "logo-error" : "logo-hint"}
+        />
+        {errors.logo ? (
+          <p id="logo-error" className="text-sm text-destructive">
+            {err("logo")}
+          </p>
+        ) : (
+          <p id="logo-hint" className="text-xs text-muted-foreground">
+            {t("logoHint")}
+          </p>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="currency">{t("currency")}</Label>
+        <select
+          id="currency"
+          name="currency"
+          defaultValue={shop.currency}
+          className={selectClass}
+        >
+          {currencies.map((code) => (
+            <option key={code} value={code}>
+              {code}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="language">{t("language")}</Label>
+        <select
+          id="language"
+          name="language"
+          defaultValue={shop.language}
+          aria-describedby="language-hint"
+          className={selectClass}
+        >
+          <option value="ar">العربية</option>
+          <option value="en">English</option>
+        </select>
+        <p id="language-hint" className="text-xs text-muted-foreground">
+          {t("languageHint")}
+        </p>
+      </div>
+
+      <FormField
+        name="phone"
+        type="tel"
+        label={t("phone")}
+        dir="ltr"
+        defaultValue={shop.phone ?? ""}
+        error={err("phone")}
+      />
+      <FormField
+        name="address"
+        label={t("address")}
+        defaultValue={shop.address ?? ""}
+        error={err("address")}
+      />
+
+      {state.formError && !clientErrors && (
+        <p role="alert" className="text-sm text-destructive">
+          {t(`errors.${state.formError}`)}
+        </p>
+      )}
+      {state.saved && !clientErrors && (
+        <p role="status" className="text-sm">
+          {t("saved")}
+        </p>
+      )}
+      <Button type="submit" disabled={pending}>
+        {t("save")}
+      </Button>
+    </form>
+  );
+}

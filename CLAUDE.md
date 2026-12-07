@@ -47,7 +47,7 @@ node scripts/board.mjs show T-FND-1   # read a ticket (needs SHOP_OS_BOARD_KEY)
 src/app/              Next.js routes and pages (App Router). Keep them thin.
 src/components/ui/    shadcn/ui components (generated, RTL-safe)
 src/components/       Our own shared components (e.g. language-switcher.tsx)
-src/i18n/             Languages: config.ts (ar default, en), request.ts (picks the language from the NEXT_LOCALE cookie), actions.ts (switch)
+src/i18n/             Languages: config.ts (pickLocale: your cookie, else your shop's language, else ar), request.ts, actions.ts (switch)
 src/lib/              Plain TypeScript logic: repositories, pricing, patterns. Not in pages.
 src/lib/supabase/     Supabase client for server code (publishable key + the user's cookies, RLS applies)
 src/lib/auth.ts       Data Access Layer: getUser, requireUser (use on every /app page), getMyShop
@@ -57,6 +57,14 @@ src/lib/validation/   zod schemas, shared by forms and Server Actions; messages 
 src/proxy.ts          Next 16 proxy: refreshes the login cookie, redirects logged-out /app visitors
 src/components/auth/  Sign-up and log-in forms
 src/components/app/   /app menu (filtered by can()) and the Not allowed view
+src/components/settings/  Shop settings form (T-ACC-7)
+src/lib/settings-actions.ts  Server Action: save settings + upload the logo to Storage (<shop_id>/logo)
+src/lib/format-money.ts  formatMoney(minorUnits, currency, locale): DISPLAY only, Western digits; math stays in pricing.ts
+src/components/staff/ Invite form and accept-invite button (T-ACC-6)
+src/lib/invites.ts    Invite tokens: random token in the email link, only its SHA-256 hash in the DB
+src/lib/invite-actions.ts  Server Actions: send, cancel, accept an invite
+src/app/auth/confirm/ Email links land here: verifyOtp logs the person in on their own device, then safeNext()
+supabase/templates/   Supabase Auth email templates (magic link = staff invite)
 src/lib/pricing.ts    The only place for money math (from SO-M4)
 src/**/*.test.ts      Vitest unit tests, next to the code they test
 src/**/*.db.test.ts   Tests against the local database (pnpm test:db)
@@ -87,11 +95,11 @@ scripts/board.mjs     Ticket board CLI
 
 ## How we work
 
-- One ticket = one branch = one PR. Branch names: `feat/<issue>-slug`, `fix/<issue>-slug`, `docs/<issue>-slug`, `chore/<issue>-slug`.
+- One ticket = one branch = one PR **into `staging`** (never into `main`; the mentor promotes staging → main). Branch names: `feat/<issue>-slug`, `fix/<issue>-slug`, `docs/<issue>-slug`, `chore/<issue>-slug`.
 - Conventional commits: `feat(sales): reserve stock on order confirm`.
 - PRs stay small (under about 400 lines), say `Closes #<issue>` (or `Part of #<issue>` if the ticket isn't finished yet), and need green CI.
 - CI (`.github/workflows/ci.yml`) runs `pnpm lint`, `format:check`, `typecheck`, `test` and `build` on Node from `.nvmrc`, plus `test:db` and `test:e2e` against local Supabase. Run them locally before pushing.
-- Hosted databases change only through `.github/workflows/deploy-db.yml` (after a merge to `main`: staging, then production once the mentor approves). Migrations must work with the code already running. Environments are in the README.
-- Write tests first for business rules. Never commit to `main`.
+- Hosted databases change only through `.github/workflows/deploy-db.yml` (a merge to `staging` migrates the staging DB; promoting `staging` to `main` migrates production once the mentor approves). Migrations must work with the code already running. Environments are in the README.
+- Write tests first for business rules. Never commit to `staging` or `main` directly.
 - Khaled must be able to explain every line. Explain what you write; do not hide changes.
 - Only the mentor moves a ticket to Done. Details in `CONTRIBUTING.md`.

@@ -24,7 +24,16 @@ export async function requireUser() {
   return user;
 }
 
-type Membership = { role: Role; shop: { id: string; name: string } };
+type Membership = {
+  role: Role;
+  shop: {
+    id: string;
+    name: string;
+    currency: string;
+    language: string;
+    logo_url: string | null;
+  };
+};
 
 /**
  * The user's shop and their role in it, read through RLS with their own
@@ -38,7 +47,7 @@ export const getMyMembership = cache(async (): Promise<Membership | null> => {
   const supabase = await createClient();
   const { data } = await supabase
     .from("shop_members")
-    .select("role, shop:shops!inner(id, name)")
+    .select("role, shop:shops!inner(id, name, currency, language, logo_url)")
     .eq("user_id", user.id)
     .order("created_at")
     .limit(1)
