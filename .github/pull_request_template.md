@@ -2,6 +2,7 @@
 
 <!-- One or two sentences. What does this PR change, and why? -->
 
+<!-- Base branch: staging. "Closes #N", or "Part of #N" if the ticket isn't finished. -->
 Closes #
 
 ## Story IDs
@@ -22,10 +23,16 @@ Preview link:
 
 <!-- Paste a screenshot or short video of the change -->
 
+## Security audit
+
+<!-- Required if the PR touches auth, RLS, migrations or Server Actions: findings and fixes. Otherwise "n/a". -->
+
 ## Checklist
 
+- [ ] Base branch is `staging`
 - [ ] CI is green
 - [ ] Code-review agent run on the diff, findings handled
-- [ ] No secrets in code, commits or screenshots
+- [ ] No secrets, Supabase project refs or database URLs in code, commits, this PR or screenshots
 - [ ] Docs updated if behavior or setup changed
 - [ ] Week 1 docs used: <!-- for example 11, 12, 15 -->
+- [ ] After merge: tested on staging, screenshots + checklist in Telegram, board → In review
