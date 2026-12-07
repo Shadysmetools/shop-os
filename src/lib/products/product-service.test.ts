@@ -80,16 +80,18 @@ describe("ProductService.add", () => {
       ok: false,
       errors: { minStock: "minStockInvalid" },
     });
-    expect(await service.add(shop, { ...good, sku: "x".repeat(51) })).toEqual(
-      { ok: false, errors: { sku: "skuTooLong" } },
-    );
+    expect(await service.add(shop, { ...good, sku: "x".repeat(51) })).toEqual({
+      ok: false,
+      errors: { sku: "skuTooLong" },
+    });
   });
 
   it("5. a SKU already used in my shop shows on the SKU field", async () => {
     await service.add(shop, good);
-    expect(
-      await service.add(shop, { ...good, barcode: "other" }),
-    ).toEqual({ ok: false, errors: { sku: "skuTaken" } });
+    expect(await service.add(shop, { ...good, barcode: "other" })).toEqual({
+      ok: false,
+      errors: { sku: "skuTaken" },
+    });
     expect(await service.add(shop, { ...good, sku: "other" })).toEqual({
       ok: false,
       errors: { barcode: "barcodeTaken" },

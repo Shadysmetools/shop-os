@@ -97,7 +97,10 @@ export function productRepositoryContract(
 
       const updated = await repo.update(shopId, id, { salePrice: 16000 });
       if (!updated.ok) throw new Error(updated.error);
-      expect(updated.product).toMatchObject({ salePrice: 16000, nameEn: "Old" });
+      expect(updated.product).toMatchObject({
+        salePrice: 16000,
+        nameEn: "Old",
+      });
 
       expect(await repo.update(shopId, id, { sku: taken })).toEqual({
         ok: false,
@@ -107,7 +110,10 @@ export function productRepositoryContract(
 
     it("archive hides the product from the list, get still finds it", async () => {
       const { repo, shopId } = setup();
-      const created = await repo.create(shopId, input({ nameEn: `A ${run()}` }));
+      const created = await repo.create(
+        shopId,
+        input({ nameEn: `A ${run()}` }),
+      );
       if (!created.ok) throw new Error(created.error);
       const id = created.product.id;
 

@@ -49,8 +49,7 @@ export type ProductError =
   | "notFound"; // no such product in this shop (or not allowed to change it)
 
 export type ProductResult =
-  | { ok: true; product: Product }
-  | { ok: false; error: ProductError };
+  { ok: true; product: Product } | { ok: false; error: ProductError };
 
 export interface ProductRepository {
   /** Products of the shop. Archived ones only if asked. */
