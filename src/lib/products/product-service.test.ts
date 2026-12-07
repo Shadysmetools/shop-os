@@ -225,3 +225,10 @@ describe("ProductService.search (input straight from the URL)", () => {
     expect(found.query).toHaveLength(100);
   });
 });
+
+describe("ProductService.search: odd characters in the URL", () => {
+  it("drops control characters (a NUL would make the database refuse the query)", async () => {
+    const found = await service.search(shop, { q: "S-\u00001\u0007" });
+    expect(found.query).toBe("S-1");
+  });
+});

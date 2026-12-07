@@ -35,10 +35,12 @@ export function CategoryForm() {
   const errors = clientErrors ?? state.errors ?? {};
 
   // After a success, empty the box for the next one. Only then: after an
-  // error, what you typed stays.
+  // error, what you typed stays. And only if it still holds the saved name:
+  // something typed while saving isn't thrown away.
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (state.added && input.current) input.current.value = "";
+    if (state.added && input.current?.value.trim() === state.added)
+      input.current.value = "";
   }, [state]);
 
   function onSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -64,6 +66,7 @@ export function CategoryForm() {
       <div className="min-w-48 flex-1">
         <FormField
           ref={input}
+          maxLength={100}
           name="name"
           label={t("categories.nameLabel")}
           autoComplete="off"
@@ -75,7 +78,12 @@ export function CategoryForm() {
       </Button>
       {state.added && !clientErrors && !state.errors && (
         <p role="status" className="w-full text-sm">
-          {t("categories.added", { name: state.added })}
+          {/* <bdi>: an English name in Arabic (or the other way round)
+              keeps its quotes in the right place. */}
+          {t.rich("categories.added", {
+            name: state.added,
+            b: (chunks) => <bdi>{chunks}</bdi>,
+          })}
         </p>
       )}
       {state.formError && !clientErrors && (

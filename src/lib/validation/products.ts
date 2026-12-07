@@ -54,6 +54,11 @@ export const productInputSchema = productFields.refine(
 
 // T-INV-2: the products list's URL (?q=&category=&page=). Anyone can type
 // anything there, so nothing here fails: a bad value just falls back.
+// Control characters (a NUL makes Postgres refuse the text) and invisible
+// zero-width spaces: nobody means to type them, so they're removed.
+const invisible = /[\u0000-\u001f\u007f\u200b\u2060\ufeff]/g;
+const withoutInvisible = (text: string) => text.replace(invisible, "");
+
 const firstValue = (value: unknown) =>
   Array.isArray(value) ? value[0] : value;
 
@@ -65,7 +70,7 @@ export const productSearchSchema = z.object({
     z
       .string()
       .catch("")
-      .transform((q) => q.trim().slice(0, 100)),
+      .transform((q) => withoutInvisible(q).trim().slice(0, 100)),
   ),
   category: z.preprocess(firstValue, z.uuid().nullable().catch(null)),
   page: z.preprocess((value) => {
@@ -79,7 +84,11 @@ export const productSearchSchema = z.object({
 export const categoryNameSchema = z.object({
   name: z
     .string()
-    .trim()
-    .min(1, { error: "categoryNameRequired" })
-    .max(100, { error: "categoryNameTooLong" }),
+    .transform((name) => withoutInvisible(name).trim())
+    .pipe(
+      z
+        .string()
+        .min(1, { error: "categoryNameRequired" })
+        .max(100, { error: "categoryNameTooLong" }),
+    ),
 });

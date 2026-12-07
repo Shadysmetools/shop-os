@@ -33,7 +33,7 @@ export default async function CategoriesPage() {
       {categories.length ? (
         <ul aria-label={t("title")} className="flex flex-col divide-y border-y">
           {categories.map((c) => (
-            <li key={c.id} className="py-2">
+            <li key={c.id} dir="auto" className="py-2 text-start">
               {c.name}
             </li>
           ))}

@@ -38,7 +38,7 @@ export async function ProductTable({
     (locale === "ar" ? (p.nameAr ?? p.nameEn) : (p.nameEn ?? p.nameAr)) ?? "";
 
   return (
-    <Table>
+    <Table aria-label={t("title")}>
       <TableHeader>
         <TableRow>
           <TableHead>{t("name")}</TableHead>

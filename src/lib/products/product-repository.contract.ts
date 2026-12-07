@@ -285,15 +285,21 @@ export function productRepositoryContract(
         expect(past).toEqual({ items: [], total: 3 });
       });
 
-      it("matches %, _, commas, brackets and quotes as plain text", async () => {
+      it("matches %, _, \\, commas, brackets and quotes as plain text", async () => {
         const { repo, shopId } = setup();
         const word = run();
-        const odd = `50%_off, (new) "${word}"`;
+        // The decoys would match if % _ or \ worked as wildcards/escapes.
+        const odd = `50%_off, (new) "${word}" a\\b`;
         const made = await repo.create(shopId, input({ nameEn: odd }));
-        await repo.create(shopId, input({ nameEn: `500 off ${word}` }));
+        await repo.create(shopId, input({ nameEn: `500 off ${word} ab` }));
         if (!made.ok) throw new Error(made.error);
 
-        for (const query of ["50%_off", `(new) "${word}"`, `off, (new`]) {
+        for (const query of [
+          "50%_off",
+          `(new) "${word}"`,
+          `off, (new`,
+          `${word}" a\\b`,
+        ]) {
           const found = await repo.search(shopId, { ...page, query });
           expect(
             found.items.map((p) => p.id),

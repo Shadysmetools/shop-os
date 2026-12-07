@@ -40,6 +40,8 @@ export function parseMoney(text: string, decimals = 2): number | null {
 
 /** Minor units → the text to put back in a price box: 1250 → "12.50". */
 export function toMoneyInput(minor: number, decimals = 2): string {
+  if (!Number.isSafeInteger(minor) || minor < 0)
+    throw new RangeError(`Not an amount of minor units: ${minor}`);
   const text = String(minor).padStart(decimals + 1, "0");
   return `${text.slice(0, -decimals)}.${text.slice(-decimals)}`;
 }

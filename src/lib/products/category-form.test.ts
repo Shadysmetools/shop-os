@@ -24,6 +24,8 @@ describe("addCategory", () => {
     ["", "categoryNameRequired"],
     ["   ", "categoryNameRequired"],
     ["x".repeat(101), "categoryNameTooLong"],
+    ["\u200b\u200b", "categoryNameRequired"], // only invisible characters
+    ["\u0000", "categoryNameRequired"],
   ])("refuses %j (%s)", async (name, key) => {
     const repo = new FakeCategoryRepository();
     expect(await addCategory(repo, shop, form(name))).toEqual({
@@ -31,6 +33,12 @@ describe("addCategory", () => {
       errors: { name: key },
     });
     expect(await repo.list(shop)).toEqual([]);
+  });
+
+  it("removes invisible and control characters inside the name", async () => {
+    const repo = new FakeCategoryRepository();
+    const result = await addCategory(repo, shop, form("Cha\u200brgers\u0000"));
+    expect(result.ok && result.category.name).toBe("Chargers");
   });
 
   it("a name the shop already has is an error on the name field", async () => {
