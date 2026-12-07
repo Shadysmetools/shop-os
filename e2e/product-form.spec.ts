@@ -1,0 +1,148 @@
+import { devices, expect, test, type Page } from "@playwright/test";
+
+import { asAdmin, rowsOf, signUp } from "../src/test/local-supabase";
+
+// T-INV-2 (#16): add and edit products on a phone-size screen.
+// Needs local Supabase (`pnpm db:start`).
+
+const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } =
+  devices["Pixel 5"];
+test.use({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch });
+
+const password = "a-good-password-1";
+
+async function logIn(page: Page, email: string, locale = "en") {
+  const setLocale = (value: string) =>
+    page
+      .context()
+      .addCookies([
+        { name: "NEXT_LOCALE", value, url: "http://localhost:3000" },
+      ]);
+  await setLocale("en");
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/app$/);
+  await setLocale(locale);
+}
+
+test("owner adds a product, sees SKU taken and the below-cost warning, then edits", async ({
+  browser,
+}) => {
+  const id = crypto.randomUUID().slice(0, 8);
+  const owner = await signUp(
+    `form-owner-${id}@example.com`,
+    { shop_name: `Form Shop ${id}` },
+    password,
+  );
+  const page = await (await browser.newContext()).newPage();
+  await logIn(page, owner.user!.email);
+
+  // From the empty state to the form.
+  await page.goto("/app/products");
+  await page.getByRole("link", { name: "Add your first product" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Add product" }),
+  ).toBeVisible();
+
+  const fill = async (fields: Record<string, string>) => {
+    for (const [label, value] of Object.entries(fields))
+      await page.getByLabel(label, { exact: true }).fill(value);
+  };
+  await fill({
+    "Name in English": "iPhone 15 case black",
+    SKU: "CASE-IP15-BLK",
+    "Cost price": "80",
+    "Sale price": "150",
+  });
+  await expect(page.getByText("Margin: 46.7%")).toBeVisible();
+  await page.getByRole("button", { name: "Save product" }).click();
+  await expect(page).toHaveURL(/\/app\/products$/);
+  await expect(
+    page.getByRole("cell", { name: /iPhone 15 case black/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("cell", { name: "EGP 150.00" })).toBeVisible();
+
+  // Same SKU again: "SKU already used", and what I typed is still there.
+  await page.getByRole("link", { name: "Add product" }).click();
+  await fill({ "Name in English": "Another case", SKU: "CASE-IP15-BLK" });
+  await page.getByRole("button", { name: "Save product" }).click();
+  await expect(page.getByText("SKU already used")).toBeVisible();
+  await expect(page.getByLabel("Name in English")).toHaveValue("Another case");
+
+  // Price below cost: a warning, but it still saves.
+  await fill({ SKU: "CASE-2", "Cost price": "200", "Sale price": "150" });
+  await expect(
+    page.getByText(
+      "The sale price is lower than the cost. You can still save.",
+    ),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Save product" }).click();
+  await expect(page).toHaveURL(/\/app\/products$/);
+  await expect(page.getByRole("cell", { name: /Another case/ })).toBeVisible();
+
+  // Edit: the name opens the form, filled in.
+  await page.getByRole("link", { name: "iPhone 15 case black" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Edit product" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Sale price")).toHaveValue("150.00");
+  await fill({ "Sale price": "175.50" });
+  await page.getByRole("button", { name: "Save product" }).click();
+  await expect(page).toHaveURL(/\/app\/products$/);
+  await expect(page.getByRole("cell", { name: "EGP 175.50" })).toBeVisible();
+});
+
+test("the form is right-to-left in Arabic; a cashier can't add or edit", async ({
+  browser,
+}) => {
+  const id = crypto.randomUUID().slice(0, 8);
+  const shopName = `Form RTL ${id}`;
+  const owner = await signUp(
+    `form-rtl-${id}@example.com`,
+    { shop_name: shopName },
+    password,
+  );
+  const shopId = rowsOf(
+    await asAdmin(
+      "GET",
+      `shops?select=id&name=eq.${encodeURIComponent(shopName)}`,
+    ),
+  )[0].id;
+  const [product] = rowsOf(
+    await asAdmin("POST", "products", {
+      shop_id: shopId,
+      name_ar: "شاحن سريع",
+      sale_price: 40000,
+    }),
+  );
+
+  const page = await (await browser.newContext()).newPage();
+  await logIn(page, owner.user!.email, "ar");
+  await page.goto("/app/products/new");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByRole("heading", { name: "إضافة منتج" })).toBeVisible();
+  await expect(page.getByLabel("الاسم بالعربي")).toHaveAttribute("dir", "rtl");
+
+  const cashier = await signUp(`form-cashier-${id}@example.com`, {}, password);
+  await asAdmin("POST", "shop_members", {
+    shop_id: shopId,
+    user_id: cashier.user!.id,
+    role: "cashier",
+  });
+  const cashierPage = await (await browser.newContext()).newPage();
+  await logIn(cashierPage, cashier.user!.email);
+  await cashierPage.goto("/app/products/new");
+  await expect(cashierPage.getByText("Not allowed")).toBeVisible();
+  await cashierPage.goto(`/app/products/${product.id}/edit`);
+  await expect(cashierPage.getByText("Not allowed")).toBeVisible();
+  // In the list, the name isn't a link for a cashier.
+  await cashierPage.goto("/app/products");
+  await expect(
+    cashierPage.getByRole("cell", { name: /شاحن سريع/ }),
+  ).toBeVisible();
+  await expect(
+    cashierPage.getByRole("link", { name: /شاحن سريع/ }),
+  ).toHaveCount(0);
+});

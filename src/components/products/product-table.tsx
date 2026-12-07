@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import Link from "next/link";
 
 import {
   Table,
@@ -21,12 +22,14 @@ export async function ProductTable({
   currency,
   locale,
   showCost,
+  canEdit,
 }: {
   products: Product[];
   categories: Category[];
   currency: string;
   locale: "ar" | "en";
   showCost: boolean;
+  canEdit: boolean; // owner/manager: the name opens the edit form
 }) {
   const t = await getTranslations("Products.list");
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
@@ -51,7 +54,16 @@ export async function ProductTable({
         {products.map((p) => (
           <TableRow key={p.id}>
             <TableCell className="whitespace-normal">
-              <span className="font-medium">{nameOf(p)}</span>
+              {canEdit ? (
+                <Link
+                  href={`/app/products/${p.id}/edit`}
+                  className="font-medium underline-offset-4 hover:underline"
+                >
+                  {nameOf(p)}
+                </Link>
+              ) : (
+                <span className="font-medium">{nameOf(p)}</span>
+              )}
               {/* On a phone the SKU column is hidden: show it here. */}
               {p.sku && (
                 <span className="block text-xs text-muted-foreground sm:hidden">

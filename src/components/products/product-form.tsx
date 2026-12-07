@@ -1,0 +1,231 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import Link from "next/link";
+import {
+  startTransition,
+  useActionState,
+  useState,
+  type SubmitEvent,
+} from "react";
+
+import { FormField } from "@/components/auth/form-field";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import {
+  isBelowCost,
+  marginPercent,
+  parseMoney,
+  toMoneyInput,
+} from "@/lib/pricing";
+import {
+  saveProductAction,
+  type ProductFormState,
+} from "@/lib/product-actions";
+import type { Category } from "@/lib/products/category-repository";
+import { readProductForm } from "@/lib/products/product-form";
+import { units, type Product } from "@/lib/products/product-repository";
+import { fieldErrors } from "@/lib/validation/auth";
+import { productInputSchema } from "@/lib/validation/products";
+
+const selectClass =
+  "h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm";
+
+// Add or edit a product (T-INV-2, PRD 02 "Product form"). Checked here
+// first (same rules as the Server Action), then by the action, then by the
+// database. The margin and the "below cost" warning update as you type;
+// the warning never blocks saving (issue #16).
+export function ProductForm({
+  product,
+  categories,
+  decimals,
+}: {
+  product?: Product; // missing = a new product
+  categories: Category[];
+  decimals: number; // of the shop's currency: 2 for EGP
+}) {
+  const t = useTranslations("Products");
+  const [state, formAction, pending] = useActionState<
+    ProductFormState,
+    FormData
+  >(saveProductAction, {});
+  const [clientErrors, setClientErrors] = useState<Record<
+    string,
+    string
+  > | null>(null);
+  const errors = clientErrors ?? state.errors ?? {};
+  const err = (field: string) =>
+    errors[field] ? t(`errors.${errors[field]}`) : undefined;
+
+  const money = (piastres?: number) =>
+    piastres === undefined ? "" : toMoneyInput(piastres, decimals);
+  const [cost, setCost] = useState(money(product?.costPrice));
+  const [price, setPrice] = useState(money(product?.salePrice));
+  const costMinor = parseMoney(cost, decimals);
+  const priceMinor = parseMoney(price, decimals);
+  const margin =
+    costMinor !== null && priceMinor !== null
+      ? marginPercent(costMinor, priceMinor)
+      : null;
+  const belowCost =
+    costMinor !== null &&
+    priceMinor !== null &&
+    isBelowCost(costMinor, priceMinor);
+
+  // We submit by hand (not <form action>), so React doesn't empty the form
+  // when the server answers "SKU already used": what you typed stays.
+  function onSubmit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const { input, errors: found } = readProductForm(data, decimals);
+    if (!Object.keys(found).length)
+      Object.assign(found, fieldErrors(productInputSchema.safeParse(input)));
+    if (Object.keys(found).length) {
+      setClientErrors(found);
+      return;
+    }
+    setClientErrors(null);
+    startTransition(() => formAction(data));
+  }
+
+  return (
+    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+      {product && <input type="hidden" name="id" value={product.id} />}
+
+      <FormField
+        name="nameAr"
+        label={t("form.nameAr")}
+        dir="rtl"
+        defaultValue={product?.nameAr ?? ""}
+        error={err("nameAr")}
+        hint={t("form.nameHint")}
+      />
+      <FormField
+        name="nameEn"
+        label={t("form.nameEn")}
+        dir="ltr"
+        defaultValue={product?.nameEn ?? ""}
+        error={err("nameEn")}
+      />
+      <FormField
+        name="sku"
+        label={t("form.sku")}
+        dir="ltr"
+        autoComplete="off"
+        defaultValue={product?.sku ?? ""}
+        error={err("sku")}
+      />
+      <FormField
+        name="barcode"
+        label={t("form.barcode")}
+        dir="ltr"
+        inputMode="numeric"
+        autoComplete="off"
+        defaultValue={product?.barcode ?? ""}
+        error={err("barcode")}
+        hint={t("form.barcodeHint")}
+        // A scanner ends with Enter: don't let it submit the whole form.
+        onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+      />
+
+      <div className="flex flex-wrap gap-4">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="categoryId">{t("form.category")}</Label>
+          <select
+            id="categoryId"
+            name="categoryId"
+            defaultValue={product?.categoryId ?? ""}
+            aria-invalid={errors.categoryId ? true : undefined}
+            aria-describedby={
+              errors.categoryId ? "categoryId-error" : undefined
+            }
+            className={selectClass}
+          >
+            <option value="">{t("form.noCategory")}</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          {errors.categoryId && (
+            <p id="categoryId-error" className="text-sm text-destructive">
+              {err("categoryId")}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="unit">{t("form.unit")}</Label>
+          <select
+            id="unit"
+            name="unit"
+            defaultValue={product?.unit ?? "piece"}
+            className={selectClass}
+          >
+            {units.map((unit) => (
+              <option key={unit} value={unit}>
+                {t(`form.units.${unit}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <FormField
+          name="costPrice"
+          label={t("form.costPrice")}
+          dir="ltr"
+          inputMode="decimal"
+          value={cost}
+          onChange={(e) => setCost(e.target.value)}
+          error={err("costPrice")}
+        />
+        <FormField
+          name="salePrice"
+          label={t("form.salePrice")}
+          dir="ltr"
+          inputMode="decimal"
+          value={price}
+          onChange={(e) => setPrice(e.target.value)}
+          error={err("salePrice")}
+        />
+      </div>
+      <div aria-live="polite" className="flex flex-col gap-1 text-sm">
+        {margin !== null && <p>{t("form.margin", { percent: margin })}</p>}
+        {belowCost && (
+          <p className="rounded-lg border border-amber-500/50 bg-amber-50 px-3 py-2 text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+            {t("form.belowCost")}
+          </p>
+        )}
+      </div>
+
+      <FormField
+        name="minStock"
+        label={t("form.minStock")}
+        dir="ltr"
+        inputMode="decimal"
+        defaultValue={product ? String(product.minStock) : ""}
+        error={err("minStock")}
+        hint={t("form.minStockHint")}
+      />
+
+      {state.formError && !clientErrors && (
+        <p role="alert" className="text-sm text-destructive">
+          {t(`errors.${state.formError}`)}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <Button type="submit" disabled={pending}>
+          {t("form.save")}
+        </Button>
+        <Link
+          href="/app/products"
+          className={buttonVariants({ variant: "outline" })}
+        >
+          {t("form.cancel")}
+        </Link>
+      </div>
+    </form>
+  );
+}

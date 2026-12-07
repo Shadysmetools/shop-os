@@ -3,7 +3,7 @@
 // formatMoney's job (format-money.ts); this file turns what people type into
 // minor units and computes from them.
 
-const arabicDigits = "٠١٢٣٤٥٦٧٨٩";
+import { toWesternDigits } from "@/lib/digits";
 
 /** How many decimals a currency has: 2 for EGP, 3 for KWD, BHD, OMR, JOD. */
 export function moneyDecimals(currency: string): number {
@@ -21,13 +21,11 @@ export function moneyDecimals(currency: string): number {
  * negative, and no more decimals than the currency has.
  */
 export function parseMoney(text: string, decimals = 2): number | null {
-  const digits = text
-    .trim()
-    .replace(/[٠-٩]/g, (d) => String(arabicDigits.indexOf(d)));
+  const digits = toWesternDigits(text.trim());
   // "1,000" is a thousands separator, not 1.000: refuse it rather than
   // guess. A comma counts as the decimal mark only before 1 or 2 digits.
   if (/,\d{3}/.test(digits)) return null;
-  const western = digits.replace(/[٫,]/, ".");
+  const western = digits.replace(",", ".");
   if (western === "") return 0;
 
   const match = new RegExp(`^(\\d*)(?:\\.(\\d{0,${decimals}}))?$`).exec(

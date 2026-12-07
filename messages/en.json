@@ -161,7 +161,9 @@
       "skuTaken": "SKU already used",
       "barcodeTaken": "Barcode already used by another product",
       "categoryNotFound": "This category doesn't exist in your shop",
-      "notFound": "This product doesn't exist or was removed"
+      "notFound": "This product doesn't exist or was removed",
+      "notAllowed": "Your role can't add or change products.",
+      "generic": "Something went wrong. Nothing was saved. Try again."
     },
     "list": {
       "title": "Products",
@@ -189,6 +191,33 @@
       "next": "Next",
       "pageOf": "Page {page} of {pages}",
       "count": "{total, plural, one {# product} other {# products}}"
+    },
+    "form": {
+      "addTitle": "Add product",
+      "editTitle": "Edit product",
+      "nameAr": "Name in Arabic",
+      "nameEn": "Name in English",
+      "nameHint": "Fill in at least one name.",
+      "sku": "SKU",
+      "barcode": "Barcode",
+      "barcodeHint": "Scan it or type it.",
+      "category": "Category",
+      "noCategory": "No category",
+      "unit": "Unit",
+      "units": {
+        "piece": "Piece",
+        "box": "Box",
+        "kg": "Kilogram",
+        "liter": "Liter"
+      },
+      "costPrice": "Cost price",
+      "salePrice": "Sale price",
+      "minStock": "Minimum stock",
+      "minStockHint": "You'll get a low-stock alert at this number.",
+      "margin": "Margin: {percent}%",
+      "belowCost": "The sale price is lower than the cost. You can still save.",
+      "save": "Save product",
+      "cancel": "Cancel"
     }
   }
 }
