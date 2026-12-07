@@ -5,8 +5,10 @@ import type {
   ProductChanges,
   ProductError,
   ProductInput,
+  ProductPage,
   ProductRepository,
   ProductResult,
+  ProductSearch,
   Unit,
 } from "./product-repository";
 
@@ -98,6 +100,19 @@ function toError(error: PostgrestError): ProductError {
 // database would answer with an error (22P02) instead of "no row".
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// Search text -> a filter value for PostgREST's or(). The text is matched
+// as plain text: \, % and _ are escaped for ILIKE, then the whole value is
+// double-quoted so commas, brackets and dots can't change the filter.
+// (PostgREST still treats * as "anything"; harmless, it only widens a search
+// inside the user's own shop.)
+function containsFilter(text: string) {
+  const pattern = `%${text.replace(/[\\%_]/g, "\\$&")}%`;
+  const quoted = `"${pattern.replace(/[\\"]/g, "\\$&")}"`;
+  return ["name_ar", "name_en", "sku", "barcode"]
+    .map((column) => `${column}.ilike.${quoted}`)
+    .join(",");
+}
+
 export class SupabaseProductRepository implements ProductRepository {
   constructor(private readonly supabase: SupabaseClient) {}
 
@@ -112,6 +127,27 @@ export class SupabaseProductRepository implements ProductRepository {
     const { data, error } = await query;
     if (error) throw error;
     return (data as Row[]).map(toProduct);
+  }
+
+  async search(shopId: string, search: ProductSearch): Promise<ProductPage> {
+    const from = (search.page - 1) * search.pageSize;
+    let query = this.supabase
+      .from("products")
+      .select(columns, { count: "exact" })
+      .eq("shop_id", shopId)
+      .eq("is_active", true)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + search.pageSize - 1);
+    if (search.categoryId) query = query.eq("category_id", search.categoryId);
+    const text = search.query?.trim();
+    if (text) query = query.or(containsFilter(text));
+
+    const { data, error, count } = await query;
+    // Asking past the last page: PostgREST answers 416 (PGRST103).
+    if (error?.code === "PGRST103") return { items: [], total: count ?? 0 };
+    if (error) throw error;
+    return { items: (data as Row[]).map(toProduct), total: count ?? 0 };
   }
 
   async get(shopId: string, id: string) {

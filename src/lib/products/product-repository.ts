@@ -48,6 +48,17 @@ export type ProductError =
   | "categoryNotFound" // no such category in this shop
   | "notFound"; // no such product in this shop (or not allowed to change it)
 
+/** What the products list asks for (T-INV-2). Pages start at 1. */
+export type ProductSearch = {
+  query?: string; // part of the name (AR or EN), SKU or barcode
+  categoryId?: string | null;
+  page: number;
+  pageSize: number;
+};
+
+/** One page of results, and how many match in total (for "next page"). */
+export type ProductPage = { items: Product[]; total: number };
+
 export type ProductResult =
   { ok: true; product: Product } | { ok: false; error: ProductError };
 
@@ -57,6 +68,8 @@ export interface ProductRepository {
     shopId: string,
     options?: { includeArchived?: boolean },
   ): Promise<Product[]>;
+  /** Active products that match, newest first, one page at a time. */
+  search(shopId: string, search: ProductSearch): Promise<ProductPage>;
   /** One product of the shop (archived too), or null. */
   get(shopId: string, id: string): Promise<Product | null>;
   create(shopId: string, input: ProductInput): Promise<ProductResult>;
