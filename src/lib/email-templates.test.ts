@@ -1,0 +1,36 @@
+import { readFileSync } from "node:fs";
+
+import { describe, expect, it } from "vitest";
+
+// T-ACC-10: our Supabase Auth email templates (kept in the repo so local
+// matches hosted). Every link must go through our /auth/confirm page with a
+// one-time token_hash, so it logs the person in on their own device. The
+// default {{ .ConfirmationURL }} doesn't, with our server-side login.
+
+const templates = {
+  confirmation: "supabase/templates/confirmation.html",
+  magic_link: "supabase/templates/magic_link.html",
+};
+const config = readFileSync("supabase/config.toml", "utf8");
+
+describe.each(Object.entries(templates))("%s email template", (name, path) => {
+  const html = readFileSync(path, "utf8");
+
+  it("links to /auth/confirm with the one-time token_hash", () => {
+    expect(html).toContain(
+      "{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email",
+    );
+    expect(html).not.toContain("{{ .ConfirmationURL }}");
+  });
+
+  it("speaks Arabic (right to left) and English", () => {
+    expect(html).toMatch(/dir="rtl" lang="ar"/);
+    expect(html).toMatch(/dir="ltr" lang="en"/);
+  });
+
+  it("is registered in supabase/config.toml, with a subject", () => {
+    const section = config.split(`[auth.email.template.${name}]`)[1] ?? "";
+    expect(section).toContain(`content_path = "./${path}"`);
+    expect(section).toMatch(/subject = ".+"/);
+  });
+});
