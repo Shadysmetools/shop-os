@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
 import { fieldErrors, logInSchema, signUpSchema } from "@/lib/validation/auth";
+import { signUpErrorKey } from "@/lib/validation/auth-errors";
 
 // Server Actions for the sign-up and log-in forms. They check the input again
 // with zod (the browser check can be skipped by anyone), then talk to Supabase
@@ -58,11 +59,11 @@ export async function signUpAction(
   });
 
   if (error) {
-    // Never show Supabase's own text: it can be English-only or too detailed.
-    // Supabase Auth uses either code for "this email is already registered".
-    const taken =
-      error.code === "user_already_exists" || error.code === "email_exists";
-    return { formError: taken ? "emailTaken" : "generic", values };
+    // Our own message for each known code; anything else stays generic.
+    const { field, key } = signUpErrorKey(error.code);
+    return field
+      ? { errors: { [field]: key }, values }
+      : { formError: key, values };
   }
   // With email confirmation on, Supabase hides "already registered" by
   // returning a user without identities.

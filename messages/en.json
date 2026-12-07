@@ -41,6 +41,8 @@
       "emailTaken": "This email already has an account. Log in instead.",
       "wrongCredentials": "Email or password is wrong",
       "emailNotConfirmed": "Confirm your email first: open the link we sent you.",
+      "emailRejected": "This email address isn't valid",
+      "tooManySignUps": "Too many sign-ups right now, try again in a few minutes",
       "generic": "Something went wrong. Please try again."
     }
   },
