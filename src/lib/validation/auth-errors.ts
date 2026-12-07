@@ -18,3 +18,16 @@ const known: Record<string, SignUpError> = {
 export function signUpErrorKey(code: string | undefined): SignUpError {
   return (code && known[code]) || { key: "generic" };
 }
+
+// T-ACC-8: saving the new password on /reset-password. Returns a key under
+// Auth.errors.
+const updatePasswordKeys: Record<string, string> = {
+  // The new password is the same as the old one.
+  same_password: "samePassword",
+  // Below the project's minimum length (8, like our zod rule).
+  weak_password: "passwordTooShort",
+};
+
+export function updatePasswordErrorKey(code: string | undefined): string {
+  return (code && updatePasswordKeys[code]) || "generic";
+}

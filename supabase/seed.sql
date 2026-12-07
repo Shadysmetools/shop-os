@@ -2,9 +2,6 @@
 -- LOCAL ONLY: `supabase db push` (the Deploy database workflow) never sends
 -- this file, so none of it reaches staging or production.
 
-insert into public.schema_check (note)
-values ('seed loaded');
-
 -- Two demo shops, so you can see RLS at work (Studio → Table editor →
 -- "impersonate user"): each owner sees only their own shop.
 --
@@ -66,3 +63,24 @@ values
    repeat('a', 64), 'a0000000-0000-4000-8000-000000000001'),
   ('5b000000-0000-4000-8000-00000000000b', 'sara@demo.shop-os.test', 'manager',
    repeat('b', 64), 'b0000000-0000-4000-8000-000000000002');
+
+-- Products and categories for both demo shops (T-INV-1), so the cross-tenant
+-- tests have rows to check. Prices are piastres: 15000 = 150.00 EGP.
+insert into public.categories (id, shop_id, name)
+values
+  ('ca000000-0000-4000-8000-00000000000a', '5a000000-0000-4000-8000-00000000000a', 'Cases'),
+  ('cb000000-0000-4000-8000-00000000000b', '5b000000-0000-4000-8000-00000000000b', 'Lipstick');
+
+insert into public.products (
+  shop_id, name_ar, name_en, sku, barcode, category_id, unit,
+  cost_price, sale_price, min_stock
+)
+values
+  ('5a000000-0000-4000-8000-00000000000a', 'جراب آيفون 15 أسود', 'iPhone 15 case, black',
+   'CASE-IP15-BLK', '6291041500213', 'ca000000-0000-4000-8000-00000000000a', 'piece',
+   8000, 15000, 5),
+  ('5a000000-0000-4000-8000-00000000000a', 'شاحن سريع 20 وات', '20W fast charger',
+   'CHG-20W', null, null, 'piece', 25000, 40000, 3),
+  ('5b000000-0000-4000-8000-00000000000b', 'روج أحمر', 'Red lipstick',
+   'LIP-RED', '6223001234567', 'cb000000-0000-4000-8000-00000000000b', 'piece',
+   6000, 12000, 4);

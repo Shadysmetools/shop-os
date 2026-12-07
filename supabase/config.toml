@@ -444,3 +444,11 @@ content_path = "./supabase/templates/magic_link.html"
 [auth.email.template.confirmation]
 subject = "Shop OS: أكّد حسابك / Confirm your account"
 content_path = "./supabase/templates/confirmation.html"
+
+# T-ACC-8: the reset-password email links to /auth/confirm with a token_hash
+# (type=recovery), so it logs the user in on their own device and opens
+# /reset-password. Hosted: paste the same template into Authentication ->
+# Emails -> Reset password, for both projects.
+[auth.email.template.recovery]
+subject = "Shop OS: كلمة مرور جديدة / Reset your password"
+content_path = "./supabase/templates/recovery.html"

@@ -7,30 +7,35 @@ import { describe, expect, it } from "vitest";
 // one-time token_hash, so it logs the person in on their own device. The
 // default {{ .ConfirmationURL }} doesn't, with our server-side login.
 
+// Name in config.toml -> [file, the verifyOtp type its link must carry].
 const templates = {
-  confirmation: "supabase/templates/confirmation.html",
-  magic_link: "supabase/templates/magic_link.html",
+  confirmation: ["supabase/templates/confirmation.html", "email"],
+  magic_link: ["supabase/templates/magic_link.html", "email"],
+  recovery: ["supabase/templates/recovery.html", "recovery"],
 };
 const config = readFileSync("supabase/config.toml", "utf8");
 
-describe.each(Object.entries(templates))("%s email template", (name, path) => {
-  const html = readFileSync(path, "utf8");
+describe.each(Object.entries(templates))(
+  "%s email template",
+  (name, [path, type]) => {
+    const html = readFileSync(path, "utf8");
 
-  it("links to /auth/confirm with the one-time token_hash", () => {
-    expect(html).toContain(
-      "{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email",
-    );
-    expect(html).not.toContain("{{ .ConfirmationURL }}");
-  });
+    it("links to /auth/confirm with the one-time token_hash", () => {
+      expect(html).toContain(
+        `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=${type}`,
+      );
+      expect(html).not.toContain("{{ .ConfirmationURL }}");
+    });
 
-  it("speaks Arabic (right to left) and English", () => {
-    expect(html).toMatch(/dir="rtl" lang="ar"/);
-    expect(html).toMatch(/dir="ltr" lang="en"/);
-  });
+    it("speaks Arabic (right to left) and English", () => {
+      expect(html).toMatch(/dir="rtl" lang="ar"/);
+      expect(html).toMatch(/dir="ltr" lang="en"/);
+    });
 
-  it("is registered in supabase/config.toml, with a subject", () => {
-    const section = config.split(`[auth.email.template.${name}]`)[1] ?? "";
-    expect(section).toContain(`content_path = "./${path}"`);
-    expect(section).toMatch(/subject = ".+"/);
-  });
-});
+    it("is registered in supabase/config.toml, with a subject", () => {
+      const section = config.split(`[auth.email.template.${name}]`)[1] ?? "";
+      expect(section).toContain(`content_path = "./${path}"`);
+      expect(section).toMatch(/subject = ".+"/);
+    });
+  },
+);

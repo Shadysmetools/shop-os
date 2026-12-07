@@ -108,32 +108,33 @@ pnpm build         # production build
 
 ## Environments
 
-Staging is an environment, not a branch. Every PR goes to `main` (see [CONTRIBUTING.md](CONTRIBUTING.md#branch-flow-and-environments)). Vercel (Hobby plan, owned by the mentor) has two environments:
+Every PR goes to the `staging` branch; the mentor promotes `staging` to `main` (see [CONTRIBUTING.md](CONTRIBUTING.md#branch-flow-and-environments)). Vercel (Hobby plan, owned by the mentor):
 
 | Name | URL | Database | `APP_ENV` | Who deploys |
 |---|---|---|---|---|
 | Local | http://localhost:3000 | Supabase in Docker (`pnpm db:start`) | (empty, shows `development`) | You, on your laptop |
-| Preview (staging) | Vercel preview link on each PR | `shop-os-staging` | `staging` | Vercel, on every push to a PR |
-| Production | Vercel production URL (added after the first deploy) | `shop-os-prod` | `production` | Vercel, on every merge to `main` |
+| Preview | Vercel preview link on each PR | `shop-os-staging` | `staging` | Vercel, on every push to a PR |
+| Staging | https://shop-os-staging.vercel.app (the `staging` branch) | `shop-os-staging` | `staging` | Vercel, when you merge your PR into `staging` |
+| Production | https://shop-os-five.vercel.app (the `main` branch) | `shop-os-prod` | `production` | Vercel, when the mentor promotes `staging` to `main` |
 
 Check any deploy at `/api/health`. It answers `{ "status": "ok", "env": "staging", "commit": "abc1234" }`.
 
 ### Database migrations
 
-Migrations reach hosted databases only through the **Deploy database** workflow (`.github/workflows/deploy-db.yml`), never by hand. After a merge to `main` that adds a migration:
+Migrations reach hosted databases only through the **Deploy database** workflow (`.github/workflows/deploy-db.yml`), never by hand:
 
-1. `shop-os-staging` is migrated automatically.
-2. `shop-os-prod` waits for the mentor's approval in the Actions tab, then is migrated.
+1. A merge into `staging` that adds a migration migrates `shop-os-staging` automatically.
+2. Promoting `staging` to `main` migrates `shop-os-prod`, after the mentor's approval in the Actions tab.
 
-To re-run one database by hand: Actions → Deploy database → Run workflow, **on `main`**. On any other branch both jobs are skipped (shown grey), so nothing was deployed.
+To re-run one database by hand: Actions → Deploy database → Run workflow, on **`staging`** for the staging database or on **`main`** for production. On any other branch the jobs are skipped (shown grey), so nothing was deployed.
 
 Vercel puts the new code live at the same time, so a migration must work with the code that is already running: add a column first, use it in a later PR, remove old things last. A PR that adds a migration is tested against local Supabase in CI; its preview only sees the new tables after the merge.
 
-Setup (repo admin): GitHub environments `staging` and `production`, each with the secret `SUPABASE_DB_URL`, **Deployment branches: `main` only** (otherwise a workflow on any branch could read it), and a required reviewer on `production`.
+Setup (repo admin): GitHub environments `staging` and `production`, each with the secret `SUPABASE_DB_URL`, **deployment branches limited** (`staging` environment: the `staging` branch; `production` environment: `main`), otherwise a workflow on any branch could read it,, and a required reviewer on `production`.
 
 `SUPABASE_DB_URL` is that project's **Session pooler** connection string (Supabase dashboard → Connect → Session pooler), with the database password filled in (URL-encode special characters). Why the pooler: GitHub runners only have IPv4, and the direct database address is IPv6 only. Different value per environment, never in chat or code.
 
-To rotate it (if it leaks, or someone leaves): reset the database password in Supabase (Project Settings → Database), then update `SUPABASE_DB_URL` in that GitHub environment and re-run **Deploy database** on `main` to check it.
+To rotate it (if it leaks, or someone leaves): reset the database password in Supabase (Project Settings → Database), then update `SUPABASE_DB_URL` in that GitHub environment and re-run **Deploy database** on that environment's branch (`staging` or `main`) to check it.
 
 ### Vercel environment variables
 
@@ -149,31 +150,32 @@ Names from `.env.example`:
 ## How to work
 
 1. Pick the top ticket in **To do** on the [🗂 Board](https://khaled-quest.vercel.app/#board) on your dashboard and move it to **In progress**.
-2. Create a branch for that ticket only: `feat/<issue>-short-slug` (for example `feat/12-product-list`).
+2. Create a branch for that ticket only, from the latest `staging`: `feat/<issue>-short-slug` (for example `feat/12-product-list`).
 3. Write the code and the tests. Commit small, with conventional commit messages.
-4. Open a pull request. Put `Closes #<issue>` in the description so the ticket closes on merge.
-5. Wait for CI to be green (lint, typecheck, unit tests, e2e, build) and check the Vercel preview link.
-6. Move the ticket to **In review** and ask for a review. Fix the comments.
-7. After merge, the mentor moves the ticket to **Done**.
+4. Open a pull request **into `staging`**. Put `Closes #<issue>` (or `Part of #<issue>` if the ticket isn't finished) in the description. If it touches auth, RLS, migrations or Server Actions, add the security-audit summary. Never put Supabase project refs or keys in it.
+5. Wait for CI to be green (lint, typecheck, unit tests, e2e, build), then squash-merge it into `staging` yourself.
+6. Move the ticket to **Staging**, test it on https://shop-os-staging.vercel.app (the new feature and the old flows, desktop and phone), post screenshots and the checklist in the Telegram "Shop OS" topic, then move it to **In review**.
+7. The mentor reviews and promotes `staging` to `main`, which closes the issues, and moves the ticket to **Done**.
 
-Board columns: **To do → In progress → Blocked → In review → Done**. Details in [CONTRIBUTING.md](CONTRIBUTING.md); the board API for agents is in [docs/board-api.md](docs/board-api.md).
+Board columns: **To do → In progress → Blocked → Staging → In review → Done**. Details in [CONTRIBUTING.md](CONTRIBUTING.md); the board API for agents is in [docs/board-api.md](docs/board-api.md).
 
 ### Email (Supabase Auth)
 
-Shop OS sends two kinds of email, both through Supabase Auth:
+Shop OS sends three kinds of email, all through Supabase Auth:
 
 | Email | When | Template (kept in the repo) |
 |---|---|---|
 | Confirm signup | A new owner signs up (staging and production; confirmations are off locally) | `supabase/templates/confirmation.html` |
 | Magic link | An owner invites staff (T-ACC-6) | `supabase/templates/magic_link.html` |
+| Reset password | Someone uses "Forgot password" (T-ACC-8) | `supabase/templates/recovery.html` |
 
-Both links go to our `/auth/confirm` page with a one-time `token_hash`, so the email logs the person in **on their own device** and opens the right page. Subjects are in `supabase/config.toml`. A unit test (`src/lib/email-templates.test.ts`) checks every template keeps that link and speaks Arabic and English.
+All three links go to our `/auth/confirm` page with a one-time `token_hash`, so the email logs the person in **on their own device** and opens the right page. Subjects are in `supabase/config.toml`. A unit test (`src/lib/email-templates.test.ts`) checks every template keeps that link and speaks Arabic and English.
 
 **Locally:** nothing leaves your laptop. Read emails in Mailpit at http://127.0.0.1:54324.
 
 **Hosted (repo admin), in both Supabase projects:**
 
-1. **Templates:** Authentication → Emails → **Confirm signup** and **Magic link**: paste the body of each template file and its subject from `config.toml`.
+1. **Templates:** Authentication → Emails → **Confirm signup**, **Magic link** and **Reset password**: paste the body of each template file and its subject from `config.toml`.
 2. **Site URL:** Authentication → URL Configuration. The templates' `{{ .SiteURL }}` comes from here, so it must be that environment's address, never `localhost`.
 3. **Custom SMTP (Resend):** Supabase's built-in sender allows only a few emails per hour (sign-ups failed with `over_email_send_rate_limit` on Dec 1). Authentication → SMTP Settings → enable custom SMTP:
    - Host `smtp.resend.com`, port `465`, user `resend`, password = a Resend **API key** (created in Resend, sending access only, one per environment)

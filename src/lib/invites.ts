@@ -4,7 +4,11 @@ import { createHash, randomBytes } from "node:crypto";
 // The token travels only in the email link; the database stores its SHA-256
 // hash, like a password, and public.accept_invite hashes again to find it.
 
-export { inviteSchema } from "@/lib/validation/invites";
+export {
+  acceptInviteSchema,
+  cancelInviteSchema,
+  inviteSchema,
+} from "@/lib/validation/invites";
 
 /** 32 random bytes as base64url: 43 URL-safe characters, unguessable. */
 export function newInviteToken() {

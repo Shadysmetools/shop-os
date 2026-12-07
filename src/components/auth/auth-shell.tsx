@@ -6,8 +6,9 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 type Props = {
   title: string;
   subtitle?: string;
-  footerText: string;
-  footerLink: { href: string; label: string };
+  // Optional: /reset-password has no footer (the user is logged in there).
+  footerText?: string;
+  footerLink?: { href: string; label: string };
   children: ReactNode;
 };
 
@@ -32,15 +33,17 @@ export function AuthShell({
             {subtitle && <p className="text-muted-foreground">{subtitle}</p>}
           </div>
           {children}
-          <p className="text-center text-sm text-muted-foreground">
-            {footerText}{" "}
-            <Link
-              href={footerLink.href}
-              className="font-medium text-foreground underline underline-offset-4"
-            >
-              {footerLink.label}
-            </Link>
-          </p>
+          {footerText && footerLink && (
+            <p className="text-center text-sm text-muted-foreground">
+              {footerText}{" "}
+              <Link
+                href={footerLink.href}
+                className="font-medium text-foreground underline underline-offset-4"
+              >
+                {footerLink.label}
+              </Link>
+            </p>
+          )}
         </div>
       </main>
     </>

@@ -59,6 +59,19 @@ test("owner saves settings and a logo; staff then open the app in the shop's lan
   // The sample price follows the new currency (PRD 01: SAR shows ر.س).
   await expect(owner.getByText("ر.س")).toBeVisible();
 
+  // Found in the staging regression test: after saving, the dropdowns must
+  // show the SAVED values. Otherwise a second save (here: only the phone)
+  // quietly writes the old currency and language back.
+  await expect(owner.getByLabel("العملة")).toHaveValue("SAR");
+  await expect(owner.getByLabel("لغة المحل")).toHaveValue("en");
+  await owner.getByLabel("التليفون").fill("01000000009");
+  await owner.getByRole("button", { name: "احفظ" }).click();
+  await expect(owner.getByRole("status")).toBeVisible();
+  await owner.reload();
+  await expect(owner.getByLabel("العملة")).toHaveValue("SAR");
+  await expect(owner.getByLabel("لغة المحل")).toHaveValue("en");
+  await expect(owner.getByLabel("التليفون")).toHaveValue("01000000009");
+
   // A new cashier who never picked a language gets the shop's (English).
   const cashier = await signUp(
     `settings-cashier-${id}@example.com`,

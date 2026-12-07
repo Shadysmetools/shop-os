@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useActionState, useState, type SubmitEvent } from "react";
 
@@ -57,6 +58,12 @@ export function LogInForm() {
         dir="ltr"
         error={err("password")}
       />
+      <Link
+        href="/forgot-password"
+        className="-mt-2 self-end text-sm text-muted-foreground underline underline-offset-4"
+      >
+        {t("forgotPasswordLink")}
+      </Link>
       {state.formError && !clientErrors && (
         <p role="alert" className="text-sm text-destructive">
           {t(`errors.${state.formError}`)}

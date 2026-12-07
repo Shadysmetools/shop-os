@@ -13,3 +13,12 @@ export const inviteSchema = z.object({
 });
 
 export type InviteInput = z.infer<typeof inviteSchema>;
+
+// Cancel button on the Staff page: the invite's id. RLS still decides who
+// may delete it; this only stops junk before it reaches the database.
+export const cancelInviteSchema = z.object({ id: z.uuid() });
+
+// The token from the email link: 32 random bytes as base64url (43 chars).
+export const acceptInviteSchema = z.object({
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+});

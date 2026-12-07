@@ -29,6 +29,15 @@
     "goToLogIn": "Log in",
     "goToSignUp": "Create your shop",
     "checkEmail": "Check your email to confirm your account, then log in.",
+    "forgotPasswordLink": "Forgot password?",
+    "forgotTitle": "Reset your password",
+    "forgotSubtitle": "Enter your email and we'll send you a link to choose a new password.",
+    "sendResetButton": "Send reset link",
+    "resetSent": "Check your email. If this address has an account, we've sent it a link to reset your password.",
+    "resetTitle": "Choose a new password",
+    "newPassword": "New password",
+    "saveNewPassword": "Save new password",
+    "rememberedPassword": "Remembered it?",
     "errors": {
       "fullNameRequired": "Enter your name",
       "fullNameTooLong": "Name must be 100 characters or less",
@@ -43,6 +52,8 @@
       "emailNotConfirmed": "Confirm your email first: open the link we sent you.",
       "emailRejected": "This email address isn't valid",
       "tooManySignUps": "Too many sign-ups right now, try again in a few minutes",
+      "linkExpired": "This link has expired or was already used. Ask for a new one below.",
+      "samePassword": "That's your current password. Choose a different one.",
       "generic": "Something went wrong. Please try again."
     }
   },
@@ -134,6 +145,22 @@
       "logoFailed": "The logo couldn't be uploaded. Please try again.",
       "notAllowed": "Only the shop owner can change settings.",
       "generic": "Something went wrong. Please try again."
+    }
+  },
+  "Products": {
+    "errors": {
+      "nameRequired": "Enter the product name in Arabic or English",
+      "nameTooLong": "Name must be 200 characters or less",
+      "skuTooLong": "SKU must be 50 characters or less",
+      "barcodeTooLong": "Barcode must be 50 characters or less",
+      "categoryInvalid": "Choose a category from the list",
+      "unitInvalid": "Choose a unit from the list",
+      "priceInvalid": "Enter a price of 0 or more",
+      "minStockInvalid": "Enter a minimum stock of 0 or more",
+      "skuTaken": "SKU already used",
+      "barcodeTaken": "Barcode already used by another product",
+      "categoryNotFound": "This category doesn't exist in your shop",
+      "notFound": "This product doesn't exist or was removed"
     }
   }
 }

@@ -63,6 +63,8 @@ function redirectKeepingCookies(
 }
 
 // Only the pages that need the login. The home page and /api/health skip it.
+// /reset-password needs the login too (T-ACC-8): it is listed so its cookie
+// gets refreshed here, where it can be saved.
 export const config = {
-  matcher: ["/app", "/app/:path*", "/login", "/signup"],
+  matcher: ["/app", "/app/:path*", "/login", "/signup", "/reset-password"],
 };

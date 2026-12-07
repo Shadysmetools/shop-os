@@ -22,6 +22,10 @@ export async function GET(request: NextRequest) {
     });
     if (!error) return NextResponse.redirect(new URL(next, request.url));
   }
-  // Expired or already used link: log in normally instead.
-  return NextResponse.redirect(new URL("/login", request.url));
+  // Expired or already used link. A reset link goes back to "Forgot
+  // password" with a message, so the user can ask for a new one (T-ACC-8).
+  // Any other link: log in normally instead.
+  const fallback =
+    type === "recovery" ? "/forgot-password?error=linkExpired" : "/login";
+  return NextResponse.redirect(new URL(fallback, request.url));
 }

@@ -3,7 +3,13 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { fieldErrors } from "@/lib/validation/auth";
-import { hashInviteToken, inviteSchema, newInviteToken } from "./invites";
+import {
+  acceptInviteSchema,
+  cancelInviteSchema,
+  hashInviteToken,
+  inviteSchema,
+  newInviteToken,
+} from "./invites";
 
 describe("invite tokens", () => {
   it("are long, random and safe to put in a URL", () => {
@@ -37,4 +43,29 @@ describe("inviteSchema", () => {
       role: "roleInvalid",
     });
   });
+});
+
+describe("cancelInviteSchema", () => {
+  it("accepts an invite id (a uuid)", () => {
+    const id = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+    expect(cancelInviteSchema.safeParse({ id }).data).toEqual({ id });
+  });
+
+  it.each(["", "abc", "1; drop table invites"])("rejects %j", (id) => {
+    expect(cancelInviteSchema.safeParse({ id }).success).toBe(false);
+  });
+});
+
+describe("acceptInviteSchema", () => {
+  it("accepts a token made by newInviteToken", () => {
+    const token = newInviteToken();
+    expect(acceptInviteSchema.safeParse({ token }).data).toEqual({ token });
+  });
+
+  it.each(["", "short", "a".repeat(44), "a".repeat(42) + "/"])(
+    "rejects %j",
+    (token) => {
+      expect(acceptInviteSchema.safeParse({ token }).success).toBe(false);
+    },
+  );
 });
