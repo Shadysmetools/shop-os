@@ -147,5 +147,55 @@ export function productRepositoryContract(
         15000,
       );
     });
+
+    // Added after code review: places where the fake and the database could
+    // behave differently.
+    it("an id that isn't a valid id is simply not found", async () => {
+      const { repo, shopId } = setup();
+      expect(await repo.get(shopId, "not-a-uuid")).toBeNull();
+      expect(await repo.update(shopId, "not-a-uuid", { salePrice: 1 })).toEqual(
+        { ok: false, error: "notFound" },
+      );
+      expect(await repo.archive(shopId, "not-a-uuid")).toEqual({
+        ok: false,
+        error: "notFound",
+      });
+    });
+
+    it("the list shows the newest product first", async () => {
+      const { repo, shopId } = setup();
+      const first = await repo.create(shopId, input({ nameEn: "First" }));
+      const second = await repo.create(shopId, input({ nameEn: "Second" }));
+      if (!first.ok || !second.ok) throw new Error("setup");
+      const ids = (await repo.list(shopId)).map((p) => p.id);
+      expect(ids.indexOf(second.product.id)).toBeLessThan(
+        ids.indexOf(first.product.id),
+      );
+    });
+
+    it("changing a returned product doesn't change the stored one", async () => {
+      const { repo, shopId } = setup();
+      const created = await repo.create(shopId, input());
+      if (!created.ok) throw new Error(created.error);
+      const id = created.product.id;
+
+      created.product.salePrice = 1;
+      const got = await repo.get(shopId, id);
+      if (got) got.salePrice = 2;
+      for (const p of await repo.list(shopId)) p.salePrice = 3;
+
+      expect((await repo.get(shopId, id))?.salePrice).toBe(15000);
+    });
+
+    it("an update with a field left out (undefined) keeps the old value", async () => {
+      const { repo, shopId } = setup();
+      const created = await repo.create(shopId, input({ nameEn: "Keep" }));
+      if (!created.ok) throw new Error(created.error);
+      const updated = await repo.update(shopId, created.product.id, {
+        nameEn: undefined,
+        salePrice: 16000,
+      });
+      expect(updated.ok && updated.product.nameEn).toBe("Keep");
+    });
   });
 }

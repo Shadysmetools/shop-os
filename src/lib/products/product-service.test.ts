@@ -99,6 +99,32 @@ describe("ProductService.add", () => {
   });
 });
 
+describe("added after code review", () => {
+  it("10. edit with an empty (undefined) field keeps the old value, never 0", async () => {
+    const added = await service.add(shop, good);
+    if (!added.ok) throw new Error("setup");
+    const edited = await service.edit(shop, added.product.id, {
+      costPrice: undefined,
+      nameEn: undefined,
+      salePrice: 16000,
+    });
+    expect(edited.ok && edited.product).toMatchObject({
+      costPrice: 8000,
+      nameEn: good.nameEn,
+      salePrice: 16000,
+    });
+  });
+
+  it("11. minimum stock has at most 3 decimals (the database keeps 3)", async () => {
+    expect(await service.add(shop, { ...good, minStock: 2.5555 })).toEqual({
+      ok: false,
+      errors: { minStock: "minStockInvalid" },
+    });
+    const ok = await service.add(shop, { ...good, minStock: 2.555 });
+    expect(ok.ok && ok.product.minStock).toBe(2.555);
+  });
+});
+
 describe("ProductService.edit and archive", () => {
   it("6. edit changes what is given and keeps the rest", async () => {
     const added = await service.add(shop, good);
