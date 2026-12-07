@@ -51,3 +51,25 @@ export const productInputSchema = productFields.refine(
   (p) => p.nameAr !== null || p.nameEn !== null,
   { error: "nameRequired", path: ["nameAr"] },
 );
+
+// T-INV-2: the products list's URL (?q=&category=&page=). Anyone can type
+// anything there, so nothing here fails: a bad value just falls back.
+const firstValue = (value: unknown) =>
+  Array.isArray(value) ? value[0] : value;
+
+export const PRODUCT_PAGE_SIZE = 25;
+
+export const productSearchSchema = z.object({
+  q: z.preprocess(
+    firstValue,
+    z
+      .string()
+      .catch("")
+      .transform((q) => q.trim().slice(0, 100)),
+  ),
+  category: z.preprocess(firstValue, z.uuid().nullable().catch(null)),
+  page: z.preprocess((value) => {
+    const text = firstValue(value);
+    return typeof text === "string" && /^\d+$/.test(text) ? Number(text) : 1;
+  }, z.int().min(1).max(100_000).catch(1)),
+});
