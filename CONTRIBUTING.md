@@ -40,7 +40,7 @@ staging            →  PR into main (mentor)       →  production
 After you merge into `staging`:
 1. Open https://shop-os-staging.vercel.app and test your change with the staging test accounts.
 2. Post a screenshot in the Telegram Shop OS topic.
-3. Move the ticket to **On staging** on the board. The mentor promotes it and moves it to **Done**.
+3. Move the ticket to **Staging** on the board. The mentor promotes it and moves it to **Done**.
 
 Why: you can merge and see your work live on staging yourself, and production only gets code that was tested on staging first.
 
