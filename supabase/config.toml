@@ -435,3 +435,12 @@ enabled = true
 [auth.email.template.magic_link]
 subject = "Shop OS: دعوة للانضمام / Join your shop"
 content_path = "./supabase/templates/magic_link.html"
+
+# T-ACC-10: the sign-up confirmation email links to /auth/confirm with a
+# token_hash, so confirming also logs the new owner in. Locally confirmations
+# are off (enable_confirmations = false), so it's only sent on hosted
+# projects: paste the same template into Authentication -> Emails ->
+# Confirm signup, for both projects.
+[auth.email.template.confirmation]
+subject = "Shop OS: أكّد حسابك / Confirm your account"
+content_path = "./supabase/templates/confirmation.html"
