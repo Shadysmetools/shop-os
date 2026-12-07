@@ -8,7 +8,7 @@
 
 ## Goal
 
-Before we build features, we build the road. At the end of this milestone, any change Khaled makes goes through the same safe path: branch, pull request, CI checks, preview deploy, review, merge, deploy. Nothing reaches real shops without passing these gates.
+Before we build features, we build the road. At the end of this milestone, any change Khaled makes goes through the same safe path: branch, pull request into `staging`, CI checks, preview deploy, merge, test on staging, review, promote to `main`, deploy. Nothing reaches real shops without passing these gates.
 
 There is no customer feature here. But real customers depend on it: a broken deploy at 1pm means a shop cannot sell at lunch time.
 
