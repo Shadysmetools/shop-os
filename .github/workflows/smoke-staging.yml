@@ -1,0 +1,78 @@
+# After every merge into `staging`, Vercel deploys the staging site. This
+# workflow waits until https://shop-os-staging.vercel.app/api/health reports the
+# merged commit, then runs the smoke tests (e2e/smoke.spec.ts, e2e/health.spec.ts)
+# against that live URL. It needs no secrets: the smoke tests don't log in and
+# never write data, so they are safe to run against a shared database.
+name: Smoke test staging
+
+on:
+  push:
+    branches: [staging]
+  # Re-run by hand: Actions → Smoke test staging → Run workflow (branch staging).
+  workflow_dispatch:
+
+# A newer merge makes an older wait pointless: its commit will never show up.
+concurrency:
+  group: smoke-staging
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Smoke test the staging URL
+    if: github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: true
+      E2E_BASE_URL: https://shop-os-staging.vercel.app
+      E2E_EXPECT_ENV: staging
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v5
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      # Vercel builds in parallel with this job. Ask /api/health every 20
+      # seconds (up to 12 minutes) until it shows this commit.
+      - name: Wait for the staging deploy
+        run: |
+          want="${GITHUB_SHA::7}"
+          echo "E2E_EXPECT_COMMIT=$want" >> "$GITHUB_ENV"
+          for i in $(seq 1 36); do
+            got=$(curl -s "$E2E_BASE_URL/api/health" | jq -r '.commit // empty' || true)
+            echo "Try $i: staging runs ${got:-nothing yet}, waiting for $want"
+            [ "$got" = "$want" ] && exit 0
+            sleep 20
+          done
+          echo "::error::Staging never showed commit $want. Check the Vercel deployment."
+          exit 1
+
+      - name: Smoke tests against staging
+        run: pnpm exec playwright test smoke health
+
+      # Only when a test failed: the report and traces, under "Artifacts".
+      - name: Upload Playwright report and traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-staging
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
