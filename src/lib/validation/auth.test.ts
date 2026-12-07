@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import en from "../../../messages/en.json";
-import { fieldErrors, logInSchema, signUpSchema } from "./auth";
+import {
+  fieldErrors,
+  forgotPasswordSchema,
+  logInSchema,
+  resetPasswordSchema,
+  signUpSchema,
+} from "./auth";
 
 const good = {
   fullName: "Ahmed Ali",
@@ -62,6 +68,32 @@ describe("logInSchema", () => {
       email: "emailInvalid",
       password: "passwordRequired",
     });
+  });
+});
+
+// T-ACC-8: forgot password. Same email rule as log in, same 8-72 password
+// rule as sign-up.
+describe("forgotPasswordSchema", () => {
+  it("refuses a bad email", () => {
+    const result = forgotPasswordSchema.safeParse({ email: "nope" });
+    expect(fieldErrors(result)).toEqual({ email: "emailInvalid" });
+  });
+
+  it("trims the email", () => {
+    const result = forgotPasswordSchema.safeParse({ email: " a@b.co " });
+    expect(result.success && result.data.email).toBe("a@b.co");
+  });
+});
+
+describe("resetPasswordSchema", () => {
+  const check = (password: string) =>
+    fieldErrors(resetPasswordSchema.safeParse({ password }));
+
+  it("needs 8 to 72 characters, like sign-up", () => {
+    expect(check("a".repeat(7))).toEqual({ password: "passwordTooShort" });
+    expect(check("a".repeat(8))).toEqual({});
+    expect(check("a".repeat(72))).toEqual({});
+    expect(check("a".repeat(73))).toEqual({ password: "passwordTooLong" });
   });
 });
 
