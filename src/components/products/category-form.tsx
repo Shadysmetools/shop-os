@@ -1,0 +1,88 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  type SubmitEvent,
+} from "react";
+
+import { FormField } from "@/components/auth/form-field";
+import { Button } from "@/components/ui/button";
+import {
+  addCategoryAction,
+  type CategoryFormState,
+} from "@/lib/product-actions";
+import { fieldErrors } from "@/lib/validation/auth";
+import { categoryNameSchema } from "@/lib/validation/products";
+
+// "Add category" (T-INV-2). Checked here, again in the Server Action, then
+// by the database. After a success the box is emptied for the next one; after
+// an error ("already have this name") what you typed stays.
+export function CategoryForm() {
+  const t = useTranslations("Products");
+  const [state, formAction, pending] = useActionState<
+    CategoryFormState,
+    FormData
+  >(addCategoryAction, {});
+  const [clientErrors, setClientErrors] = useState<Record<
+    string,
+    string
+  > | null>(null);
+  const errors = clientErrors ?? state.errors ?? {};
+
+  // After a success, empty the box for the next one. Only then: after an
+  // error, what you typed stays.
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (state.added && input.current) input.current.value = "";
+  }, [state]);
+
+  function onSubmit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const found = fieldErrors(
+      categoryNameSchema.safeParse({ name: String(data.get("name") ?? "") }),
+    );
+    if (Object.keys(found).length) {
+      setClientErrors(found);
+      return;
+    }
+    setClientErrors(null);
+    startTransition(() => formAction(data));
+  }
+
+  return (
+    <form
+      onSubmit={onSubmit}
+      noValidate
+      className="flex flex-wrap items-end gap-2"
+    >
+      <div className="min-w-48 flex-1">
+        <FormField
+          ref={input}
+          name="name"
+          label={t("categories.nameLabel")}
+          autoComplete="off"
+          error={errors.name ? t(`errors.${errors.name}`) : undefined}
+        />
+      </div>
+      <Button type="submit" disabled={pending}>
+        {t("categories.add")}
+      </Button>
+      {state.added && !clientErrors && !state.errors && (
+        <p role="status" className="w-full text-sm">
+          {t("categories.added", { name: state.added })}
+        </p>
+      )}
+      {state.formError && !clientErrors && (
+        <p role="alert" className="w-full text-sm text-destructive">
+          {t(`errors.${state.formError}`)}
+        </p>
+      )}
+    </form>
+  );
+}

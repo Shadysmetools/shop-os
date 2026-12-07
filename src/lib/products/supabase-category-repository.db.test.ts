@@ -15,11 +15,14 @@ import { SupabaseCategoryRepository } from "./supabase-category-repository";
 // shop's owner (RLS applies). Needs `pnpm db:start`, then `pnpm test:db`.
 
 const run = crypto.randomUUID().slice(0, 8);
-let owner: TestUser;
+let owner: TestUser, otherOwner: TestUser;
 let shopA: string, shopB: string;
 
 beforeAll(async () => {
-  owner = await createUser(`cat-${run}@example.com`);
+  [owner, otherOwner] = await Promise.all([
+    createUser(`cat-${run}@example.com`),
+    createUser(`cat-other-${run}@example.com`),
+  ]);
   const shops = await asAdmin("POST", "shops", [
     { name: `Cat A ${run}` },
     { name: `Cat B ${run}` },
@@ -27,6 +30,7 @@ beforeAll(async () => {
   [shopA, shopB] = (shops.body as { id: string }[]).map((s) => s.id);
   await asAdmin("POST", "shop_members", [
     { shop_id: shopA, user_id: owner.id, role: "owner" },
+    { shop_id: shopB, user_id: otherOwner.id, role: "owner" },
   ]);
   await asAdmin("POST", "categories", [
     { shop_id: shopA, name: "Chargers" },
@@ -38,21 +42,26 @@ beforeAll(async () => {
 afterAll(async () => {
   if (shopA && shopB)
     await asAdmin("DELETE", `shops?id=in.(${shopA},${shopB})`);
-  if (owner) await deleteUser(owner.id);
+  await Promise.all(
+    [owner, otherOwner].filter(Boolean).map((u) => deleteUser(u.id)),
+  );
 });
 
-categoryRepositoryContract("supabase", () => ({
-  repo: new SupabaseCategoryRepository(
+const repoFor = (user: TestUser) =>
+  new SupabaseCategoryRepository(
     createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
       {
-        global: { headers: { Authorization: `Bearer ${owner.token}` } },
+        global: { headers: { Authorization: `Bearer ${user.token}` } },
         auth: { persistSession: false, autoRefreshToken: false },
       },
     ),
-  ),
+  );
+
+categoryRepositoryContract("supabase", () => ({
+  repo: repoFor(owner),
   shopId: shopA,
   names: ["Chargers", "Cables"],
-  otherShopNames: ["Lipstick"],
+  otherShop: { repo: repoFor(otherOwner), shopId: shopB, names: ["Lipstick"] },
 }));

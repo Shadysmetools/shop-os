@@ -163,7 +163,10 @@
       "categoryNotFound": "This category doesn't exist in your shop",
       "notFound": "This product doesn't exist or was removed",
       "notAllowed": "Your role can't add or change products.",
-      "generic": "Something went wrong. Nothing was saved. Try again."
+      "generic": "Something went wrong. Nothing was saved. Try again.",
+      "categoryNameRequired": "Enter a category name",
+      "categoryNameTooLong": "Category name must be 100 characters or less",
+      "categoryNameTaken": "You already have a category with this name"
     },
     "list": {
       "title": "Products",
@@ -190,7 +193,8 @@
       "previous": "Previous",
       "next": "Next",
       "pageOf": "Page {page} of {pages}",
-      "count": "{total, plural, one {# product} other {# products}}"
+      "count": "{total, plural, one {# product} other {# products}}",
+      "categories": "Categories"
     },
     "form": {
       "addTitle": "Add product",
@@ -214,10 +218,19 @@
       "salePrice": "Sale price",
       "minStock": "Minimum stock",
       "minStockHint": "You'll get a low-stock alert at this number.",
-      "margin": "Margin: {percent}%",
+      "margin": "Margin: <n>{percent}%</n>",
       "belowCost": "The sale price is lower than the cost. You can still save.",
       "save": "Save product",
       "cancel": "Cancel"
+    },
+    "categories": {
+      "title": "Categories",
+      "intro": "Group your products, for example chargers, cases, cables.",
+      "nameLabel": "New category",
+      "add": "Add category",
+      "added": "\"{name}\" added.",
+      "empty": "No categories yet.",
+      "back": "Back to products"
     }
   }
 }

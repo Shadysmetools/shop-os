@@ -1,6 +1,7 @@
 import { categoryRepositoryContract } from "./category-repository.contract";
 import { FakeCategoryRepository } from "./fake-category-repository";
 
+// One fake holds both shops, like the real database does.
 const fake = new FakeCategoryRepository([
   { id: "c1", shopId: "shop-a", name: "Chargers" },
   { id: "c2", shopId: "shop-a", name: "Cables" },
@@ -11,5 +12,5 @@ categoryRepositoryContract("fake", () => ({
   repo: fake,
   shopId: "shop-a",
   names: ["Chargers", "Cables"],
-  otherShopNames: ["Lipstick"],
+  otherShop: { repo: fake, shopId: "shop-b", names: ["Lipstick"] },
 }));
