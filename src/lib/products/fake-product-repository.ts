@@ -9,11 +9,26 @@ import type {
 // T-INV-1: an in-memory ProductRepository for unit tests. Same rules as the
 // database (product-repository.contract.ts checks it): SKU and barcode
 // unique per shop, category from the same shop, archive instead of delete,
-// one shop never sees another's products.
+// one shop never sees another's products, newest first.
+//
+// It does NOT re-check field values (trimmed codes, prices >= 0...): it
+// trusts its caller, ProductService, which checks them with zod first. The
+// real database checks them again (migration create_products).
 
 type CategoryRef = { shopId: string; id: string };
 
+// Copies, so a caller changing a returned product can't change the store
+// (the database also hands out copies).
+const copy = (product: Product): Product => structuredClone(product);
+
+// Fields left out (undefined) keep their old value, like the database.
+const given = <T extends object>(fields: T) =>
+  Object.fromEntries(
+    Object.entries(fields).filter(([, value]) => value !== undefined),
+  ) as Partial<T>;
+
 export class FakeProductRepository implements ProductRepository {
+  // Newest first, like the database's list order.
   private products: Product[] = [];
   private categories: CategoryRef[];
 
@@ -22,15 +37,16 @@ export class FakeProductRepository implements ProductRepository {
   }
 
   async list(shopId: string, options: { includeArchived?: boolean } = {}) {
-    return this.products.filter(
-      (p) => p.shopId === shopId && (options.includeArchived || p.isActive),
-    );
+    return this.products
+      .filter(
+        (p) => p.shopId === shopId && (options.includeArchived || p.isActive),
+      )
+      .map(copy);
   }
 
   async get(shopId: string, id: string) {
-    return (
-      this.products.find((p) => p.shopId === shopId && p.id === id) ?? null
-    );
+    const product = this.find(shopId, id);
+    return product ? copy(product) : null;
   }
 
   async create(shopId: string, input: ProductInput): Promise<ProductResult> {
@@ -44,8 +60,8 @@ export class FakeProductRepository implements ProductRepository {
       isActive: true,
       createdAt: new Date().toISOString(),
     };
-    this.products.push(product);
-    return { ok: true, product };
+    this.products.unshift(product);
+    return { ok: true, product: copy(product) };
   }
 
   async update(
@@ -53,11 +69,15 @@ export class FakeProductRepository implements ProductRepository {
     id: string,
     changes: ProductChanges,
   ): Promise<ProductResult> {
-    return this.change(shopId, id, changes);
+    return this.change(shopId, id, given(changes));
   }
 
   async archive(shopId: string, id: string): Promise<ProductResult> {
     return this.change(shopId, id, { isActive: false });
+  }
+
+  private find(shopId: string, id: string) {
+    return this.products.find((p) => p.shopId === shopId && p.id === id);
   }
 
   private async change(
@@ -65,17 +85,14 @@ export class FakeProductRepository implements ProductRepository {
     id: string,
     changes: ProductChanges & { isActive?: boolean },
   ): Promise<ProductResult> {
-    const index = this.products.findIndex(
-      (p) => p.shopId === shopId && p.id === id,
-    );
-    if (index === -1) return { ok: false, error: "notFound" };
+    const product = this.find(shopId, id);
+    if (!product) return { ok: false, error: "notFound" };
 
     const problem = this.check(shopId, changes, id);
     if (problem) return { ok: false, error: problem };
 
-    const product = { ...this.products[index], ...changes };
-    this.products[index] = product;
-    return { ok: true, product };
+    Object.assign(product, changes);
+    return { ok: true, product: copy(product) };
   }
 
   // The database's unique and foreign-key rules, for the fields being saved.

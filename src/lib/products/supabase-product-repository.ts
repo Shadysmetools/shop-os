@@ -14,6 +14,10 @@ import type {
 // products table. Give it a client logged in as the user (the publishable
 // key + their cookies, src/lib/supabase/server.ts), so RLS decides what
 // they may see and change. Every query also filters by shop_id itself.
+//
+// Not allowed (for example a cashier): create throws the database's
+// permission error (42501); update and archive return "notFound", because
+// RLS hides the row from them.
 
 type Row = {
   id: string;
@@ -68,7 +72,7 @@ function toRow(fields: ProductChanges & { isActive?: boolean }) {
   };
   return Object.fromEntries(
     Object.entries(fields)
-      .filter(([key, value]) => key in map && value !== undefined)
+      .filter(([key, value]) => Object.hasOwn(map, key) && value !== undefined)
       .map(([key, value]) => [map[key], value]),
   );
 }
@@ -82,9 +86,17 @@ function toError(error: PostgrestError): ProductError {
   if (error.code === "23505" && text.includes("products_shop_id_barcode_key"))
     return "barcodeTaken";
   // Foreign key (shop_id, category_id): no such category in this shop.
-  if (error.code === "23503") return "categoryNotFound";
+  if (
+    error.code === "23503" &&
+    text.includes("products_shop_id_category_id_fkey")
+  )
+    return "categoryNotFound";
   throw error;
 }
+
+// A product id is a UUID. Anything else can't be a product, and the
+// database would answer with an error (22P02) instead of "no row".
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export class SupabaseProductRepository implements ProductRepository {
   constructor(private readonly supabase: SupabaseClient) {}
@@ -103,6 +115,7 @@ export class SupabaseProductRepository implements ProductRepository {
   }
 
   async get(shopId: string, id: string) {
+    if (!uuid.test(id)) return null;
     const { data, error } = await this.supabase
       .from("products")
       .select(columns)
@@ -136,6 +149,7 @@ export class SupabaseProductRepository implements ProductRepository {
     id: string,
     row: Record<string, unknown>,
   ): Promise<ProductResult> {
+    if (!uuid.test(id)) return { ok: false, error: "notFound" };
     const { data, error } = await this.supabase
       .from("products")
       .update(row)

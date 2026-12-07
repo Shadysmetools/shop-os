@@ -60,7 +60,12 @@ export class ProductService {
     const current = await this.repo.get(shopId, id);
     if (!current) return { ok: false, errors: { form: "notFound" } };
 
-    const parsed = productInputSchema.safeParse({ ...current, ...raw });
+    // A field left out (undefined) keeps its value. Without this, zod's
+    // defaults would turn a missing price into 0.
+    const given = Object.fromEntries(
+      Object.entries(raw).filter(([, value]) => value !== undefined),
+    );
+    const parsed = productInputSchema.safeParse({ ...current, ...given });
     if (!parsed.success) return { ok: false, errors: fieldErrors(parsed) };
     return toServiceResult(await this.repo.update(shopId, id, parsed.data));
   }

@@ -35,11 +35,15 @@ const productFields = z.object({
   unit: z.enum(units, { error: "unitInvalid" }).default("piece"),
   costPrice: piastres,
   salePrice: piastres,
-  // Can be decimal (2.5 kg). The database keeps 3 decimals.
+  // Can be decimal (2.5 kg), at most 3 decimals: the database keeps 3
+  // (numeric(12, 3)) and would round anything finer.
   minStock: z
     .number({ error: "minStockInvalid" })
     .min(0, { error: "minStockInvalid" })
     .max(999_999_999, { error: "minStockInvalid" })
+    .refine((n) => Math.abs(n * 1000 - Math.round(n * 1000)) < 1e-6, {
+      error: "minStockInvalid",
+    })
     .default(0),
 });
 
