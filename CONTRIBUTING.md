@@ -38,9 +38,11 @@ staging            →  PR into main (mentor)       →  production
 | Production | https://shop-os-five.vercel.app (the `main` branch) + the `shop-os-prod` database | The mentor promotes `staging` → `main`. Migrations wait for the mentor's approval |
 
 After you merge into `staging`:
-1. Open https://shop-os-staging.vercel.app and test your change with the staging test accounts.
-2. Post a screenshot in the Telegram Shop OS topic.
-3. Move the ticket to **Staging** on the board. The mentor promotes it and moves it to **Done**.
+1. Move the ticket to **Staging** on the board.
+2. Open https://shop-os-staging.vercel.app and test your change with the staging test accounts.
+3. When it works, post a screenshot in the Telegram Shop OS topic and move the ticket to **In review**. The mentor promotes it to `main` and moves it to **Done**.
+
+Board: To do → In progress → Blocked → Staging → In review → Done.
 
 Why: you can merge and see your work live on staging yourself, and production only gets code that was tested on staging first.
 
