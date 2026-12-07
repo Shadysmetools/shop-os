@@ -92,6 +92,8 @@ Supabase Studio (a web view of the local database) is at http://127.0.0.1:54323.
 | `ahmed@demo.shop-os.test` | `demo-password-ahmed` | Ahmed Mobile |
 | `mona@demo.shop-os.test` | `demo-password-mona` | Mona Beauty |
 
+Emails (staff invites, confirmations) don't leave your laptop: open **Mailpit** at http://127.0.0.1:54324 to read them.
+
 Checks:
 
 ```bash
@@ -155,3 +157,7 @@ Names from `.env.example`:
 7. After merge, the mentor moves the ticket to **Done**.
 
 Board columns: **To do → In progress → Blocked → In review → Done**. Details in [CONTRIBUTING.md](CONTRIBUTING.md); the board API for agents is in [docs/board-api.md](docs/board-api.md).
+
+### Auth emails on hosted Supabase (repo admin)
+
+Staff invites use Supabase Auth's **magic link** email. Its link must go to our `/auth/confirm` page, so it logs the invitee in on their own device. In **both** Supabase projects, under Authentication → Emails → **Magic link**, use the body of `supabase/templates/magic_link.html` (the subject is in `supabase/config.toml`). Supabase's built-in sender only allows a few emails per hour: real shops need custom SMTP (for example Resend) in Authentication → SMTP settings.

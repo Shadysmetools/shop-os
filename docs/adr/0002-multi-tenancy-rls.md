@@ -95,6 +95,8 @@ create policy <t>_select_if_member on <t>
 
 **Roles (T-ACC-5).** `private.has_role(shop_id, roles text[])` is `is_member` plus a role check, with the same safety rules. Write policies use it, for example `shop_members` update and delete: `using (private.has_role(shop_id, '{owner}'))`. Column grants limit what an update may touch (on `shop_members`, only `role`). A `before update or delete` trigger keeps at least one owner per shop. The app reads the same rules from one map, `can(role, action)` in `src/lib/permissions.ts`: it hides menu items and refuses on the server, and the database is the final check.
 
+**Invites (T-ACC-6).** `invites` follows the same pattern: owner-only select, insert and delete through `has_role(shop_id, '{owner}')`, and no updates. Joining a shop is the one write a non-member may do, so it goes through a `security definer` function, `public.accept_invite(token)`. It hashes the token, locks the invite row, checks it is unused, unexpired and **for the logged-in email**, then adds the membership and marks the invite used, all in one transaction. The token itself is never stored, only its SHA-256 hash.
+
 **Proof the tests bite:** with the policies changed to `using (true)`, 7 of the 12 RLS tests fail (every read test). Anonymous and write tests stay green because separate locks (revoked grants, no write policies) still hold.
 
 ## Consequences
