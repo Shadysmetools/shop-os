@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  isBelowCost,
+  marginPercent,
+  moneyDecimals,
+  parseMoney,
+  toMoneyInput,
+} from "./pricing";
+
+describe("moneyDecimals", () => {
+  it("is 2 for EGP and 3 for KWD", () => {
+    expect(moneyDecimals("EGP")).toBe(2);
+    expect(moneyDecimals("KWD")).toBe(3);
+  });
+});
+
+describe("parseMoney", () => {
+  it.each([
+    ["12.50", 1250],
+    ["12.5", 1250],
+    ["12", 1200],
+    ["0", 0],
+    ["", 0],
+    ["  7.25 ", 725],
+    ["12,50", 1250], // comma as the decimal mark
+    ["١٢٫٥٠", 1250], // Arabic digits and the Arabic decimal mark
+    ["١٢٠", 12000],
+    [".5", 50],
+  ])("reads %j as %d piastres", (text, piastres) => {
+    expect(parseMoney(text)).toBe(piastres);
+  });
+
+  it.each(["-1", "1.234", "abc", "1.2.3", "12 50", "1e3", "١٢.٥.٠"])(
+    "refuses %j",
+    (text) => {
+      expect(parseMoney(text)).toBeNull();
+    },
+  );
+
+  it("refuses amounts too big for the database", () => {
+    expect(parseMoney("100000000000000000")).toBeNull();
+  });
+
+  it("allows 3 decimals for 3-decimal currencies", () => {
+    expect(parseMoney("1.234", 3)).toBe(1234);
+    expect(parseMoney("1.5", 3)).toBe(1500);
+  });
+});
+
+describe("toMoneyInput", () => {
+  it("turns piastres back into what the owner typed", () => {
+    expect(toMoneyInput(1250)).toBe("12.50");
+    expect(toMoneyInput(0)).toBe("0.00");
+    expect(toMoneyInput(5)).toBe("0.05");
+    expect(toMoneyInput(1234, 3)).toBe("1.234");
+  });
+
+  it("round-trips with parseMoney", () => {
+    for (const n of [0, 1, 99, 1250, 123456789]) {
+      expect(parseMoney(toMoneyInput(n))).toBe(n);
+    }
+  });
+});
+
+describe("marginPercent", () => {
+  it("is the profit as a share of the price, 1 decimal", () => {
+    expect(marginPercent(800, 1000)).toBe(20);
+    expect(marginPercent(1000, 1500)).toBe(33.3);
+  });
+
+  it("is negative when the price is below cost", () => {
+    expect(marginPercent(1200, 1000)).toBe(-20);
+  });
+
+  it("is null when there is no price", () => {
+    expect(marginPercent(500, 0)).toBeNull();
+  });
+});
+
+describe("isBelowCost", () => {
+  it("is true only when the price is lower than the cost", () => {
+    expect(isBelowCost(1000, 999)).toBe(true);
+    expect(isBelowCost(1000, 1000)).toBe(false);
+    expect(isBelowCost(0, 0)).toBe(false);
+  });
+});
