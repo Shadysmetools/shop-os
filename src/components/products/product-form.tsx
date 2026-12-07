@@ -5,6 +5,8 @@ import Link from "next/link";
 import {
   startTransition,
   useActionState,
+  useEffect,
+  useRef,
   useState,
   type SubmitEvent,
 } from "react";
@@ -53,7 +55,14 @@ export function ProductForm({
     string,
     string
   > | null>(null);
-  const errors = clientErrors ?? state.errors ?? {};
+  // While saving, hide the last answer's errors: they may already be fixed.
+  const errors = clientErrors ?? (pending ? {} : (state.errors ?? {}));
+
+  // Errors found: move to the first wrong field, so on a phone you see it.
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [clientErrors, state]);
   const err = (field: string) =>
     errors[field] ? t(`errors.${errors[field]}`) : undefined;
 
@@ -89,13 +98,19 @@ export function ProductForm({
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+    <form
+      ref={form}
+      onSubmit={onSubmit}
+      noValidate
+      className="flex flex-col gap-4"
+    >
       {product && <input type="hidden" name="id" value={product.id} />}
 
       <FormField
         name="nameAr"
         label={t("form.nameAr")}
         dir="rtl"
+        maxLength={200}
         defaultValue={product?.nameAr ?? ""}
         error={err("nameAr")}
         hint={t("form.nameHint")}
@@ -104,6 +119,7 @@ export function ProductForm({
         name="nameEn"
         label={t("form.nameEn")}
         dir="ltr"
+        maxLength={200}
         defaultValue={product?.nameEn ?? ""}
         error={err("nameEn")}
       />
@@ -112,6 +128,7 @@ export function ProductForm({
         label={t("form.sku")}
         dir="ltr"
         autoComplete="off"
+        maxLength={50}
         defaultValue={product?.sku ?? ""}
         error={err("sku")}
       />
@@ -120,6 +137,7 @@ export function ProductForm({
         label={t("form.barcode")}
         dir="ltr"
         autoComplete="off"
+        maxLength={50}
         defaultValue={product?.barcode ?? ""}
         error={err("barcode")}
         hint={t("form.barcodeHint")}
@@ -159,6 +177,8 @@ export function ProductForm({
             id="unit"
             name="unit"
             defaultValue={product?.unit ?? "piece"}
+            aria-invalid={errors.unit ? true : undefined}
+            aria-describedby={errors.unit ? "unit-error" : undefined}
             className={selectClass}
           >
             {units.map((unit) => (
@@ -167,6 +187,11 @@ export function ProductForm({
               </option>
             ))}
           </select>
+          {errors.unit && (
+            <p id="unit-error" className="text-sm text-destructive">
+              {err("unit")}
+            </p>
+          )}
         </div>
       </div>
 
@@ -190,7 +215,7 @@ export function ProductForm({
           error={err("salePrice")}
         />
       </div>
-      <div aria-live="polite" className="flex flex-col gap-1 text-sm">
+      <div className="flex flex-col gap-1 text-sm">
         {margin !== null && (
           <p>
             {/* <bdi dir="ltr">: keeps the minus of "-25%" on the left in Arabic. */}
@@ -200,11 +225,16 @@ export function ProductForm({
             })}
           </p>
         )}
-        {belowCost && (
-          <p className="rounded-lg border border-amber-500/50 bg-amber-50 px-3 py-2 text-amber-900 dark:bg-amber-950 dark:text-amber-100">
-            {t("form.belowCost")}
-          </p>
-        )}
+        {/* Only the warning is read aloud (the margin changes on every
+            key). The live region is always there, so the warning is heard
+            when it appears. */}
+        <div aria-live="polite">
+          {belowCost && (
+            <p className="rounded-lg border border-amber-500/50 bg-amber-50 px-3 py-2 text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+              {t("form.belowCost")}
+            </p>
+          )}
+        </div>
       </div>
 
       <FormField
@@ -217,7 +247,7 @@ export function ProductForm({
         hint={t("form.minStockHint")}
       />
 
-      {state.formError && !clientErrors && (
+      {state.formError && !clientErrors && !pending && (
         <p role="alert" className="text-sm text-destructive">
           {t(`errors.${state.formError}`)}
         </p>

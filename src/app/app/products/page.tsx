@@ -43,7 +43,9 @@ export default async function ProductsPage({
     return (
       <div className="flex flex-col items-start gap-3">
         <h1 className="text-2xl font-bold">{t("emptyTitle")}</h1>
-        <p className="text-muted-foreground">{t("emptyBody")}</p>
+        <p className="text-muted-foreground">
+          {canManage ? t("emptyBody") : t("emptyBodyViewer")}
+        </p>
         {canManage && (
           <div className="flex flex-wrap gap-2">
             <Link href="/app/products/new" className={buttonVariants()}>

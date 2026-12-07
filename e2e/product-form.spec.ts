@@ -46,6 +46,14 @@ test("owner adds a product, sees SKU taken and the below-cost warning, then edit
     page.getByRole("heading", { name: "Add product" }),
   ).toBeVisible();
 
+  // Saving with no name: the error shows and the name box gets the focus
+  // (on a phone the error could be off-screen otherwise).
+  await page.getByRole("button", { name: "Save product" }).click();
+  await expect(
+    page.getByText("Enter the product name in Arabic or English"),
+  ).toBeVisible();
+  await expect(page.getByLabel("Name in Arabic")).toBeFocused();
+
   const fill = async (fields: Record<string, string>) => {
     for (const [label, value] of Object.entries(fields))
       await page.getByLabel(label, { exact: true }).fill(value);

@@ -156,8 +156,8 @@
       "barcodeTooLong": "Barcode must be 50 characters or less",
       "categoryInvalid": "Choose a category from the list",
       "unitInvalid": "Choose a unit from the list",
-      "priceInvalid": "Enter a price of 0 or more",
-      "minStockInvalid": "Enter a minimum stock of 0 or more",
+      "priceInvalid": "Enter a price like 12.50 (0 or more, no thousands commas)",
+      "minStockInvalid": "Enter a minimum stock like 2 or 2.5 (0 or more)",
       "skuTaken": "SKU already used",
       "barcodeTaken": "Barcode already used by another product",
       "categoryNotFound": "This category doesn't exist in your shop",
@@ -193,8 +193,9 @@
       "previous": "Previous",
       "next": "Next",
       "pageOf": "Page {page} of {pages}",
-      "count": "{total, plural, one {# product} other {# products}}",
-      "categories": "Categories"
+      "count": "{total, plural, =0 {No products} one {# product} other {# products}}",
+      "categories": "Categories",
+      "emptyBodyViewer": "The shop owner or a manager adds products here."
     },
     "form": {
       "addTitle": "Add product",
@@ -228,7 +229,7 @@
       "intro": "Group your products, for example chargers, cases, cables.",
       "nameLabel": "New category",
       "add": "Add category",
-      "added": "\"{name}\" added.",
+      "added": "<b>\"{name}\"</b> added.",
       "empty": "No categories yet.",
       "back": "Back to products"
     }

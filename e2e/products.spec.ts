@@ -166,6 +166,8 @@ test("owner: empty state, then search, scan, filter and pages; cashier: no cost"
     cashierPage.getByRole("columnheader", { name: "Cost" }),
   ).toHaveCount(0);
   await expect(cashierPage.getByText("EGP 80.00")).toHaveCount(0);
+  // Not even hidden in the raw page (scripts and React Server Components data).
+  expect(await cashierPage.content()).not.toContain("80.00");
   await expect(
     cashierPage.getByRole("link", { name: "Add product" }),
   ).toHaveCount(0);
