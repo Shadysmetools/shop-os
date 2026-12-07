@@ -66,7 +66,8 @@
       "label": "القائمة الرئيسية",
       "dashboard": "لوحة التحكم",
       "staff": "الموظفين",
-      "settings": "الإعدادات"
+      "settings": "الإعدادات",
+      "products": "المنتجات"
     },
     "notAllowed": {
       "title": "غير مسموح",
@@ -161,6 +162,33 @@
       "barcodeTaken": "الباركود ده مستخدم لمنتج تاني",
       "categoryNotFound": "الفئة دي مش موجودة في محلك",
       "notFound": "المنتج ده مش موجود أو اتشال"
+    },
+    "list": {
+      "title": "المنتجات",
+      "searchLabel": "بحث",
+      "searchPlaceholder": "الاسم أو SKU أو الباركود",
+      "categoryLabel": "التصنيف",
+      "allCategories": "كل التصنيفات",
+      "searchButton": "بحث",
+      "addProduct": "إضافة منتج",
+      "name": "الاسم",
+      "sku": "SKU",
+      "category": "التصنيف",
+      "price": "السعر",
+      "cost": "التكلفة",
+      "none": "—",
+      "emptyTitle": "لا توجد منتجات بعد",
+      "emptyBody": "أضف منتجاتك علشان تقدر تبيعها وتتابع المخزون.",
+      "addFirst": "أضف أول منتج",
+      "importCsv": "استيراد CSV",
+      "comingSoon": "قريبًا",
+      "noMatches": "لا توجد منتجات تطابق بحثك.",
+      "clear": "مسح البحث",
+      "pages": "الصفحات",
+      "previous": "السابق",
+      "next": "التالي",
+      "pageOf": "صفحة {page} من {pages}",
+      "count": "{total, plural, one {منتج واحد} two {منتجان} few {# منتجات} many {# منتجًا} other {# منتج}}"
     }
   }
 }

@@ -66,7 +66,8 @@
       "label": "Main menu",
       "dashboard": "Dashboard",
       "staff": "Staff",
-      "settings": "Settings"
+      "settings": "Settings",
+      "products": "Products"
     },
     "notAllowed": {
       "title": "Not allowed",
@@ -161,6 +162,33 @@
       "barcodeTaken": "Barcode already used by another product",
       "categoryNotFound": "This category doesn't exist in your shop",
       "notFound": "This product doesn't exist or was removed"
+    },
+    "list": {
+      "title": "Products",
+      "searchLabel": "Search",
+      "searchPlaceholder": "Name, SKU or barcode",
+      "categoryLabel": "Category",
+      "allCategories": "All categories",
+      "searchButton": "Search",
+      "addProduct": "Add product",
+      "name": "Name",
+      "sku": "SKU",
+      "category": "Category",
+      "price": "Price",
+      "cost": "Cost",
+      "none": "—",
+      "emptyTitle": "No products yet",
+      "emptyBody": "Add your products so you can sell them and track stock.",
+      "addFirst": "Add your first product",
+      "importCsv": "Import CSV",
+      "comingSoon": "Coming soon",
+      "noMatches": "No products match your search.",
+      "clear": "Clear search",
+      "pages": "Pages",
+      "previous": "Previous",
+      "next": "Next",
+      "pageOf": "Page {page} of {pages}",
+      "count": "{total, plural, one {# product} other {# products}}"
     }
   }
 }

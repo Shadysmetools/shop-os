@@ -1,0 +1,172 @@
+import { devices, expect, test, type Page } from "@playwright/test";
+
+import { asAdmin, rowsOf, signUp } from "../src/test/local-supabase";
+
+// T-INV-2 (#16): the products list on a phone-size screen. Search by name,
+// SKU or barcode (a scanner types the code and Enter), filter by category,
+// page through, and a cashier never sees cost prices.
+// Needs local Supabase (`pnpm db:start`).
+
+// A phone: many owners will use one (issue #16 hint).
+const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } =
+  devices["Pixel 5"];
+test.use({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch });
+
+const password = "a-good-password-1";
+
+async function logIn(page: Page, email: string) {
+  await page
+    .context()
+    .addCookies([
+      { name: "NEXT_LOCALE", value: "en", url: "http://localhost:3000" },
+    ]);
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/app$/);
+}
+
+test("owner: empty state, then search, scan, filter and pages; cashier: no cost", async ({
+  browser,
+}) => {
+  const id = crypto.randomUUID().slice(0, 8);
+  const shopName = `Products Shop ${id}`;
+  const owner = await signUp(
+    `products-owner-${id}@example.com`,
+    { shop_name: shopName },
+    password,
+  );
+  const shopId = rowsOf(
+    await asAdmin(
+      "GET",
+      `shops?select=id&name=eq.${encodeURIComponent(shopName)}`,
+    ),
+  )[0].id;
+
+  // A new shop has no products: the empty state.
+  const page = await (await browser.newContext()).newPage();
+  await logIn(page, owner.user!.email);
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: "Products" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "No products yet" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Add your first product" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /Import CSV/ })).toBeDisabled();
+
+  // Test data: a category, 2 named products and 25 more (27 = 2 pages).
+  const [cables] = rowsOf(
+    await asAdmin("POST", "categories", { shop_id: shopId, name: "Cables" }),
+  );
+  // Every row needs the same fields: in a bulk insert, a missing field is
+  // saved as null, not as its default.
+  const product = (fields: Record<string, unknown>) => ({
+    shop_id: shopId,
+    name_ar: null,
+    name_en: null,
+    sku: null,
+    barcode: null,
+    category_id: null,
+    cost_price: 0,
+    sale_price: 100,
+    ...fields,
+  });
+  const saved = await asAdmin("POST", "products", [
+    ...Array.from({ length: 25 }, (_, n) =>
+      product({ name_en: `Filler ${n}` }),
+    ),
+    product({
+      name_ar: "جراب آيفون 15 أسود",
+      name_en: "iPhone 15 case, black",
+      sku: "CASE-IP15-BLK",
+      barcode: "6291041500213",
+      cost_price: 8000,
+      sale_price: 15000,
+    }),
+    product({
+      name_en: "USB-C cable",
+      sku: "CBL-USBC",
+      category_id: cables.id,
+      cost_price: 3000,
+      sale_price: 6000,
+    }),
+  ]);
+  expect(saved.status).toBe(201);
+
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Products", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("27 products · Page 1 of 2")).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Cost" })).toBeVisible();
+  await page.getByRole("link", { name: "Next" }).click();
+  await expect(page.getByText("Page 2 of 2")).toBeVisible();
+  await expect(page.getByRole("row")).toHaveCount(3); // header + 2
+
+  // Search by SKU.
+  const search = page.getByRole("searchbox", { name: "Search" });
+  await search.fill("case-ip15");
+  await search.press("Enter");
+  await expect(page.getByRole("row")).toHaveCount(2);
+  await expect(
+    page.getByRole("cell", { name: "iPhone 15 case, black" }),
+  ).toBeVisible();
+  await expect(page.getByRole("cell", { name: "EGP 150.00" })).toBeVisible();
+
+  // A barcode scanner: the code, a trailing space, then Enter.
+  await search.fill("6291041500213 ");
+  await search.press("Enter");
+  await expect(page).toHaveURL(/q=6291041500213/);
+  await expect(page.getByRole("row")).toHaveCount(2);
+  await expect(
+    page.getByRole("cell", { name: /iPhone 15 case, black/ }),
+  ).toBeVisible();
+
+  // A second scan right after: the box is focused with the old code
+  // selected, so the scanner's typing replaces it (no clearing by hand).
+  await page.keyboard.type("CBL-USBC");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/q=CBL-USBC&/);
+  await expect(page.getByRole("cell", { name: /USB-C cable/ })).toBeVisible();
+
+  // Category filter.
+  await search.fill("");
+  await page.getByLabel("Category").selectOption({ label: "Cables" });
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByRole("row")).toHaveCount(2);
+  await expect(page.getByRole("cell", { name: "USB-C cable" })).toBeVisible();
+
+  // Nothing matches.
+  await page.goto("/app/products?q=no-such-thing");
+  await expect(page.getByText("No products match your search.")).toBeVisible();
+
+  // A cashier: the list, but no cost column and no Add button.
+  const cashier = await signUp(
+    `products-cashier-${id}@example.com`,
+    {},
+    password,
+  );
+  await asAdmin("POST", "shop_members", {
+    shop_id: shopId,
+    user_id: cashier.user!.id,
+    role: "cashier",
+  });
+  const cashierPage = await (await browser.newContext()).newPage();
+  await logIn(cashierPage, cashier.user!.email);
+  await cashierPage.goto("/app/products?q=CASE-IP15");
+  await expect(
+    cashierPage.getByRole("cell", { name: "EGP 150.00" }),
+  ).toBeVisible();
+  await expect(
+    cashierPage.getByRole("columnheader", { name: "Cost" }),
+  ).toHaveCount(0);
+  await expect(cashierPage.getByText("EGP 80.00")).toHaveCount(0);
+  await expect(
+    cashierPage.getByRole("link", { name: "Add product" }),
+  ).toHaveCount(0);
+});
