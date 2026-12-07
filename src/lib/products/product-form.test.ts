@@ -43,6 +43,15 @@ describe("readProductForm", () => {
     });
   });
 
+  it("min stock accepts a comma as the decimal mark, like prices", () => {
+    expect(readProductForm(form({ minStock: "1,5" }), 2).input.minStock).toBe(
+      1.5,
+    );
+    expect(readProductForm(form({ minStock: "1,500" }), 2).errors).toEqual({
+      minStock: "minStockInvalid",
+    });
+  });
+
   it("empty prices and min stock mean 0", () => {
     const { input } = readProductForm(
       form({ costPrice: "", salePrice: " ", minStock: "" }),

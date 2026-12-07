@@ -62,6 +62,11 @@ describe("toMoneyInput", () => {
     expect(toMoneyInput(1234, 3)).toBe("1.234");
   });
 
+  it("refuses negative or non-whole amounts (they can't be stored)", () => {
+    expect(() => toMoneyInput(-5)).toThrow();
+    expect(() => toMoneyInput(1.5)).toThrow();
+  });
+
   it("round-trips with parseMoney", () => {
     for (const n of [0, 1, 99, 1250, 123456789]) {
       expect(parseMoney(toMoneyInput(n))).toBe(n);
