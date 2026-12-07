@@ -87,11 +87,11 @@ scripts/board.mjs     Ticket board CLI
 
 ## How we work
 
-- One ticket = one branch = one PR. Branch names: `feat/<issue>-slug`, `fix/<issue>-slug`, `docs/<issue>-slug`, `chore/<issue>-slug`.
+- One ticket = one branch = one PR **into `staging`** (never into `main`; the mentor promotes staging → main). Branch names: `feat/<issue>-slug`, `fix/<issue>-slug`, `docs/<issue>-slug`, `chore/<issue>-slug`.
 - Conventional commits: `feat(sales): reserve stock on order confirm`.
 - PRs stay small (under about 400 lines), say `Closes #<issue>` (or `Part of #<issue>` if the ticket isn't finished yet), and need green CI.
 - CI (`.github/workflows/ci.yml`) runs `pnpm lint`, `format:check`, `typecheck`, `test` and `build` on Node from `.nvmrc`, plus `test:db` and `test:e2e` against local Supabase. Run them locally before pushing.
-- Hosted databases change only through `.github/workflows/deploy-db.yml` (after a merge to `main`: staging, then production once the mentor approves). Migrations must work with the code already running. Environments are in the README.
-- Write tests first for business rules. Never commit to `main`.
+- Hosted databases change only through `.github/workflows/deploy-db.yml` (a merge to `staging` migrates the staging DB; promoting `staging` to `main` migrates production once the mentor approves). Migrations must work with the code already running. Environments are in the README.
+- Write tests first for business rules. Never commit to `staging` or `main` directly.
 - Khaled must be able to explain every line. Explain what you write; do not hide changes.
 - Only the mentor moves a ticket to Done. Details in `CONTRIBUTING.md`.
