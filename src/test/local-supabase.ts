@@ -107,12 +107,14 @@ export function asUser(
   method: Method,
   path: string,
   body?: unknown,
+  // "return=minimal" sends nothing back. Use it to test a write rule on its
+  // own: asking for the row back also needs the READ rule, which can hide
+  // a write that was wrongly allowed.
+  prefer: "return=representation" | "return=minimal" = "return=representation",
 ) {
   return call(`/rest/v1/${path}`, {
     method,
-    headers: headers(publishableKey, user?.token, {
-      Prefer: "return=representation",
-    }),
+    headers: headers(publishableKey, user?.token, { Prefer: prefer }),
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
@@ -126,9 +128,12 @@ export function asAdmin(method: Method, path: string, body?: unknown) {
   });
 }
 
-/** The rows of a 200 response, or [] when the database refused to answer. */
+/** The rows of a 200 (read) or 201 (created) response, or [] when refused. */
 export function rowsOf(result: ApiResult): Record<string, unknown>[] {
-  return result.status === 200 && Array.isArray(result.body) ? result.body : [];
+  return (result.status === 200 || result.status === 201) &&
+    Array.isArray(result.body)
+    ? result.body
+    : [];
 }
 
 /**

@@ -97,6 +97,8 @@ create policy <t>_select_if_member on <t>
 
 **Storage (T-ACC-7, decision 7).** Logos live in the private bucket `shop-logos` at `<shop_id>/logo`. Storage has its own RLS on `storage.objects`, and the policies use the same helpers on the path's first folder: `private.is_member(private.shop_id_from_path(name))` to read, `private.has_role(..., '{owner}')` to add, replace or remove. `shop_id_from_path` returns null for anything that isn't a shop id, which no policy accepts. The bucket itself refuses files over 2 MB and anything but PNG, JPG and WebP. Shop settings follow the usual pattern: an owner-only update policy, with column grants so `plan` and `id` can't change.
 
+**Invites (T-ACC-6).** `invites` follows the same pattern: owner-only select, insert and delete through `has_role(shop_id, '{owner}')`, and no updates. Joining a shop is the one write a non-member may do, so it goes through a `security definer` function, `public.accept_invite(token)`. It hashes the token, locks the invite row, checks it is unused, unexpired and **for the logged-in email**, then adds the membership and marks the invite used, all in one transaction. The token itself is never stored, only its SHA-256 hash.
+
 **Proof the tests bite:** with the policies changed to `using (true)`, 7 of the 12 RLS tests fail (every read test). Anonymous and write tests stay green because separate locks (revoked grants, no write policies) still hold.
 
 ## Consequences
