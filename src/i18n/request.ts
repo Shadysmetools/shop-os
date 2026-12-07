@@ -1,13 +1,19 @@
 import { getRequestConfig } from "next-intl/server";
 import { cookies } from "next/headers";
 
-import { defaultLocale, isLocale, LOCALE_COOKIE } from "./config";
+import { getMyMembership } from "@/lib/auth";
+
+import { LOCALE_COOKIE, pickLocale } from "./config";
 
 // next-intl calls this once per request to know the language and its texts.
-// The language comes from the visitor's cookie; anything else means Arabic.
+// Your own choice (cookie) wins; if you never chose and you're logged in,
+// your shop's language (T-ACC-7); otherwise Arabic.
 export default getRequestConfig(async () => {
   const saved = (await cookies()).get(LOCALE_COOKIE)?.value;
-  const locale = isLocale(saved) ? saved : defaultLocale;
+  const shopLanguage = saved
+    ? undefined
+    : (await getMyMembership())?.shop.language;
+  const locale = pickLocale(saved, shopLanguage);
 
   return {
     locale,

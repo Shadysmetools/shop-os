@@ -47,7 +47,7 @@ node scripts/board.mjs show T-FND-1   # read a ticket (needs SHOP_OS_BOARD_KEY)
 src/app/              Next.js routes and pages (App Router). Keep them thin.
 src/components/ui/    shadcn/ui components (generated, RTL-safe)
 src/components/       Our own shared components (e.g. language-switcher.tsx)
-src/i18n/             Languages: config.ts (ar default, en), request.ts (picks the language from the NEXT_LOCALE cookie), actions.ts (switch)
+src/i18n/             Languages: config.ts (pickLocale: your cookie, else your shop's language, else ar), request.ts, actions.ts (switch)
 src/lib/              Plain TypeScript logic: repositories, pricing, patterns. Not in pages.
 src/lib/supabase/     Supabase client for server code (publishable key + the user's cookies, RLS applies)
 src/lib/auth.ts       Data Access Layer: getUser, requireUser (use on every /app page), getMyShop
@@ -57,6 +57,9 @@ src/lib/validation/   zod schemas, shared by forms and Server Actions; messages 
 src/proxy.ts          Next 16 proxy: refreshes the login cookie, redirects logged-out /app visitors
 src/components/auth/  Sign-up and log-in forms
 src/components/app/   /app menu (filtered by can()) and the Not allowed view
+src/components/settings/  Shop settings form (T-ACC-7)
+src/lib/settings-actions.ts  Server Action: save settings + upload the logo to Storage (<shop_id>/logo)
+src/lib/format-money.ts  formatMoney(minorUnits, currency, locale): DISPLAY only, Western digits; math stays in pricing.ts
 src/lib/pricing.ts    The only place for money math (from SO-M4)
 src/**/*.test.ts      Vitest unit tests, next to the code they test
 src/**/*.db.test.ts   Tests against the local database (pnpm test:db)

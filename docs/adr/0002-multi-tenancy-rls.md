@@ -95,6 +95,8 @@ create policy <t>_select_if_member on <t>
 
 **Roles (T-ACC-5).** `private.has_role(shop_id, roles text[])` is `is_member` plus a role check, with the same safety rules. Write policies use it, for example `shop_members` update and delete: `using (private.has_role(shop_id, '{owner}'))`. Column grants limit what an update may touch (on `shop_members`, only `role`). A `before update or delete` trigger keeps at least one owner per shop. The app reads the same rules from one map, `can(role, action)` in `src/lib/permissions.ts`: it hides menu items and refuses on the server, and the database is the final check.
 
+**Storage (T-ACC-7, decision 7).** Logos live in the private bucket `shop-logos` at `<shop_id>/logo`. Storage has its own RLS on `storage.objects`, and the policies use the same helpers on the path's first folder: `private.is_member(private.shop_id_from_path(name))` to read, `private.has_role(..., '{owner}')` to add, replace or remove. `shop_id_from_path` returns null for anything that isn't a shop id, which no policy accepts. The bucket itself refuses files over 2 MB and anything but PNG, JPG and WebP. Shop settings follow the usual pattern: an owner-only update policy, with column grants so `plan` and `id` can't change.
+
 **Proof the tests bite:** with the policies changed to `using (true)`, 7 of the 12 RLS tests fail (every read test). Anonymous and write tests stay green because separate locks (revoked grants, no write policies) still hold.
 
 ## Consequences
