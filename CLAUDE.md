@@ -31,6 +31,7 @@ pnpm test:watch       # Vitest in watch mode
 pnpm test:db          # database tests (*.db.test.ts), need pnpm db:start
 pnpm test:rls         # pgTAP: every public table has RLS + shop A cannot touch shop B (supabase/tests)
 pnpm test:e2e         # Playwright e2e tests (starts the app; needs pnpm db:start)
+E2E_BASE_URL=<url> pnpm exec playwright test smoke health   # smoke tests against a deployed site
 pnpm build            # production build
 pnpm format           # Prettier on src/
 pnpm dlx shadcn@latest add <component>   # add a shadcn/ui component
