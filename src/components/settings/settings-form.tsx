@@ -104,7 +104,11 @@ export function SettingsForm({ shop }: { shop: Shop }) {
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="currency">{t("currency")}</Label>
+        {/* key: after a save the page sends the new value, but a <select>
+            only reads defaultValue once. A new key rebuilds it, so it shows
+            the saved value (otherwise the next save wrote the old one back). */}
         <select
+          key={shop.currency}
           id="currency"
           name="currency"
           defaultValue={shop.currency}
@@ -121,6 +125,7 @@ export function SettingsForm({ shop }: { shop: Shop }) {
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="language">{t("language")}</Label>
         <select
+          key={shop.language}
           id="language"
           name="language"
           defaultValue={shop.language}
