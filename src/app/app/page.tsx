@@ -1,9 +1,10 @@
 import { getTranslations } from "next-intl/server";
 
-import { getMyShop } from "@/lib/auth";
+import { getMyShop, requireUser } from "@/lib/auth";
 
 // Placeholder dashboard. The owner dashboard itself is SO-M6.
 export default async function AppHome() {
+  await requireUser();
   const shop = await getMyShop();
   const t = await getTranslations("App");
 

@@ -6,7 +6,13 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { getMyMembership } from "@/lib/auth";
-import { hashInviteToken, inviteSchema, newInviteToken } from "@/lib/invites";
+import {
+  acceptInviteSchema,
+  cancelInviteSchema,
+  hashInviteToken,
+  inviteSchema,
+  newInviteToken,
+} from "@/lib/invites";
 import { can } from "@/lib/permissions";
 import { createClient, supabaseEnv } from "@/lib/supabase/server";
 import { fieldErrors } from "@/lib/validation/auth";
@@ -78,10 +84,13 @@ export async function createInviteAction(
 }
 
 export async function cancelInviteAction(formData: FormData) {
-  const id = String(formData.get("id") ?? "");
+  const parsed = cancelInviteSchema.safeParse({
+    id: String(formData.get("id") ?? ""),
+  });
+  if (!parsed.success) return;
   const supabase = await createClient();
   // RLS lets only an owner of the invite's shop delete it.
-  await supabase.from("invites").delete().eq("id", id);
+  await supabase.from("invites").delete().eq("id", parsed.data.id);
   revalidatePath("/app/staff");
 }
 
@@ -100,9 +109,15 @@ export async function acceptInviteAction(
   _prev: AcceptState,
   formData: FormData,
 ): Promise<AcceptState> {
-  const token = String(formData.get("token") ?? "");
+  const parsed = acceptInviteSchema.safeParse({
+    token: String(formData.get("token") ?? ""),
+  });
+  // Not a token we could have made: no invite can match it.
+  if (!parsed.success) return { error: "notFound" };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("accept_invite", { p_token: token });
+  const { error } = await supabase.rpc("accept_invite", {
+    p_token: parsed.data.token,
+  });
   if (error) {
     const match = acceptErrors.find(([pattern]) => pattern.test(error.message));
     return { error: match?.[1] ?? "generic" };

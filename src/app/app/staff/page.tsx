@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { NotAllowed } from "@/components/app/not-allowed";
 import { InviteForm } from "@/components/staff/invite-form";
 import { Button } from "@/components/ui/button";
-import { userCan } from "@/lib/auth";
+import { requireUser, userCan } from "@/lib/auth";
 import { cancelInviteAction } from "@/lib/invite-actions";
 import { createClient } from "@/lib/supabase/server";
 
@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 // Owner only (PRD 01 Roles: "Invite and remove staff"). The members list
 // comes later.
 export default async function StaffPage() {
+  await requireUser();
   if (!(await userCan("staff.manage"))) return <NotAllowed />;
   const t = await getTranslations("Staff");
 
