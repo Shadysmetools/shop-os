@@ -8,6 +8,7 @@ import { can, type Action, type Role } from "@/lib/permissions";
 // again on the server, and the database checks with RLS.
 const items: { href: string; label: string; action?: Action }[] = [
   { href: "/app", label: "dashboard" },
+  { href: "/app/products", label: "products", action: "products.view" },
   { href: "/app/staff", label: "staff", action: "staff.manage" },
   { href: "/app/settings", label: "settings", action: "settings.manage" },
 ];
