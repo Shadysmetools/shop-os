@@ -1,29 +1,28 @@
 # Applies new migrations from supabase/migrations/ to the hosted Supabase projects.
 #
-# Matches the Vercel setup: every PR preview uses the staging database, and
-# every merge to main goes live on production. So after a merge to main that
-# changes a migration:
-#   1. staging is migrated automatically,
-#   2. then production waits for the mentor's approval (required reviewer on
-#      the "production" environment) and is migrated.
+# Branch flow (Shady, 2026-12-07): feat/* -> staging -> main.
+#   - A merge to the `staging` branch migrates the STAGING database
+#     (and Vercel deploys the staging branch to the staging URL).
+#   - A merge to `main` (staging promoted) migrates PRODUCTION, after the
+#     mentor's approval (required reviewer on the "production" environment).
 # Vercel deploys the new code at the same time, so migrations must work with
 # the old code too (add first, use later, remove last; see README).
 #
-# Each GitHub environment (staging, production) has the secret
-# SUPABASE_DB_URL (that project's Session pooler connection string, IPv4) and
-# allows the main branch only. The seed (supabase/seed.sql) is never sent.
+# Each GitHub environment has the secret SUPABASE_DB_URL (that project's
+# Session pooler connection string, IPv4). staging allows the staging branch,
+# production allows main. The seed (supabase/seed.sql) is never sent.
 name: Deploy database
 
 on:
   push:
-    branches: [main]
+    branches: [staging, main]
     paths:
       - "supabase/migrations/**"
       - ".github/workflows/deploy-db.yml"
       - ".github/actions/supabase-db-push/**"
   # Re-run one database by hand: Actions → Deploy database → Run workflow.
-  # Pick the main branch there. On any other branch both jobs are skipped
-  # (grey, not green), so nothing was deployed.
+  # Pick the staging branch for staging, main for production. Any other
+  # branch skips both jobs (grey, not green), so nothing was deployed.
   workflow_dispatch:
     inputs:
       target:
@@ -44,8 +43,8 @@ permissions:
 jobs:
   staging:
     name: Migrate staging
-    # Only code that is on main may reach a hosted database.
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.target == 'staging')
+    # Only code on the staging branch may reach the staging database.
+    if: github.ref == 'refs/heads/staging' && (github.event_name == 'push' || inputs.target == 'staging')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: staging
@@ -58,11 +57,8 @@ jobs:
 
   production:
     name: Migrate production
-    # After a merge: only if staging succeeded. By hand: on its own.
-    needs: staging
-    if: >-
-      !failure() && !cancelled() && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || inputs.target == 'production')
+    # Only code promoted to main may reach production.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.target == 'production')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Waits here until the required reviewer approves the deployment.

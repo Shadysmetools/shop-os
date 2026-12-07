@@ -24,20 +24,25 @@ Working on two tickets at once? Use a worktree (Week 1 doc 02b) instead of switc
 
 ### Branch flow and environments
 
-There is no `staging` branch. Every PR targets `main`:
+Every PR targets **`staging`**. The mentor promotes `staging` to `main`:
 
 ```
-feat/<issue>-slug  →  PR (CI + review)  →  squash-merge into main
+feat/<issue>-slug  →  PR into staging (CI green)  →  you squash-merge
+staging            →  PR into main (mentor)       →  production
 ```
-
-Staging is an **environment**, not a branch:
 
 | Environment | What runs there | How code gets there |
 |---|---|---|
-| Preview (staging) | The Vercel preview deploy of one PR + the `shop-os-staging` Supabase project | Automatic on every push to a PR |
-| Production | Vercel production + the `shop-os-prod` Supabase project | Automatic on every merge to `main`. Migrations wait for the mentor's approval (see README, Environments) |
+| Preview | The Vercel preview of one PR + the `shop-os-staging` database | Automatic on every push to a PR |
+| **Staging** | **https://shop-os-staging.vercel.app** (the `staging` branch) + the `shop-os-staging` database | You merge your PR into `staging`. Migrations run on the staging DB automatically |
+| Production | https://shop-os-five.vercel.app (the `main` branch) + the `shop-os-prod` database | The mentor promotes `staging` → `main`. Migrations wait for the mentor's approval |
 
-Why: one developer, small PRs and a preview per PR. A staging branch would only add merge work.
+After you merge into `staging`:
+1. Open https://shop-os-staging.vercel.app and test your change with the staging test accounts.
+2. Post a screenshot in the Telegram Shop OS topic.
+3. Move the ticket to **On staging** on the board. The mentor promotes it and moves it to **Done**.
+
+Why: you can merge and see your work live on staging yourself, and production only gets code that was tested on staging first.
 
 ## 2. Commits
 
