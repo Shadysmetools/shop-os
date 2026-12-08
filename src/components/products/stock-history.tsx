@@ -86,7 +86,9 @@ export async function StockHistory({
 }
 
 // The name is the user's own and can be changed by them, so the email
-// (which can't be faked) is always shown too.
+// (which can't be faked) is always shown too, as its own element on its
+// own line: a name typed to look like "Mona · owner@shop.com" can't pass
+// for the real email.
 function Who({
   movement,
   deleted,
@@ -96,9 +98,9 @@ function Who({
 }) {
   if (!movement.userEmail) return <>{deleted}</>;
   return (
-    <bdi>
-      {movement.userName && <>{movement.userName} · </>}
-      {movement.userEmail}
-    </bdi>
+    <span className="flex flex-col">
+      {movement.userName && <bdi>{movement.userName}</bdi>}
+      <bdi className="text-xs text-muted-foreground">{movement.userEmail}</bdi>
+    </span>
   );
 }
