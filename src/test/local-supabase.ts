@@ -98,6 +98,24 @@ export async function signUp(
   return { ...res, user: { id, email, token: access_token } };
 }
 
+/**
+ * T-ACC-13: does this password still work for this email? "ok", or
+ * Supabase's error code: "email_not_confirmed" means the password is right
+ * but the email isn't confirmed; "invalid_credentials" means it's wrong.
+ */
+export async function passwordCheck(
+  email: string,
+  password: string,
+): Promise<string> {
+  const login = await call("/auth/v1/token?grant_type=password", {
+    method: "POST",
+    headers: headers(publishableKey),
+    body: JSON.stringify({ email, password }),
+  });
+  if (login.status === 200) return "ok";
+  return String((login.body as { error_code?: string }).error_code);
+}
+
 /** Finds a user by email with the secret key (null if there is none). */
 export async function findUserByEmail(email: string) {
   const res = await call("/auth/v1/admin/users?per_page=1000", {
@@ -195,4 +213,23 @@ export async function emailLinkToken(
   const token = (res.body as { hashed_token?: string })?.hashed_token;
   if (!token) throw new Error(`generate_link: ${JSON.stringify(res)}`);
   return token;
+}
+
+/** Uses a one-time email token (as the /auth/confirm link would). Status. */
+export async function verifyEmailToken(tokenHash: string): Promise<number> {
+  return (await verifyEmailSession(tokenHash)).status;
+}
+
+/** Same, and the session token it logs in with (null if refused). */
+export async function verifyEmailSession(
+  tokenHash: string,
+): Promise<{ status: number; token: string | null }> {
+  const res = await call("/auth/v1/verify", {
+    method: "POST",
+    headers: headers(publishableKey),
+    body: JSON.stringify({ token_hash: tokenHash, type: "email" }),
+  });
+  const token =
+    (res.body as { access_token?: string } | null)?.access_token ?? null;
+  return { status: res.status, token };
 }

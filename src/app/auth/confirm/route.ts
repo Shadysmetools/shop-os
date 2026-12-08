@@ -2,8 +2,13 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { safeNext } from "@/lib/safe-next";
+import { afterSignUpConfirmed } from "@/lib/signup-guard";
 import { createClient } from "@/lib/supabase/server";
-import { clearPendingEmail } from "@/lib/verify-email/pending-cookie";
+import {
+  clearPendingEmail,
+  getPendingEmail,
+} from "@/lib/verify-email/pending-cookie";
+import { CHOOSE_PASSWORD_PATH } from "@/lib/verify-email/verify-email";
 
 // The link in Supabase Auth emails (supabase/templates/magic_link.html) lands
 // here with a one-time token_hash. verifyOtp turns it into a login on THIS
@@ -17,15 +22,33 @@ export async function GET(request: NextRequest) {
 
   if (tokenHash && type) {
     const supabase = await createClient();
-    const { error } = await supabase.auth.verifyOtp({
+    const { data, error } = await supabase.auth.verifyOtp({
       type,
       token_hash: tokenHash,
     });
     if (!error) {
       // Confirmed: the "waiting for a code" cookie has nothing left to do
       // (T-ACC-12).
+      const pending = await getPendingEmail();
       await clearPendingEmail();
-      return NextResponse.redirect(new URL(next, request.url));
+      let to = next;
+      // T-ACC-13: a sign-up confirmation link (confirmation.html). Keep a
+      // password only if THIS browser typed it at sign-up and the guard
+      // approved it; otherwise it's replaced, so nobody knows it, and the
+      // person chooses one. A staff invite (Supabase sends this email to a
+      // new address) goes on to the invite page: the check has already
+      // made the account safe, and invitees log in by email link.
+      if (type === "signup" && data.user) {
+        const vouched =
+          pending !== null &&
+          pending.email === data.user.email &&
+          !pending.choosePassword;
+        const result = await afterSignUpConfirmed(supabase, vouched);
+        if (result !== "ok" && !next.startsWith("/invite/")) {
+          to = CHOOSE_PASSWORD_PATH;
+        }
+      }
+      return NextResponse.redirect(new URL(to, request.url));
     }
   }
   // Expired or already used link. A reset link goes back to "Forgot

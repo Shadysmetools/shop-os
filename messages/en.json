@@ -46,6 +46,7 @@
     "codeResent": "We sent you a new code. The old one no longer works.",
     "wrongEmail": "Wrong email?",
     "startAgain": "Sign up again",
+    "newAccountPassword": "Someone started an account with this email before you. Choose your own password to finish, then check your shop's name in Settings.",
     "errors": {
       "fullNameRequired": "Enter your name",
       "fullNameTooLong": "Name must be 100 characters or less",

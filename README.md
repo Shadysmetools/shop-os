@@ -192,6 +192,7 @@ All three links go to our `/auth/confirm` page with a one-time `token_hash`, so 
    - Sender: a Shop OS address on the domain verified in Resend (SPF + DKIM)
 4. **Rate limit:** after SMTP is on, raise Authentication → Rate Limits → emails per hour (for example 100).
 5. **Sign-up code (T-ACC-12):** Authentication → Providers → Email: **Confirm email** on, **Email OTP expiration** `600` seconds (10 minutes), **Email OTP length** `6`.
+6. **Secret key in Vercel (T-ACC-13):** `SUPABASE_SECRET_KEY` must be set for staging and production (server-only, never `NEXT_PUBLIC_`). Sign-up uses it to blank the password of an unconfirmed account that someone else started. Without it, sign-up still works but logs `signup-guard: SUPABASE_SECRET_KEY is not set`.
 
 The SMTP password lives **only** in Supabase's settings: never in the repo, `.env` files, chat or screenshots.
 

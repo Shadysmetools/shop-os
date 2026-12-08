@@ -9,7 +9,8 @@ import { describe, expect, it } from "vitest";
 
 // Name in config.toml -> [file, the verifyOtp type its link must carry].
 const templates = {
-  confirmation: ["supabase/templates/confirmation.html", "email"],
+  // T-ACC-13: "signup", so /auth/confirm runs the sign-up password check.
+  confirmation: ["supabase/templates/confirmation.html", "signup"],
   magic_link: ["supabase/templates/magic_link.html", "email"],
   recovery: ["supabase/templates/recovery.html", "recovery"],
 };

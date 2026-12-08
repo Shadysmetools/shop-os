@@ -48,11 +48,21 @@ export function resendErrorKey(code: string | undefined): string {
 // The "pending email" cookie: which email is waiting for its code, and when
 // the last code was sent (so the countdown survives a reload). Kept in an
 // http-only cookie, never in the URL (URLs end up in logs and history).
-export type PendingEmail = { email: string; sentAt: number };
+export type PendingEmail = {
+  email: string;
+  sentAt: number;
+  // T-ACC-13: the account was started by someone with another password,
+  // so after the code this person must choose their own.
+  choosePassword?: boolean;
+};
+
+/** Where to go after confirming, for an account that must choose a password. */
+export const CHOOSE_PASSWORD_PATH = "/reset-password?reason=newAccount";
 
 const pendingSchema = z.object({
   email: z.email(),
   sentAt: z.number().int().nonnegative(),
+  choosePassword: z.boolean().optional(),
 });
 
 export function writePendingEmail(pending: PendingEmail): string {

@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { guardRepeatSignUp } from "@/lib/signup-guard";
 import { createClient } from "@/lib/supabase/server";
 import {
   fieldErrors,
@@ -91,7 +92,21 @@ export async function signUpAction(
   // Email confirmation is on everywhere (T-ACC-12): no session until the
   // 6-digit code from the email is typed on /verify-email.
   if (!data.session) {
-    await setPendingEmail({ email: parsed.data.email, sentAt: Date.now() });
+    // T-ACC-13: if this email already had an unconfirmed account with a
+    // different password (maybe someone else's), that password is wiped
+    // now and this person chooses their own after the code.
+    const guard = data.user
+      ? await guardRepeatSignUp(
+          parsed.data.email,
+          parsed.data.password,
+          data.user.id,
+        )
+      : "theirs";
+    await setPendingEmail({
+      email: parsed.data.email,
+      sentAt: Date.now(),
+      ...(guard !== "theirs" && { choosePassword: true }),
+    });
     redirect("/verify-email");
   }
 

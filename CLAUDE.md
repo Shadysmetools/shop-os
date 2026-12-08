@@ -59,6 +59,7 @@ src/proxy.ts          Next 16 proxy: refreshes the login cookie, early redirects
 src/components/auth/  Sign-up, log-in, forgot-password, reset-password and email-code (/verify-email) forms
 src/lib/verify-email/ T-ACC-12: the 6-digit code check, error keys, the http-only "pending email" cookie, the resend countdown
 src/lib/verify-email-actions.ts  Server Actions: check the code, send a new one
+src/lib/signup-guard.ts  T-ACC-13: a repeat sign-up with another password blanks the old one (DB wipe_unconfirmed_password, secret key); after a sign-up confirmation, an unvouched or missing password -> choose one (own session, my_password_is_set)
 src/lib/proxy-route.ts  Where the proxy sends people (logged out -> /login, waiting for the code -> /verify-email, in -> /app)
 src/components/app/   /app menu (filtered by can()) and the Not allowed view
 src/components/settings/  Shop settings form (T-ACC-7)
@@ -93,7 +94,7 @@ scripts/board.mjs     Ticket board CLI
 
 1. **Every business table has `shop_id uuid not null references shops(id)` and RLS enabled.** `shops` and `shop_members` use `private.is_member(shop_id)` ("do I belong to this shop?"). Business tables (products, sales...) use `current_shop_id()` ("the shop I'm working in now") once `profiles` exists. Writes start closed. `pnpm test:rls` checks every table automatically: add seed rows for both demo shops (Ahmed Mobile, Mona Beauty) in `supabase/seed.sql`. See `docs/adr/0002-multi-tenancy-rls.md`.
 2. **Never commit secrets.** No API keys, Supabase keys, Telegram tokens or Paymob keys in code, commits, logs or screenshots. Secrets live in `.env.local` (git-ignored), Vercel settings and GitHub Actions secrets. `.env.example` has names only, no values.
-3. **No `service_role` key in browser code.** It skips RLS. Use it only in the reviewed server-side allow list (invite accept, Paymob webhook, Telegram webhook, cron jobs).
+3. **No `service_role` key in browser code.** It skips RLS. Use it only in the reviewed server-side allow list (invite accept, sign-up takeover guard `src/lib/signup-guard.ts` (T-ACC-13), Paymob webhook, Telegram webhook, cron jobs).
 4. **Money is an integer in piastres** (12.50 EGP = 1250). All money math lives in `src/lib/pricing.ts`. Never compute totals in two places.
 5. **Stock is an insert-only ledger.** Never update or delete a stock movement. Fix a mistake with a new opposite movement. On hand = `SUM(qty)`.
 6. **Schema changes only through migrations** in `supabase/migrations/`. Never change the schema by clicking in the Supabase dashboard.
