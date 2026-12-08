@@ -3,7 +3,11 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { safeNext } from "@/lib/safe-next";
 import { createClient } from "@/lib/supabase/server";
-import { clearPendingEmail } from "@/lib/verify-email/pending-cookie";
+import {
+  clearPendingEmail,
+  getPendingEmail,
+} from "@/lib/verify-email/pending-cookie";
+import { CHOOSE_PASSWORD_PATH } from "@/lib/verify-email/verify-email";
 
 // The link in Supabase Auth emails (supabase/templates/magic_link.html) lands
 // here with a one-time token_hash. verifyOtp turns it into a login on THIS
@@ -23,9 +27,12 @@ export async function GET(request: NextRequest) {
     });
     if (!error) {
       // Confirmed: the "waiting for a code" cookie has nothing left to do
-      // (T-ACC-12).
+      // (T-ACC-12). If someone else started this account, choose a
+      // password first (T-ACC-13).
+      const pending = await getPendingEmail();
       await clearPendingEmail();
-      return NextResponse.redirect(new URL(next, request.url));
+      const to = pending?.choosePassword ? CHOOSE_PASSWORD_PATH : next;
+      return NextResponse.redirect(new URL(to, request.url));
     }
   }
   // Expired or already used link. A reset link goes back to "Forgot

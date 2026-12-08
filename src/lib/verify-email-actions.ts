@@ -10,6 +10,7 @@ import {
   setPendingEmail,
 } from "@/lib/verify-email/pending-cookie";
 import {
+  CHOOSE_PASSWORD_PATH,
   codeSchema,
   resendErrorKey,
   secondsUntilResend,
@@ -49,7 +50,8 @@ export async function verifyEmailAction(
 
   // Confirmed and logged in (verifyOtp set the session cookies).
   await clearPendingEmail();
-  redirect("/app");
+  // T-ACC-13: someone else started this account: choose a password first.
+  redirect(pending.choosePassword ? CHOOSE_PASSWORD_PATH : "/app");
 }
 
 export async function resendCodeAction(): Promise<VerifyFormState> {
@@ -69,7 +71,7 @@ export async function resendCodeAction(): Promise<VerifyFormState> {
   });
   // Either way, wait another 60 seconds before the next try.
   const sentAt = Date.now();
-  await setPendingEmail({ email: pending.email, sentAt });
+  await setPendingEmail({ ...pending, sentAt });
   if (error) return { formError: resendErrorKey(error.code), sentAt };
   return { resent: true, sentAt };
 }

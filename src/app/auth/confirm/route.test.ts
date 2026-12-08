@@ -44,3 +44,17 @@ describe("/auth/confirm", () => {
     expect(jar.has(PENDING_EMAIL_COOKIE)).toBe(true);
   });
 });
+
+describe("/auth/confirm and T-ACC-13", () => {
+  it("a good link for an account that must choose a password goes there", async () => {
+    jar.set(
+      PENDING_EMAIL_COOKIE,
+      '{"email":"a@b.co","sentAt":0,"choosePassword":true}',
+    );
+    verifyOtp.mockResolvedValue({ error: null });
+    const res = await GET(link("token_hash=t&type=email&next=/app"));
+    const to = new URL(res.headers.get("location")!);
+    expect(to.pathname + to.search).toBe("/reset-password?reason=newAccount");
+    expect(jar.has(PENDING_EMAIL_COOKIE)).toBe(false);
+  });
+});

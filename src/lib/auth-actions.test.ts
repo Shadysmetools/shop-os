@@ -7,6 +7,7 @@ const auth = vi.hoisted(() => ({
   signInWithPassword: vi.fn(),
   resend: vi.fn(),
   signOut: vi.fn(),
+  signUp: vi.fn(),
 }));
 const redirect = vi.hoisted(() =>
   vi.fn((to: string) => {
@@ -24,11 +25,14 @@ vi.mock("next/headers", () => ({
   }),
 }));
 vi.mock("next/navigation", () => ({ redirect }));
+const guard = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/signup-guard", () => ({ guardRepeatSignUp: guard }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth }),
 }));
 
-const { logInAction, logOutAction } = await import("./auth-actions");
+const { logInAction, logOutAction, signUpAction } =
+  await import("./auth-actions");
 const { PENDING_EMAIL_COOKIE } = await import("./verify-email/verify-email");
 
 const email = "owner@example.com";
@@ -91,5 +95,53 @@ describe("logging in before confirming", () => {
     expect(state.formError).toBe("generic");
     expect(state.values).toEqual({ email });
     expect(jar.has(PENDING_EMAIL_COOKIE)).toBe(false);
+  });
+});
+
+describe("sign up and an earlier unconfirmed account (T-ACC-13)", () => {
+  const signUpForm = () => {
+    const data = loginForm();
+    data.set("fullName", "Real Owner");
+    data.set("shopName", "Real Shop");
+    return data;
+  };
+  const userId = "11111111-1111-4111-8111-111111111111";
+  const pendingCookie = () => JSON.parse(jar.get(PENDING_EMAIL_COOKIE)!);
+
+  beforeEach(() => {
+    auth.signUp.mockResolvedValue({
+      data: { user: { id: userId, identities: [{}] }, session: null },
+      error: null,
+    });
+  });
+
+  it("checks the typed password against the account", async () => {
+    guard.mockResolvedValue("theirs");
+    await expect(signUpAction({}, signUpForm())).rejects.toThrow(
+      "REDIRECT /verify-email",
+    );
+    expect(guard).toHaveBeenCalledWith(email, "a-good-password-1", userId);
+    expect(pendingCookie().choosePassword).toBeUndefined();
+  });
+
+  it.each(["wiped", "notWiped"])(
+    "not theirs (%s): must choose a password after the code",
+    async (result) => {
+      guard.mockResolvedValue(result);
+      await expect(signUpAction({}, signUpForm())).rejects.toThrow(
+        "REDIRECT /verify-email",
+      );
+      expect(pendingCookie().choosePassword).toBe(true);
+    },
+  );
+
+  it("an email that already has a confirmed account is never touched", async () => {
+    auth.signUp.mockResolvedValue({
+      data: { user: { id: userId, identities: [] }, session: null },
+      error: null,
+    });
+    const state = await signUpAction({}, signUpForm());
+    expect(state.formError).toBe("emailTaken");
+    expect(guard).not.toHaveBeenCalled();
   });
 });

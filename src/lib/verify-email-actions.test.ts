@@ -132,3 +132,25 @@ describe("resendCodeAction", () => {
     });
   });
 });
+
+describe("must choose a password (T-ACC-13)", () => {
+  it("after the right code: choose a password instead of /app", async () => {
+    jar.set(
+      PENDING_EMAIL_COOKIE,
+      JSON.stringify({ email, sentAt: 0, choosePassword: true }),
+    );
+    await expect(verifyEmailAction({}, codeForm("123456"))).rejects.toThrow(
+      "REDIRECT /reset-password?reason=newAccount",
+    );
+    expect(jar.has(PENDING_EMAIL_COOKIE)).toBe(false);
+  });
+
+  it("a resend keeps the flag", async () => {
+    jar.set(
+      PENDING_EMAIL_COOKIE,
+      JSON.stringify({ email, sentAt: 0, choosePassword: true }),
+    );
+    await resendCodeAction();
+    expect(pending().choosePassword).toBe(true);
+  });
+});

@@ -111,3 +111,21 @@ describe("secondsUntilResend", () => {
     expect(secondsUntilResend(sentAt + 3_600_000, sentAt)).toBe(60);
   });
 });
+
+describe("pending email: must choose a password (T-ACC-13)", () => {
+  it("round-trips choosePassword", () => {
+    const value = writePendingEmail({
+      email: "a@b.co",
+      sentAt: 1,
+      choosePassword: true,
+    });
+    expect(readPendingEmail(value)?.choosePassword).toBe(true);
+  });
+
+  it("an old cookie without it still reads", () => {
+    expect(readPendingEmail('{"email":"a@b.co","sentAt":1}')).toEqual({
+      email: "a@b.co",
+      sentAt: 1,
+    });
+  });
+});
