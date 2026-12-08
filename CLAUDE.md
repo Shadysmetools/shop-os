@@ -51,12 +51,15 @@ src/components/       Our own shared components (e.g. language-switcher.tsx)
 src/i18n/             Languages: config.ts (pickLocale: your cookie, else your shop's language, else ar), request.ts, actions.ts (switch)
 src/lib/              Plain TypeScript logic: repositories, pricing, patterns. Not in pages.
 src/lib/supabase/     Supabase client for server code (publishable key + the user's cookies, RLS applies)
-src/lib/auth.ts       Data Access Layer: getUser, requireUser (use on every /app page), getMyShop
+src/lib/auth.ts       Data Access Layer: getUser, requireUser (use on every /app page; unconfirmed email -> /verify-email), getMyShop
 src/lib/auth-actions.ts  Server Actions: sign up, log in, log out, forgot password, set a new password
 src/lib/permissions.ts  Roles: can(role, action), the one map of who may do what (PRD 01 Roles). DB side: private.has_role
 src/lib/validation/   zod schemas, shared by forms and Server Actions; messages are keys in messages/*.json
-src/proxy.ts          Next 16 proxy: refreshes the login cookie, redirects logged-out /app visitors
-src/components/auth/  Sign-up, log-in, forgot-password and reset-password forms
+src/proxy.ts          Next 16 proxy: refreshes the login cookie, early redirects (rules in src/lib/proxy-route.ts)
+src/components/auth/  Sign-up, log-in, forgot-password, reset-password and email-code (/verify-email) forms
+src/lib/verify-email/ T-ACC-12: the 6-digit code check, error keys, the http-only "pending email" cookie, the resend countdown
+src/lib/verify-email-actions.ts  Server Actions: check the code, send a new one
+src/lib/proxy-route.ts  Where the proxy sends people (logged out -> /login, waiting for the code -> /verify-email, in -> /app)
 src/components/app/   /app menu (filtered by can()) and the Not allowed view
 src/components/settings/  Shop settings form (T-ACC-7)
 src/lib/settings-actions.ts  Server Action: save settings + upload the logo to Storage (<shop_id>/logo)

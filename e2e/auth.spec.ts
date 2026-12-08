@@ -1,7 +1,10 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-// T-ACC-3: sign up creates my shop, /app shows it, and /app is closed to
-// logged-out visitors. Needs local Supabase (`pnpm db:start`).
+import { codeFromEmail } from "./mailpit";
+
+// T-ACC-3: sign up (then the email code, T-ACC-12) creates my shop, /app
+// shows it, and /app is closed to logged-out visitors. Needs local Supabase
+// (`pnpm db:start`).
 
 const run = () => crypto.randomUUID().slice(0, 8);
 
@@ -20,6 +23,14 @@ async function signUp(page: Page, email: string, shopName: string) {
   await page.getByRole("button", { name: "Create my shop" }).click();
 }
 
+// T-ACC-12: sign up, then type the code from the email (Mailpit).
+async function signUpAndConfirm(page: Page, email: string, shopName: string) {
+  await signUp(page, email, shopName);
+  await expect(page).toHaveURL(/\/verify-email$/);
+  await page.getByLabel("6-digit code").fill(await codeFromEmail(email));
+  await page.getByRole("button", { name: "Confirm" }).click();
+}
+
 test("sign up creates my shop and shows its name in /app", async ({
   page,
   context,
@@ -28,7 +39,7 @@ test("sign up creates my shop and shows its name in /app", async ({
   const id = run();
   const shopName = `Ahmed Mobile ${id}`;
 
-  await signUp(page, `e2e-${id}@example.com`, shopName);
+  await signUpAndConfirm(page, `e2e-${id}@example.com`, shopName);
 
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByRole("banner")).toContainText(shopName);
@@ -50,7 +61,7 @@ test("log out, press Back, no shop data; log in again, shop is back", async ({
   const email = `e2e-${id}@example.com`;
   const shopName = `Back Button ${id}`;
 
-  await signUp(page, email, shopName);
+  await signUpAndConfirm(page, email, shopName);
   await expect(page.getByRole("banner")).toContainText(shopName);
 
   await page.getByRole("button", { name: "Log out" }).click();
@@ -75,7 +86,7 @@ test("signing up twice with the same email says to log in instead", async ({
   const id = run();
   const email = `e2e-${id}@example.com`;
 
-  await signUp(page, email, `First ${id}`);
+  await signUpAndConfirm(page, email, `First ${id}`);
   await expect(page).toHaveURL(/\/app$/);
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/login$/);

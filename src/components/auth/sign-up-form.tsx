@@ -34,14 +34,6 @@ export function SignUpForm() {
     setClientErrors(null);
   }
 
-  if (state.notice === "checkEmail") {
-    return (
-      <p role="status" className="text-center">
-        {t("checkEmail")}
-      </p>
-    );
-  }
-
   return (
     // noValidate: our own translated messages instead of the browser's.
     <form

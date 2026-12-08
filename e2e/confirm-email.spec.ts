@@ -4,9 +4,10 @@ import { emailLinkToken } from "../src/test/local-supabase";
 
 // T-ACC-10: the link in the sign-up confirmation email
 // (supabase/templates/confirmation.html) goes to /auth/confirm, which logs
-// the new owner in on this device and opens their shop. Locally email
-// confirmation is off, so the test asks Supabase for the same one-time
-// token the email would carry. Needs `pnpm db:start`.
+// the new owner in on this device and opens their shop. The test asks
+// Supabase for the same one-time token the email carries. Since T-ACC-12
+// the email's main path is the 6-digit code (verify-email.spec.ts); this
+// link is the backup. Needs `pnpm db:start`.
 
 test("the confirmation link logs the new owner straight into their shop", async ({
   page,

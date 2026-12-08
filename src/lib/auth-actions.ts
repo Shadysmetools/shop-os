@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
@@ -14,6 +15,7 @@ import {
   signUpErrorKey,
   updatePasswordErrorKey,
 } from "@/lib/validation/auth-errors";
+import { setPendingEmail } from "@/lib/verify-email/pending-cookie";
 
 // Server Actions for the sign-up and log-in forms. They check the input again
 // with zod (the browser check can be skipped by anyone), then talk to Supabase
@@ -22,7 +24,7 @@ import {
 export type AuthFormState = {
   errors?: Record<string, string>; // field -> key under Auth.errors
   formError?: string; // key under Auth.errors, shown above the button
-  notice?: "checkEmail" | "resetSent";
+  notice?: "resetSent";
   values?: Record<string, string>; // what the user typed, minus the password
 };
 
@@ -52,6 +54,9 @@ export async function signUpAction(
   const parsed = signUpSchema.safeParse(input);
   if (!parsed.success) return { errors: fieldErrors(parsed), values };
 
+  // The backup link in the confirmation email comes back to /app on this
+  // site (supabase/templates/confirmation.html uses it as `next`).
+  const origin = (await headers()).get("origin");
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
@@ -64,6 +69,7 @@ export async function signUpAction(
         full_name: parsed.data.fullName,
         shop_name: parsed.data.shopName,
       },
+      ...(origin && { emailRedirectTo: `${origin}/app` }),
     },
   });
 
@@ -79,8 +85,12 @@ export async function signUpAction(
   if (data.user && data.user.identities?.length === 0) {
     return { formError: "emailTaken", values };
   }
-  // Email confirmation on (staging/production): no session until confirmed.
-  if (!data.session) return { notice: "checkEmail", values };
+  // Email confirmation is on everywhere (T-ACC-12): no session until the
+  // 6-digit code from the email is typed on /verify-email.
+  if (!data.session) {
+    await setPendingEmail({ email: parsed.data.email, sentAt: Date.now() });
+    redirect("/verify-email");
+  }
 
   redirect("/app");
 }
@@ -98,9 +108,15 @@ export async function logInAction(
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) {
-    // Right password but the email isn't confirmed yet (staging/production).
+    // Right password but the email isn't confirmed yet: send a fresh code
+    // and open the code screen (T-ACC-12). Supabase only says this after
+    // checking the password, so it tells a stranger nothing.
     if (error.code === "email_not_confirmed") {
-      return { formError: "emailNotConfirmed", values };
+      // If Supabase refuses (its rate limit), a code went out moments ago
+      // and still works: open the code screen anyway.
+      await supabase.auth.resend({ type: "signup", email: parsed.data.email });
+      await setPendingEmail({ email: parsed.data.email, sentAt: Date.now() });
+      redirect("/verify-email");
     }
     // Same message for a wrong email and a wrong password: never tell a
     // stranger which accounts exist.
