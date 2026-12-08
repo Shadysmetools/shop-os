@@ -19,10 +19,10 @@ let owner: TestUser, otherOwner: TestUser;
 let shopA: string, shopB: string;
 let otherShopProductId: string;
 
-async function addProduct(shopId: string, minStock: number) {
+async function addProduct(shopId: string, minStock: number, nameEn?: string) {
   const res = await asAdmin("POST", "products", {
     shop_id: shopId,
-    name_en: `Alerts ${run}`,
+    name_en: nameEn ?? `Alerts ${run}`,
     min_stock: minStock,
   });
   if (res.status !== 201) throw new Error(JSON.stringify(res.body));
@@ -82,7 +82,7 @@ function repoFor(user: TestUser) {
 stockAlertRepositoryContract("supabase", () => ({
   repo: repoFor(owner),
   shopId: shopA,
-  newProduct: (minStock) => addProduct(shopA, minStock),
+  newProduct: (minStock, nameEn) => addProduct(shopA, minStock, nameEn),
   move: (id, qty) => move(shopA, id, qty),
   setMinStock: async (id, minStock) => {
     const res = await asAdmin("PATCH", `products?id=eq.${id}`, {
@@ -97,4 +97,5 @@ stockAlertRepositoryContract("supabase", () => ({
     if (res.status >= 300) throw new Error(JSON.stringify(res.body));
   },
   otherShopProductId,
+  otherShopId: shopB,
 }));

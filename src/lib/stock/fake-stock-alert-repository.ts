@@ -8,11 +8,12 @@ import type {
 // shop, like the database does with row-level security (T-INV-4).
 type Product = {
   shopId: string;
+  nameEn: string;
   minStock: number;
   onHand: number;
   archived?: boolean;
 };
-type Alert = OpenAlert & { shopId: string };
+type Alert = { shopId: string; productId: string; since: Date };
 
 export class FakeStockAlertRepository implements StockAlertRepository {
   private products = new Map<string, Product>();
@@ -21,8 +22,14 @@ export class FakeStockAlertRepository implements StockAlertRepository {
 
   constructor(private readonly myShopId: string) {}
 
-  addProduct(id: string, shopId: string, minStock: number, onHand = 0) {
-    this.products.set(id, { shopId, minStock, onHand });
+  addProduct(
+    id: string,
+    shopId: string,
+    minStock: number,
+    onHand = 0,
+    nameEn = "Product",
+  ) {
+    this.products.set(id, { shopId, nameEn, minStock, onHand });
   }
 
   move(id: string, qty: number) {
@@ -41,15 +48,13 @@ export class FakeStockAlertRepository implements StockAlertRepository {
     const p = this.products.get(productId);
     if (!p || p.shopId !== this.myShopId) return "notFound";
     const open = this.alerts.find((a) => a.productId === productId);
-    const low = !p.archived && p.minStock > 0 && p.onHand <= p.minStock;
+    const low = this.isLow(p);
     if (low && !open) {
       this.alerts.push({
         shopId: p.shopId,
         productId,
-        level: p.onHand,
-        minStock: p.minStock,
         // Strictly increasing, so "oldest first" is well defined.
-        createdAt: new Date(Date.UTC(2026, 0, 1) + ++this.tick),
+        since: new Date(Date.UTC(2026, 0, 1) + ++this.tick),
       });
       return "opened";
     }
@@ -62,14 +67,32 @@ export class FakeStockAlertRepository implements StockAlertRepository {
 
   async listOpen(shopId: string): Promise<OpenAlert[]> {
     if (shopId !== this.myShopId) return [];
+    // Like the database: only products that are low NOW, even if an alert
+    // was never closed.
     return this.alerts
-      .filter((a) => a.shopId === shopId)
-      .map(({ productId, level, minStock, createdAt }) => ({
-        productId,
-        level,
-        minStock,
-        createdAt,
-      }));
+      .filter(
+        (a) => a.shopId === shopId && this.isLow(this.product(a.productId)),
+      )
+      .map(({ productId, since }) => {
+        const p = this.product(productId);
+        return {
+          productId,
+          nameAr: null,
+          nameEn: p.nameEn,
+          unit: "piece",
+          onHand: p.onHand,
+          minStock: p.minStock,
+          since,
+        };
+      });
+  }
+
+  async countOpen(shopId: string): Promise<number> {
+    return (await this.listOpen(shopId)).length;
+  }
+
+  private isLow(p: Product): boolean {
+    return !p.archived && p.minStock > 0 && p.onHand <= p.minStock;
   }
 
   private product(id: string): Product {

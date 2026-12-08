@@ -12,11 +12,15 @@ import type {
 // its shop and applies the low-stock rule. Give it a client logged in as
 // the user, so RLS applies.
 
+// A row of open_stock_alerts (migration 20261210090000).
 type AlertRow = {
   product_id: string;
-  level: number | string; // numeric comes back as a string
+  name_ar: string | null;
+  name_en: string | null;
+  unit: string;
+  on_hand: number | string; // numeric may come back as a string
   min_stock: number | string;
-  created_at: string;
+  since: string;
 };
 
 const results: AlertSync[] = ["opened", "resolved", "unchanged"];
@@ -36,19 +40,30 @@ export class SupabaseStockAlertRepository implements StockAlertRepository {
   }
 
   async listOpen(shopId: string): Promise<OpenAlert[]> {
-    const { data, error } = await this.supabase
-      .from("stock_alerts")
-      .select("product_id, level, min_stock, created_at")
-      .eq("shop_id", shopId)
-      .is("resolved_at", null)
-      .order("created_at")
-      .order("id");
+    const { data, error } = await this.supabase.rpc("open_stock_alerts", {
+      p_shop_id: shopId,
+    });
     if (error) throw error;
     return (data as AlertRow[]).map((row) => ({
       productId: row.product_id,
-      level: Number(row.level),
+      nameAr: row.name_ar,
+      nameEn: row.name_en,
+      unit: row.unit,
+      onHand: Number(row.on_hand),
       minStock: Number(row.min_stock),
-      createdAt: new Date(row.created_at),
+      since: new Date(row.since),
     }));
+  }
+
+  async countOpen(shopId: string): Promise<number> {
+    // The same function as the list, so the badge and the page agree.
+    // head: true asks only for the count, no rows.
+    const { count, error } = await this.supabase.rpc(
+      "open_stock_alerts",
+      { p_shop_id: shopId },
+      { head: true, count: "exact" },
+    );
+    if (error) throw error;
+    return count ?? 0;
   }
 }
