@@ -169,6 +169,34 @@ Names from `.env.example`:
 
 Board columns: **To do → In progress → Blocked → Staging → In review → Done**. Details in [CONTRIBUTING.md](CONTRIBUTING.md); the board API for agents is in [docs/board-api.md](docs/board-api.md).
 
-### Auth emails on hosted Supabase (repo admin)
+### Email (Supabase Auth)
 
-Staff invites use Supabase Auth's **magic link** email. Its link must go to our `/auth/confirm` page, so it logs the invitee in on their own device. In **both** Supabase projects, under Authentication → Emails → **Magic link**, use the body of `supabase/templates/magic_link.html` (the subject is in `supabase/config.toml`). "Forgot password" works the same way: under **Reset password**, use the body of `supabase/templates/recovery.html`. Without these templates, hosted emails use Supabase's default link, which skips `/auth/confirm`. Supabase's built-in sender only allows a few emails per hour: real shops need custom SMTP (for example Resend) in Authentication → SMTP settings.
+Shop OS sends three kinds of email, all through Supabase Auth:
+
+| Email | When | Template (kept in the repo) |
+|---|---|---|
+| Confirm signup | A new owner signs up (staging and production; confirmations are off locally) | `supabase/templates/confirmation.html` |
+| Magic link | An owner invites staff (T-ACC-6) | `supabase/templates/magic_link.html` |
+| Reset password | Someone uses "Forgot password" (T-ACC-8) | `supabase/templates/recovery.html` |
+
+All three links go to our `/auth/confirm` page with a one-time `token_hash`, so the email logs the person in **on their own device** and opens the right page. Subjects are in `supabase/config.toml`. A unit test (`src/lib/email-templates.test.ts`) checks every template keeps that link and speaks Arabic and English.
+
+**Locally:** nothing leaves your laptop. Read emails in Mailpit at http://127.0.0.1:54324.
+
+**Hosted (repo admin), in both Supabase projects:**
+
+1. **Templates:** Authentication → Emails → **Confirm signup**, **Magic link** and **Reset password**: paste the body of each template file and its subject from `config.toml`.
+2. **Site URL:** Authentication → URL Configuration. The templates' `{{ .SiteURL }}` comes from here, so it must be that environment's address, never `localhost`.
+3. **Custom SMTP (Resend):** Supabase's built-in sender allows only a few emails per hour (sign-ups failed with `over_email_send_rate_limit` on Dec 1). Authentication → SMTP Settings → enable custom SMTP:
+   - Host `smtp.resend.com`, port `465`, user `resend`, password = a Resend **API key** (created in Resend, sending access only, one per environment)
+   - Sender: a Shop OS address on the domain verified in Resend (SPF + DKIM)
+4. **Rate limit:** after SMTP is on, raise Authentication → Rate Limits → emails per hour (for example 100).
+
+The SMTP password lives **only** in Supabase's settings: never in the repo, `.env` files, chat or screenshots.
+
+**Rotating the SMTP key** (if it leaks, or someone with access leaves):
+
+1. In Resend, create a new API key (sending access).
+2. In each Supabase project, Authentication → SMTP Settings → paste the new key as the password → Save.
+3. Send a test (sign up with a test address on staging) and check it arrives.
+4. Delete the old key in Resend.

@@ -160,3 +160,23 @@ export async function asStorageUser(
   const text = await res.text();
   return { status: res.status, body: text };
 }
+
+/**
+ * The one-time token a Supabase Auth email would contain, without sending
+ * the email (admin API, secret key: test setup only). For "signup" it also
+ * creates the user, with `data` as their metadata (e.g. { shop_name }).
+ */
+export async function emailLinkToken(
+  type: "signup" | "magiclink",
+  email: string,
+  options: { password?: string; data?: Record<string, string> } = {},
+): Promise<string> {
+  const res = await call("/auth/v1/admin/generate_link", {
+    method: "POST",
+    headers: headers(secretKey),
+    body: JSON.stringify({ type, email, ...options }),
+  });
+  const token = (res.body as { hashed_token?: string })?.hashed_token;
+  if (!token) throw new Error(`generate_link: ${JSON.stringify(res)}`);
+  return token;
+}

@@ -65,7 +65,7 @@ src/components/staff/ Invite form and accept-invite button (T-ACC-6)
 src/lib/invites.ts    Invite tokens: random token in the email link, only its SHA-256 hash in the DB
 src/lib/invite-actions.ts  Server Actions: send, cancel, accept an invite
 src/app/auth/confirm/ Email links land here: verifyOtp logs the person in on their own device, then safeNext()
-supabase/templates/   Supabase Auth email templates (magic link = staff invite, recovery = forgot password)
+supabase/templates/   Supabase Auth email templates: confirmation (sign-up), magic link (staff invite), recovery (forgot password). Links go to /auth/confirm; README "Email" has the hosted setup
 src/lib/products/     ProductRepository (interface), the Supabase one (the ONLY code that queries products), an in-memory fake, shared contract tests both must pass, ProductService (T-INV-1)
 src/lib/pricing.ts    The only place for money math (from SO-M4)
 src/**/*.test.ts      Vitest unit tests, next to the code they test
