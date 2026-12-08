@@ -84,3 +84,14 @@ values
   ('5b000000-0000-4000-8000-00000000000b', 'روج أحمر', 'Red lipstick',
    'LIP-RED', '6223001234567', 'cb000000-0000-4000-8000-00000000000b', 'piece',
    6000, 12000, 4);
+
+-- Opening stock for the demo products (T-INV-3), so each shop has ledger rows.
+-- Ahmed (a0...01) owns shop A, Mona (b0...02) owns shop B.
+insert into public.stock_movements (shop_id, product_id, qty, type, created_by)
+select p.shop_id, p.id, v.qty, 'opening', v.created_by::uuid
+from (values
+  ('CASE-IP15-BLK', 25, 'a0000000-0000-4000-8000-000000000001'),
+  ('CHG-20W', 10, 'a0000000-0000-4000-8000-000000000001'),
+  ('LIP-RED', 12, 'b0000000-0000-4000-8000-000000000002')
+) as v (sku, qty, created_by)
+join public.products p on p.sku = v.sku;
