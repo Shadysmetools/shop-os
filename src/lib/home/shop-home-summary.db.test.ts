@@ -18,13 +18,18 @@ let shopA: string, shopB: string;
 let low: string, fine: string, nothing: string, archived: string;
 
 async function addProduct(shopId: string, fields: Record<string, unknown>) {
+  const { cost_price, ...product } = fields;
   const res = await asAdmin("POST", "products", {
     shop_id: shopId,
     name_en: `Home ${run}`,
-    ...fields,
+    ...product,
   });
   expect(res.status, JSON.stringify(res.body)).toBe(201);
-  return (res.body as { id: string }[])[0].id;
+  const id = (res.body as { id: string }[])[0].id;
+  // The cost lives in product_costs (T-INV-8); a trigger made its row.
+  if (cost_price !== undefined)
+    await asAdmin("PATCH", `product_costs?product_id=eq.${id}`, { cost_price });
+  return id;
 }
 const move = (shopId: string, productId: string, qty: number) =>
   asAdmin("POST", "stock_movements", {

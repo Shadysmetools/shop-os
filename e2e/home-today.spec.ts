@@ -60,7 +60,6 @@ test("empty shop shows one step; with stock the owner sees cards, a cashier no m
         shop_id: shopId,
         name_en: "Charger",
         name_ar: "شاحن",
-        cost_price: 1000,
         sale_price: 1500,
         min_stock: 5,
       },
@@ -68,12 +67,16 @@ test("empty shop shows one step; with stock the owner sees cards, a cashier no m
         shop_id: shopId,
         name_en: "Cable",
         name_ar: "كابل",
-        cost_price: 300,
         sale_price: 500,
         min_stock: 2,
       },
     ]),
   );
+  // Costs live in product_costs (T-INV-8).
+  for (const [i, cost] of [1000, 300].entries())
+    await asAdmin("PATCH", `product_costs?product_id=eq.${products[i].id}`, {
+      cost_price: cost,
+    });
   await asAdmin("POST", "stock_movements", [
     { shop_id: shopId, product_id: products[0].id, type: "opening", qty: 2 },
     { shop_id: shopId, product_id: products[1].id, type: "opening", qty: 10 },

@@ -8,8 +8,8 @@
 --   low_stock_count active products with min stock > 0 and on hand <= min
 --                   (the same rule as open_stock_alerts, so the card and the
 --                   Low stock page agree)
---   stock_value     on hand x cost price, in piastres, summed over active
---                   products. NULL unless the caller is an owner or manager:
+--   stock_value     on hand x cost price (product_costs), in piastres,
+--                   summed over active products. NULL unless the caller is an owner or manager:
 --                   a cashier gets no cost-based money, decided here and not
 --                   only in the UI.
 -- On hand comes from the ledger (sum of stock_movements), grouped once.
@@ -38,10 +38,11 @@ as $$
     ))::integer,
     case
       when private.has_role(p_shop_id, '{owner,manager}')
-      then coalesce(sum(round(greatest(coalesce(o.qty, 0), 0) * p.cost_price)), 0)::bigint
+      then coalesce(sum(round(greatest(coalesce(o.qty, 0), 0) * c.cost_price)), 0)::bigint
     end
   from public.products p
   left join on_hand o on o.product_id = p.id
+  left join public.product_costs c on c.shop_id = p.shop_id and c.product_id = p.id
   where p.shop_id = p_shop_id and p.is_active;
 $$;
 
