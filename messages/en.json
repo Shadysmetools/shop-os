@@ -233,5 +233,62 @@
       "empty": "No categories yet.",
       "back": "Back to products"
     }
+  },
+  "Stock": {
+    "back": "All products",
+    "edit": "Edit product",
+    "onHand": "On hand",
+    "sku": "SKU {sku}",
+    "history": "Stock history",
+    "historyEmpty": "No stock changes yet. Add the opening stock to start.",
+    "historyEmptyViewer": "No stock changes yet.",
+    "historyLatest": "Showing the latest {count} changes.",
+    "columns": {
+      "when": "When",
+      "change": "Change",
+      "why": "Why",
+      "by": "By"
+    },
+    "types": {
+      "opening": "Opening stock",
+      "sale": "Sale",
+      "purchase": "Purchase",
+      "adjustment": "Adjustment",
+      "returned": "Returned"
+    },
+    "reasons": {
+      "count": "Stock count",
+      "damaged": "Damaged",
+      "lost": "Lost"
+    },
+    "deletedUser": "Deleted user",
+    "adjust": {
+      "title": "Adjust stock",
+      "reason": "Reason",
+      "reasonPick": "Choose a reason",
+      "opening": "Opening stock",
+      "count": "Stock count (fix the number)",
+      "damaged": "Damaged (takes stock out)",
+      "lost": "Lost (takes stock out)",
+      "direction": "Add or remove",
+      "add": "Add",
+      "remove": "Remove",
+      "qty": "Quantity",
+      "note": "Note (optional)",
+      "save": "Save",
+      "saved": "Stock updated."
+    },
+    "errors": {
+      "reasonRequired": "Choose a reason",
+      "directionRequired": "Choose add or remove",
+      "qtyInvalid": "Enter a quantity more than 0, like 3 or 2.5",
+      "noteTooLong": "Keep the note to 200 characters or less",
+      "belowZero": "Stock cannot go below zero",
+      "wholeUnitsOnly": "This product is counted in whole units. Use a whole number.",
+      "openingExists": "This product already has stock. Use a stock count instead.",
+      "notFound": "This product isn't in your shop",
+      "notAllowed": "Only the owner or a manager can change stock.",
+      "generic": "Something went wrong. Nothing was saved. Try again."
+    }
   }
 }

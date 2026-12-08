@@ -90,8 +90,10 @@ test("owner adds a product, sees SKU taken and the below-cost warning, then edit
   await expect(page).toHaveURL(/\/app\/products$/);
   await expect(page.getByRole("cell", { name: /Another case/ })).toBeVisible();
 
-  // Edit: the name opens the form, filled in.
+  // Edit: the name opens the product page (T-INV-3), "Edit product" the
+  // form, filled in.
   await page.getByRole("link", { name: "iPhone 15 case black" }).click();
+  await page.getByRole("link", { name: "Edit product" }).click();
   await expect(
     page.getByRole("heading", { name: "Edit product" }),
   ).toBeVisible();
@@ -154,12 +156,13 @@ test("the form is right-to-left in Arabic; a cashier can't add or edit", async (
   await expect(cashierPage.getByText("Not allowed")).toBeVisible();
   await cashierPage.goto(`/app/products/${product.id}/edit`);
   await expect(cashierPage.getByText("Not allowed")).toBeVisible();
-  // In the list, the name isn't a link for a cashier.
+  // The name opens the product page, which has no "Edit" for a cashier.
   await cashierPage.goto("/app/products");
+  await cashierPage.getByRole("link", { name: /شاحن سريع/ }).click();
+  await expect(cashierPage).toHaveURL(
+    new RegExp(`/app/products/${product.id}$`),
+  );
   await expect(
-    cashierPage.getByRole("cell", { name: /شاحن سريع/ }),
-  ).toBeVisible();
-  await expect(
-    cashierPage.getByRole("link", { name: /شاحن سريع/ }),
+    cashierPage.getByRole("link", { name: "تعديل المنتج" }),
   ).toHaveCount(0);
 });

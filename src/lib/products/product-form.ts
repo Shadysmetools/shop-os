@@ -21,7 +21,7 @@ const textFields = [
 ] as const;
 
 /** "2.5", "2,5" or "٢٫٥" → 2.5; empty → 0; anything else → null. */
-function parseQuantity(text: string): number | null {
+export function parseQuantity(text: string): number | null {
   const digits = toWesternDigits(text.trim());
   // Like prices: "1,500" is a thousands separator, not 1.5. Refuse it.
   if (/,\d{3}/.test(digits)) return null;
