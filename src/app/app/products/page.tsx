@@ -106,7 +106,6 @@ export default async function ProductsPage({
           currency={shop.currency}
           locale={locale}
           showCost={can(membership.role, "costPrices.view")}
-          canEdit={canManage}
         />
       )}
 

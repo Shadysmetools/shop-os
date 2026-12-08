@@ -68,6 +68,7 @@ src/app/auth/confirm/ Email links land here: verifyOtp logs the person in on the
 supabase/templates/   Supabase Auth email templates: confirmation (sign-up), magic link (staff invite), recovery (forgot password). Links go to /auth/confirm; README "Email" has the hosted setup
 src/lib/products/     ProductRepository (interface), the Supabase one (the ONLY code that queries products), an in-memory fake, shared contract tests both must pass, ProductService (T-INV-1)
 src/lib/stock/        StockRepository: the insert-only stock ledger (T-INV-3). Writes only via the adjust_stock DB function (locks the product, never below zero)
+src/lib/stock-actions.ts  Server Action: the "Adjust stock" form on the product page (/app/products/[id])
 src/lib/pricing.ts    The only place for money math (from SO-M4)
 src/**/*.test.ts      Vitest unit tests, next to the code they test
 src/**/*.db.test.ts   Tests against the local database (pnpm test:db)
