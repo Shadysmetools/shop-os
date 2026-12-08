@@ -76,6 +76,7 @@ src/lib/stock-actions.ts  Server Action: the "Adjust stock" form on the product 
 src/lib/stock/*alert*  T-INV-4: StockAlertRepository (one open alert while on hand <= min stock > 0; writes only via the sync_stock_alert DB function)
 src/lib/stock/low-stock-observer.ts  T-INV-4: listens to stock.changed / product.saved and syncs the product's alert
 src/app/app/low-stock/ T-INV-4: the Low stock page (owner, manager), from the DB function open_stock_alerts (today's on hand); the menu badge counts open alerts in app/layout.tsx
+src/lib/home/         T-UX-2: the /app home cards. ShopSummaryRepository (one SQL function shop_home_summary: product count, low-stock count, stock value at cost for owner/manager only) + homeCards() rules. The products list gets on hand from stock_on_hand_many (one query)
 src/lib/events/       T-INV-4: event-bus.ts (Observer, ADR 0004), app-events.ts (the event names), request-events.ts (one bus per request, every listener signed up)
 src/lib/pricing.ts    The only place for money math (from SO-M4)
 src/**/*.test.ts      Vitest unit tests, next to the code they test

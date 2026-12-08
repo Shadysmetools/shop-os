@@ -11,10 +11,11 @@ import { can } from "@/lib/permissions";
 import { ProductService } from "@/lib/products/product-service";
 import { SupabaseCategoryRepository } from "@/lib/products/supabase-category-repository";
 import { SupabaseProductRepository } from "@/lib/products/supabase-product-repository";
+import { SupabaseStockRepository } from "@/lib/stock/supabase-stock-repository";
 import { createClient } from "@/lib/supabase/server";
 
 // Products list (T-INV-2, PRD 02 "Products list"). Every role may look;
-// only owners and managers add products and see cost prices. Search,
+// only owners and managers add products. Search,
 // category and page are in the URL (?q=&category=&page=), so a plain form
 // works, the back button works, and a scanner's Enter just submits.
 export default async function ProductsPage({
@@ -36,6 +37,11 @@ export default async function ProductsPage({
     service.search(shop.id, await searchParams),
     new SupabaseCategoryRepository(supabase).list(shop.id),
   ]);
+  // On hand for this page's products: one query, no N+1.
+  const onHand = await new SupabaseStockRepository(supabase).onHandMany(
+    shop.id,
+    result.items.map((p) => p.id),
+  );
   const filtered = result.query !== "" || result.categoryId !== null;
 
   // A brand-new shop: no products at all, so no search box either.
@@ -102,7 +108,7 @@ export default async function ProductsPage({
           categories={categories}
           currency={shop.currency}
           locale={locale}
-          showCost={can(membership.role, "costPrices.view")}
+          onHand={onHand}
         />
       )}
 

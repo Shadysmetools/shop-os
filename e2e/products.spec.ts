@@ -115,7 +115,11 @@ test("owner: empty state, then search, scan, filter and pages; cashier: no cost"
     page.getByRole("heading", { name: "Products", exact: true }),
   ).toBeVisible();
   await expect(page.getByText("27 products · Page 1 of 2")).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: "Cost" })).toBeVisible();
+  // Cost is not on the list any more (T-UX-2); the quantity is.
+  await expect(page.getByRole("columnheader", { name: "Cost" })).toHaveCount(0);
+  await expect(
+    page.getByRole("columnheader", { name: "In stock" }),
+  ).toBeVisible();
   await page.getByRole("link", { name: "Next" }).click();
   await expect(page.getByText("Page 2 of 2")).toBeVisible();
   await expect(page.getByRole("row")).toHaveCount(3); // header + 2

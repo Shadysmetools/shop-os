@@ -75,8 +75,6 @@
   "App": {
     "logOut": "Log out",
     "noShop": "No shop yet",
-    "welcome": "Welcome to {shop}",
-    "emptyDashboard": "Your dashboard is empty for now. Products, sales and reports come next.",
     "nav": {
       "label": "Main menu",
       "dashboard": "Dashboard",
@@ -91,6 +89,18 @@
       "body": "Your role can't open this page. Ask the shop owner if you need it.",
       "back": "Back to the dashboard"
     }
+  },
+  "Dashboard": {
+    "greeting": "Hi {name}, how is the shop today?",
+    "noShop": "No shop yet",
+    "lowStock": "Running low",
+    "lowStockNone": "Nothing is running low",
+    "products": "Products",
+    "stockValue": "Stock value",
+    "stockValueHint": "What your goods cost you",
+    "emptyTitle": "Your shop is empty. Start by adding a product.",
+    "addFirst": "Add your first product",
+    "emptyViewer": "The shop owner or a manager adds products."
   },
   "Staff": {
     "title": "Staff",
@@ -192,7 +202,6 @@
       "sku": "SKU",
       "category": "Category",
       "price": "Price",
-      "cost": "Cost",
       "none": "—",
       "emptyTitle": "No products yet",
       "emptyBody": "Add your products so you can sell them and track stock.",
@@ -205,7 +214,9 @@
       "pageOf": "Page {page} of {pages}",
       "count": "{total, plural, =0 {No products} one {# product} other {# products}}",
       "categories": "Categories",
-      "emptyBodyViewer": "The shop owner or a manager adds products here."
+      "emptyBodyViewer": "The shop owner or a manager adds products here.",
+      "quantity": "In stock",
+      "lowBadge": "Running low"
     },
     "form": {
       "addTitle": "Add product",
