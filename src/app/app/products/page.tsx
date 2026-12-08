@@ -5,7 +5,7 @@ import { NotAllowed } from "@/components/app/not-allowed";
 import { ProductFilters } from "@/components/products/product-filters";
 import { ProductPager } from "@/components/products/product-pager";
 import { ProductTable } from "@/components/products/product-table";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { getMyMembership, requireUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { ProductService } from "@/lib/products/product-service";
@@ -51,16 +51,13 @@ export default async function ProductsPage({
             <Link href="/app/products/new" className={buttonVariants()}>
               {t("addFirst")}
             </Link>
-            {/* CSV import is INV-8 (a later ticket). */}
+            {/* CSV import button: hidden until INV-8 builds it. */}
             <Link
               href="/app/products/categories"
               className={buttonVariants({ variant: "outline" })}
             >
               {t("categories")}
             </Link>
-            <Button variant="outline" disabled>
-              {t("importCsv")} ({t("comingSoon")})
-            </Button>
           </div>
         )}
       </div>

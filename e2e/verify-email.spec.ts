@@ -146,15 +146,15 @@ test("the code screen is in Arabic by default", async ({ page }) => {
   await page.goto("/signup");
   const run = id();
   const email = `ar-${run}@example.com`;
-  await page.getByLabel("الاسم الكامل").fill("تجربة");
+  await page.getByLabel("اسمك").fill("تجربة");
   await page.getByLabel("اسم المحل").fill(`محل ${run}`);
-  await page.getByLabel("البريد الإلكتروني").fill(email);
+  await page.getByLabel("الإيميل").fill(email);
   await page.getByLabel("كلمة المرور").fill(password);
-  await page.getByRole("button", { name: "أنشئ محلي" }).click();
+  await page.getByRole("button", { name: "اعمل محلي" }).click();
 
   await expect(page).toHaveURL(/\/verify-email$/);
   await expect(
-    page.getByRole("heading", { name: "شوف بريدك الإلكتروني" }),
+    page.getByRole("heading", { name: "افتح إيميلك" }),
   ).toBeVisible();
   // Typed with Arabic digits: still accepted.
   const code = await codeFromEmail(email);

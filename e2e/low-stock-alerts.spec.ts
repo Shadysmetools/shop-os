@@ -89,10 +89,10 @@ test("a sale-like change lists the product as low with a badge; a restock clears
     ]);
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await expect(page.getByRole("heading", { name: "مخزون قليل" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "قرّب يخلص" })).toBeVisible();
   await expect(page.getByRole("link", { name: "شاحن ٢٠ وات" })).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "مخزون قليل: منتج واحد" }),
+    page.getByRole("link", { name: "قرّب يخلص: منتج واحد" }),
   ).toBeVisible();
 
   // A cashier: no menu item, and the page says Not allowed.

@@ -32,7 +32,7 @@ export async function AppNav({
         <Link
           key={item.href}
           href={item.href}
-          className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          className="flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
           // A screen reader hears "Low stock: 2 products", not "Low stock 2".
           aria-label={
             item.label === "lowStock" && lowStockCount > 0

@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useActionState, useState, type SubmitEvent } from "react";
 
+import { PasswordField } from "@/components/auth/password-field";
 import { FormField } from "@/components/auth/form-field";
 import { Button } from "@/components/ui/button";
 import { signUpAction, type AuthFormState } from "@/lib/auth-actions";
@@ -61,13 +62,14 @@ export function SignUpForm() {
         type="email"
         label={t("email")}
         autoComplete="email"
+        inputMode="email"
         dir="ltr"
+        hint={t("emailCodeHint")}
         defaultValue={state.values?.email}
         error={err("email")}
       />
-      <FormField
+      <PasswordField
         name="password"
-        type="password"
         label={t("password")}
         autoComplete="new-password"
         dir="ltr"

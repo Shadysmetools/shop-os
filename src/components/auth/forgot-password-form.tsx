@@ -62,6 +62,7 @@ export function ForgotPasswordForm({ linkExpired }: { linkExpired: boolean }) {
         type="email"
         label={t("email")}
         autoComplete="email"
+        inputMode="email"
         dir="ltr"
         defaultValue={state.values?.email}
         error={errors.email ? t(`errors.${errors.email}`) : undefined}
