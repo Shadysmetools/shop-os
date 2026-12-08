@@ -51,7 +51,7 @@ test("empty shop shows one step; with stock the owner sees cards, a cashier no m
   ).toBeVisible();
   const first = page.getByRole("link", { name: "ضيف أول منتج" });
   await expect(first).toBeVisible();
-  await expect(page.getByText("البضاعة")).toHaveCount(0);
+  await expect(page.getByRole("main").getByText("البضاعة")).toHaveCount(0);
 
   // Two products: one low (2 of min 5, cost 10.00), one fine (10, cost 3.00).
   const products = rowsOf(
@@ -93,7 +93,7 @@ test("empty shop shows one step; with stock the owner sees cards, a cashier no m
     page.getByRole("main").getByText("2", { exact: true }),
   ).toBeVisible();
   // Stock value at cost: 2 x 10.00 + 10 x 3.00 = 50.00
-  await expect(page.getByText("البضاعة")).toBeVisible();
+  await expect(page.getByRole("main").getByText("البضاعة")).toBeVisible();
   await expect(page.getByText(/50.00/)).toBeVisible();
   await page.screenshot({ path: "test-results/home-ar-phone.png" });
   await lowCard.click();
@@ -127,7 +127,9 @@ test("empty shop shows one step; with stock the owner sees cards, a cashier no m
   await expect(
     cashierPage.getByRole("main").getByText("المنتجات", { exact: true }),
   ).toBeVisible();
-  await expect(cashierPage.getByText("البضاعة")).toHaveCount(0);
+  await expect(cashierPage.getByRole("main").getByText("البضاعة")).toHaveCount(
+    0,
+  );
   await expect(cashierPage.getByText(/50.00/)).toHaveCount(0);
   await expect(cashierPage.getByRole("link", { name: /قرّب يخلص/ })).toHaveCount(
     0,
