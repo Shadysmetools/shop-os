@@ -9,7 +9,9 @@ import { emailLinkToken } from "../src/test/local-supabase";
 // the email's main path is the 6-digit code (verify-email.spec.ts); this
 // link is the backup. Needs `pnpm db:start`.
 
-test("the confirmation link logs the new owner straight into their shop", async ({
+// T-ACC-13: this browser didn't sign up (no cookie), so it can't vouch for
+// the password: it's wiped and the person chooses one, then the shop.
+test("the confirmation link logs the new owner in; another device chooses a password", async ({
   page,
 }) => {
   const id = crypto.randomUUID().slice(0, 8);
@@ -19,8 +21,13 @@ test("the confirmation link logs the new owner straight into their shop", async 
     data: { shop_name: shopName },
   });
 
-  await page.goto(`/auth/confirm?token_hash=${token}&type=email&next=/app`);
+  await page.goto(`/auth/confirm?token_hash=${token}&type=signup&next=/app`);
 
+  // T-ACC-13: this browser didn't sign up (no cookie), so it can't vouch
+  // for the password: it's wiped and the person chooses one first.
+  await expect(page).toHaveURL(/\/reset-password\?reason=newAccount$/);
+  await page.getByLabel("كلمة المرور الجديدة").fill("a-new-password-1");
+  await page.getByRole("button", { name: "احفظ كلمة المرور" }).click();
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByRole("banner")).toContainText(shopName);
 });

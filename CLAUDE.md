@@ -59,7 +59,7 @@ src/proxy.ts          Next 16 proxy: refreshes the login cookie, early redirects
 src/components/auth/  Sign-up, log-in, forgot-password, reset-password and email-code (/verify-email) forms
 src/lib/verify-email/ T-ACC-12: the 6-digit code check, error keys, the http-only "pending email" cookie, the resend countdown
 src/lib/verify-email-actions.ts  Server Actions: check the code, send a new one
-src/lib/signup-guard.ts  T-ACC-13: a repeat sign-up with another password blanks the old one (DB function wipe_unconfirmed_password, secret key)
+src/lib/signup-guard.ts  T-ACC-13: a repeat sign-up with another password blanks the old one (DB wipe_unconfirmed_password, secret key); after a sign-up confirmation, an unvouched or missing password -> choose one (own session, my_password_is_set)
 src/lib/proxy-route.ts  Where the proxy sends people (logged out -> /login, waiting for the code -> /verify-email, in -> /app)
 src/components/app/   /app menu (filtered by can()) and the Not allowed view
 src/components/settings/  Shop settings form (T-ACC-7)

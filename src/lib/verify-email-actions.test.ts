@@ -26,6 +26,8 @@ vi.mock("next/headers", () => ({
   }),
 }));
 vi.mock("next/navigation", () => ({ redirect }));
+const afterConfirmed = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/signup-guard", () => ({ afterSignUpConfirmed: afterConfirmed }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth }),
 }));
@@ -46,7 +48,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   jar.clear();
   jar.set(PENDING_EMAIL_COOKIE, JSON.stringify({ email, sentAt: 0 }));
-  auth.verifyOtp.mockResolvedValue({ error: null });
+  auth.verifyOtp.mockResolvedValue({
+    data: { user: { id: "user-1", email } },
+    error: null,
+  });
+  afterConfirmed.mockResolvedValue("ok");
   auth.resend.mockResolvedValue({ error: null });
 });
 
@@ -134,15 +140,34 @@ describe("resendCodeAction", () => {
 });
 
 describe("must choose a password (T-ACC-13)", () => {
-  it("after the right code: choose a password instead of /app", async () => {
+  it("vouched by this browser and a password: /app", async () => {
+    await expect(verifyEmailAction({}, codeForm("123456"))).rejects.toThrow(
+      "REDIRECT /app",
+    );
+    expect(afterConfirmed).toHaveBeenCalledWith(expect.anything(), true);
+  });
+
+  it.each(["choose", "noPassword"])(
+    "the server says %s: choose a password instead of /app",
+    async (result) => {
+      afterConfirmed.mockResolvedValue(result);
+      await expect(verifyEmailAction({}, codeForm("123456"))).rejects.toThrow(
+        "REDIRECT /reset-password?reason=newAccount",
+      );
+      expect(jar.has(PENDING_EMAIL_COOKIE)).toBe(false);
+    },
+  );
+
+  it("flagged at sign-up: not vouched", async () => {
     jar.set(
       PENDING_EMAIL_COOKIE,
       JSON.stringify({ email, sentAt: 0, choosePassword: true }),
     );
+    afterConfirmed.mockResolvedValue("choose");
     await expect(verifyEmailAction({}, codeForm("123456"))).rejects.toThrow(
       "REDIRECT /reset-password?reason=newAccount",
     );
-    expect(jar.has(PENDING_EMAIL_COOKIE)).toBe(false);
+    expect(afterConfirmed).toHaveBeenCalledWith(expect.anything(), false);
   });
 
   it("a resend keeps the flag", async () => {

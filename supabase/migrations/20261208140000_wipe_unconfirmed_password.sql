@@ -37,3 +37,25 @@ revoke all on function public.wipe_unconfirmed_password(uuid)
   from public, anon, authenticated;
 grant execute on function public.wipe_unconfirmed_password(uuid)
   to service_role;
+
+-- After a sign-up is confirmed, the app asks with the person's OWN session:
+-- do I have a password at all? (It may have been wiped above by a later
+-- sign-up.) If not, they choose one. Each user can only ask about
+-- themselves; visitors get nothing.
+create function public.my_password_is_set()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from auth.users
+    where id = (select auth.uid())
+      and coalesce(encrypted_password, '') <> ''
+  );
+$$;
+
+revoke all on function public.my_password_is_set()
+  from public, anon, authenticated;
+grant execute on function public.my_password_is_set() to authenticated;

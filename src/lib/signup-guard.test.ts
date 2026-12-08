@@ -13,7 +13,8 @@ const createClient = vi.hoisted(() =>
 );
 vi.mock("@supabase/supabase-js", () => ({ createClient }));
 
-const { guardRepeatSignUp } = await import("./signup-guard");
+const { afterSignUpConfirmed, guardRepeatSignUp } =
+  await import("./signup-guard");
 
 const email = "owner@example.com";
 const userId = "11111111-1111-4111-8111-111111111111";
@@ -97,5 +98,59 @@ describe("guardRepeatSignUp", () => {
     ).resolves.toBe("notWiped");
     expect(rpc).not.toHaveBeenCalled();
     expect(log).toHaveBeenCalled();
+  });
+});
+
+// T-ACC-13 review: right after a SIGN-UP confirmation (code or link), with
+// the person's OWN session, decide whether they must choose a password.
+describe("afterSignUpConfirmed", () => {
+  const own = {
+    rpc: vi.fn(),
+    auth: { updateUser: vi.fn() },
+  };
+  const hasPassword = (value: boolean) =>
+    own.rpc.mockResolvedValue({ data: value, error: null });
+  const check = (vouched: boolean) =>
+    afterSignUpConfirmed(own as never, vouched);
+
+  beforeEach(() => {
+    own.rpc.mockReset();
+    own.auth.updateUser.mockReset().mockResolvedValue({ error: null });
+  });
+
+  it("a password this browser typed and the guard approved: keep going", async () => {
+    hasPassword(true);
+    await expect(check(true)).resolves.toBe("ok");
+    expect(own.rpc).toHaveBeenCalledWith("my_password_is_set");
+    expect(own.auth.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("a password nobody here vouched for: replaced (own session), then choose", async () => {
+    hasPassword(true);
+    await expect(check(false)).resolves.toBe("choose");
+    const [attrs] = own.auth.updateUser.mock.calls[0];
+    expect(attrs.password.length).toBeGreaterThanOrEqual(40);
+    expect(attrs.password.length).toBeLessThanOrEqual(72);
+  });
+
+  it("a fresh random password every time", async () => {
+    hasPassword(true);
+    await check(false);
+    await check(false);
+    const [a, b] = own.auth.updateUser.mock.calls.map((c) => c[0].password);
+    expect(a).not.toBe(b);
+  });
+
+  it("no password: says so, nothing to replace", async () => {
+    hasPassword(false);
+    await expect(check(true)).resolves.toBe("noPassword");
+    expect(own.auth.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("the check fails: replace anyway, then choose (and log)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    own.rpc.mockResolvedValue({ data: null, error: { code: "unexpected" } });
+    await expect(check(true)).resolves.toBe("choose");
+    expect(own.auth.updateUser).toHaveBeenCalled();
   });
 });

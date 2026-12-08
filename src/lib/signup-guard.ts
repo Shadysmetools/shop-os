@@ -1,4 +1,9 @@
-import { createClient as createPlainClient } from "@supabase/supabase-js";
+import { randomBytes } from "node:crypto";
+
+import {
+  createClient as createPlainClient,
+  type SupabaseClient,
+} from "@supabase/supabase-js";
 
 import { supabaseEnv } from "@/lib/supabase/server";
 
@@ -55,4 +60,40 @@ export async function guardRepeatSignUp(
   }
   // false: the account was confirmed in the meantime, nothing was wiped.
   return data === true ? "wiped" : "notWiped";
+}
+
+/**
+ * T-ACC-13: right after a SIGN-UP confirmation (the code, or the link in the
+ * "Confirm signup" email), with the person's OWN logged-in client.
+ * `vouched` = this browser typed the password at sign-up and the guard
+ * above found it was the account's.
+ *
+ * - a vouched password: "ok", carry on
+ * - a password nobody here vouched for (someone clicked the confirmation
+ *   email of a sign-up they didn't make, or confirmed on another device):
+ *   replaced with a random one, then "choose"
+ * - no password: "noPassword" (a later sign-up wiped it -> choose one;
+ *   or a staff invitee, who has none by design)
+ *
+ * Their own session, not the admin API: changing a password through the
+ * admin API would log them out right here.
+ */
+export async function afterSignUpConfirmed(
+  supabase: SupabaseClient,
+  vouched: boolean,
+): Promise<"ok" | "choose" | "noPassword"> {
+  const { data: has, error } = await supabase.rpc("my_password_is_set");
+  if (error) console.error("signup-guard: password check failed", error.code);
+  if (!error && has === false) return "noPassword";
+  if (!error && has === true && vouched) return "ok";
+
+  // Someone else may know this password: nobody will after this.
+  const { error: replaceError } = await supabase.auth.updateUser({
+    // 48 random bytes -> 64 characters; nobody ever sees it.
+    password: randomBytes(48).toString("base64url"),
+  });
+  if (replaceError) {
+    console.error("signup-guard: password replace failed", replaceError.code);
+  }
+  return "choose";
 }

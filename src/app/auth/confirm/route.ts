@@ -2,6 +2,7 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { safeNext } from "@/lib/safe-next";
+import { afterSignUpConfirmed } from "@/lib/signup-guard";
 import { createClient } from "@/lib/supabase/server";
 import {
   clearPendingEmail,
@@ -21,17 +22,32 @@ export async function GET(request: NextRequest) {
 
   if (tokenHash && type) {
     const supabase = await createClient();
-    const { error } = await supabase.auth.verifyOtp({
+    const { data, error } = await supabase.auth.verifyOtp({
       type,
       token_hash: tokenHash,
     });
     if (!error) {
       // Confirmed: the "waiting for a code" cookie has nothing left to do
-      // (T-ACC-12). If someone else started this account, choose a
-      // password first (T-ACC-13).
+      // (T-ACC-12).
       const pending = await getPendingEmail();
       await clearPendingEmail();
-      const to = pending?.choosePassword ? CHOOSE_PASSWORD_PATH : next;
+      let to = next;
+      // T-ACC-13: a sign-up confirmation link (confirmation.html). Keep a
+      // password only if THIS browser typed it at sign-up and the guard
+      // approved it; otherwise it's replaced, so nobody knows it, and the
+      // person chooses one. A staff invite (Supabase sends this email to a
+      // new address) goes on to the invite page: the check has already
+      // made the account safe, and invitees log in by email link.
+      if (type === "signup" && data.user) {
+        const vouched =
+          pending !== null &&
+          pending.email === data.user.email &&
+          !pending.choosePassword;
+        const result = await afterSignUpConfirmed(supabase, vouched);
+        if (result !== "ok" && !next.startsWith("/invite/")) {
+          to = CHOOSE_PASSWORD_PATH;
+        }
+      }
       return NextResponse.redirect(new URL(to, request.url));
     }
   }

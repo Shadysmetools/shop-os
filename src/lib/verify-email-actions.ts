@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 
+import { afterSignUpConfirmed } from "@/lib/signup-guard";
 import { createClient } from "@/lib/supabase/server";
 import { fieldErrors } from "@/lib/validation/auth";
 import {
@@ -41,7 +42,7 @@ export async function verifyEmailAction(
   if (!parsed.success) return { errors: fieldErrors(parsed), values: input };
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.verifyOtp({
+  const { data, error } = await supabase.auth.verifyOtp({
     email: pending.email,
     token: parsed.data.code,
     type: "signup",
@@ -50,8 +51,12 @@ export async function verifyEmailAction(
 
   // Confirmed and logged in (verifyOtp set the session cookies).
   await clearPendingEmail();
-  // T-ACC-13: someone else started this account: choose a password first.
-  redirect(pending.choosePassword ? CHOOSE_PASSWORD_PATH : "/app");
+  // T-ACC-13: keep going only with a password this browser typed and the
+  // sign-up guard approved. Otherwise choose one first.
+  const result = data.user
+    ? await afterSignUpConfirmed(supabase, !pending.choosePassword)
+    : "choose";
+  redirect(result === "ok" ? "/app" : CHOOSE_PASSWORD_PATH);
 }
 
 export async function resendCodeAction(): Promise<VerifyFormState> {

@@ -14,6 +14,8 @@ vi.mock("next/headers", () => ({
     delete: (name: string) => jar.delete(name),
   }),
 }));
+const afterConfirmed = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/signup-guard", () => ({ afterSignUpConfirmed: afterConfirmed }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth: { verifyOtp } }),
 }));
@@ -32,7 +34,7 @@ beforeEach(() => {
 
 describe("/auth/confirm", () => {
   it("a good link clears the pending-email cookie", async () => {
-    verifyOtp.mockResolvedValue({ error: null });
+    verifyOtp.mockResolvedValue({ data: { user: { id: "u" } }, error: null });
     const res = await GET(link("token_hash=t&type=email&next=/app"));
     expect(new URL(res.headers.get("location")!).pathname).toBe("/app");
     expect(jar.has(PENDING_EMAIL_COOKIE)).toBe(false);
@@ -45,16 +47,75 @@ describe("/auth/confirm", () => {
   });
 });
 
-describe("/auth/confirm and T-ACC-13", () => {
-  it("a good link for an account that must choose a password goes there", async () => {
+describe("/auth/confirm and T-ACC-13: sign-up links (type=signup)", () => {
+  const user = { id: "user-1", email: "a@b.co" };
+  const where = (res: Response) => {
+    const to = new URL(res.headers.get("location")!);
+    return to.pathname + to.search;
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    verifyOtp.mockResolvedValue({ data: { user }, error: null });
+  });
+
+  it("this browser signed up with this email: vouched, carry on", async () => {
+    afterConfirmed.mockResolvedValue("ok");
+    const res = await GET(link("token_hash=t&type=signup&next=/app"));
+    expect(afterConfirmed).toHaveBeenCalledWith(expect.anything(), true);
+    expect(where(res)).toBe("/app");
+  });
+
+  it("no cookie (another device, or a sign-up by someone else): choose", async () => {
+    jar.clear();
+    afterConfirmed.mockResolvedValue("choose");
+    const res = await GET(link("token_hash=t&type=signup&next=/app"));
+    expect(afterConfirmed).toHaveBeenCalledWith(expect.anything(), false);
+    expect(where(res)).toBe("/reset-password?reason=newAccount");
+  });
+
+  it("a cookie for ANOTHER email doesn't vouch", async () => {
+    jar.set(PENDING_EMAIL_COOKIE, '{"email":"other@b.co","sentAt":0}');
+    afterConfirmed.mockResolvedValue("choose");
+    await GET(link("token_hash=t&type=signup&next=/app"));
+    expect(afterConfirmed).toHaveBeenCalledWith(expect.anything(), false);
+  });
+
+  it("flagged at sign-up: not vouched", async () => {
     jar.set(
       PENDING_EMAIL_COOKIE,
       '{"email":"a@b.co","sentAt":0,"choosePassword":true}',
     );
-    verifyOtp.mockResolvedValue({ error: null });
-    const res = await GET(link("token_hash=t&type=email&next=/app"));
-    const to = new URL(res.headers.get("location")!);
-    expect(to.pathname + to.search).toBe("/reset-password?reason=newAccount");
-    expect(jar.has(PENDING_EMAIL_COOKIE)).toBe(false);
+    afterConfirmed.mockResolvedValue("choose");
+    const res = await GET(link("token_hash=t&type=signup&next=/app"));
+    expect(afterConfirmed).toHaveBeenCalledWith(expect.anything(), false);
+    expect(where(res)).toBe("/reset-password?reason=newAccount");
+  });
+
+  it("a staff invitee (no password by design) goes on to the invite", async () => {
+    jar.clear();
+    afterConfirmed.mockResolvedValue("noPassword");
+    const res = await GET(link("token_hash=t&type=signup&next=/invite/abc"));
+    expect(where(res)).toBe("/invite/abc");
+  });
+
+  it("no password and not an invite: choose", async () => {
+    afterConfirmed.mockResolvedValue("noPassword");
+    const res = await GET(link("token_hash=t&type=signup&next=/app"));
+    expect(where(res)).toBe("/reset-password?reason=newAccount");
+  });
+
+  it("an invite link: the check still runs (password replaced), then the invite", async () => {
+    jar.clear();
+    afterConfirmed.mockResolvedValue("choose");
+    const res = await GET(link("token_hash=t&type=signup&next=/invite/abc"));
+    expect(afterConfirmed).toHaveBeenCalledWith(expect.anything(), false);
+    expect(where(res)).toBe("/invite/abc");
+  });
+
+  it("log-in and invite links (type=email) skip the check", async () => {
+    const res = await GET(link("token_hash=t&type=email&next=/invite/abc"));
+    expect(afterConfirmed).not.toHaveBeenCalled();
+    expect(where(res)).toBe("/invite/abc");
   });
 });

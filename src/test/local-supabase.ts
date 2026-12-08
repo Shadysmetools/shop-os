@@ -217,10 +217,19 @@ export async function emailLinkToken(
 
 /** Uses a one-time email token (as the /auth/confirm link would). Status. */
 export async function verifyEmailToken(tokenHash: string): Promise<number> {
+  return (await verifyEmailSession(tokenHash)).status;
+}
+
+/** Same, and the session token it logs in with (null if refused). */
+export async function verifyEmailSession(
+  tokenHash: string,
+): Promise<{ status: number; token: string | null }> {
   const res = await call("/auth/v1/verify", {
     method: "POST",
     headers: headers(publishableKey),
     body: JSON.stringify({ token_hash: tokenHash, type: "email" }),
   });
-  return res.status;
+  const token =
+    (res.body as { access_token?: string } | null)?.access_token ?? null;
+  return { status: res.status, token };
 }

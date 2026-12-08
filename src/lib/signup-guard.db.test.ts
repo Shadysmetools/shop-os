@@ -8,6 +8,7 @@ import {
   emailLinkToken,
   findUserByEmail,
   passwordCheck,
+  verifyEmailSession,
   verifyEmailToken,
 } from "@/test/local-supabase";
 
@@ -84,5 +85,38 @@ describe("wipe_unconfirmed_password", () => {
       expect(res.status, JSON.stringify(res.body)).toBeGreaterThanOrEqual(400);
     }
     expect(await passwordCheck(address, password)).toBe("email_not_confirmed");
+  });
+});
+
+describe("my_password_is_set (T-ACC-13 review)", () => {
+  const ask = (user: Parameters<typeof asUser>[0]) =>
+    asUser(user, "POST", "rpc/my_password_is_set", {});
+
+  it("true with a password, false once wiped; only about yourself", async () => {
+    const me = await createUser(email("me"));
+    created.push(me.id);
+    expect((await ask(me)).body).toBe(true);
+
+    // Same database call the sign-up guard makes, on my account.
+    await asAdmin("POST", "rpc/wipe_unconfirmed_password", {
+      p_user_id: me.id,
+    });
+    // createUser confirms the email, so the wipe refused: still true.
+    expect((await ask(me)).body).toBe(true);
+  });
+
+  it("a confirmed account whose password was wiped says false", async () => {
+    const { address, token, id } = await unconfirmed("blank");
+    await wipe(id);
+    const session = await verifyEmailSession(token);
+    expect(session.status).toBe(200);
+    expect(
+      (await ask({ id, email: address, token: session.token! })).body,
+    ).toBe(false);
+  });
+
+  it("visitors can't call it", async () => {
+    const res = await ask(null);
+    expect(res.status).toBeGreaterThanOrEqual(400);
   });
 });
