@@ -69,7 +69,7 @@ The shop knows what it sells and exactly how much it has. Ahmed can import his 6
 | Table | Key columns | Notes |
 |---|---|---|
 | `categories` | `id`, `shop_id`, `name`, `parent_id` (null in v1) | |
-| `products` | `id`, `shop_id`, `name_ar`, `name_en`, `sku`, `barcode`, `category_id`, `unit`, `cost_price`, `sale_price`, `min_stock`, `is_active`, `created_at` | Unique (`shop_id`, `sku`) and (`shop_id`, `barcode`). Money as `numeric(12,2)`. |
+| `products` | `id`, `shop_id`, `name_ar`, `name_en`, `sku`, `barcode`, `category_id`, `unit`, `sale_price`, `min_stock`, `is_active`, `created_at` | Unique (`shop_id`, `sku`) and (`shop_id`, `barcode`). Money as `numeric(12,2)`. |
 | `locations` | `id`, `shop_id`, `name` | One default location per shop in v1. Ready for branches later. |
 | `stock_movements` | `id`, `shop_id`, `product_id`, `location_id`, `qty` (signed), `reason` (`opening`/`sale`/`purchase`/`adjust_count`/`damaged`/`lost`/`returned`), `ref_type`, `ref_id`, `unit_cost`, `created_by`, `created_at` | Insert only. |
 | `stock_levels` (view) | `shop_id`, `product_id`, `on_hand`, `reserved`, `available` | `on_hand = SUM(qty)`. `reserved` comes from SO-M4. |

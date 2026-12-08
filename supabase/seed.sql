@@ -73,17 +73,29 @@ values
 
 insert into public.products (
   shop_id, name_ar, name_en, sku, barcode, category_id, unit,
-  cost_price, sale_price, min_stock
+  sale_price, min_stock
 )
 values
   ('5a000000-0000-4000-8000-00000000000a', 'جراب آيفون 15 أسود', 'iPhone 15 case, black',
    'CASE-IP15-BLK', '6291041500213', 'ca000000-0000-4000-8000-00000000000a', 'piece',
-   8000, 15000, 5),
+   15000, 5),
   ('5a000000-0000-4000-8000-00000000000a', 'شاحن سريع 20 وات', '20W fast charger',
-   'CHG-20W', null, null, 'piece', 25000, 40000, 3),
+   'CHG-20W', null, null, 'piece', 40000, 3),
   ('5b000000-0000-4000-8000-00000000000b', 'روج أحمر', 'Red lipstick',
    'LIP-RED', '6223001234567', 'cb000000-0000-4000-8000-00000000000b', 'piece',
-   6000, 12000, 4);
+   12000, 4);
+
+-- Their costs (T-INV-8): owner and manager only. The insert above already
+-- made a row per product (cost 0); set the real values.
+update public.product_costs c
+set cost_price = v.cost_price
+from (values
+  ('CASE-IP15-BLK', 8000),
+  ('CHG-20W', 25000),
+  ('LIP-RED', 6000)
+) as v (sku, cost_price)
+join public.products p on p.sku = v.sku
+where c.product_id = p.id;
 
 -- Opening stock for the demo products (T-INV-3), so each shop has ledger rows.
 -- Ahmed (a0...01) owns shop A, Mona (b0...02) owns shop B.

@@ -79,7 +79,9 @@ export async function ProductTable({
             </TableCell>
             {showCost && (
               <TableCell className="text-end">
-                {formatMoney(p.costPrice, currency, locale)}
+                {p.costPrice === null
+                  ? ""
+                  : formatMoney(p.costPrice, currency, locale)}
               </TableCell>
             )}
           </TableRow>

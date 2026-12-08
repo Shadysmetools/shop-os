@@ -70,7 +70,7 @@ src/lib/invites.ts    Invite tokens: random token in the email link, only its SH
 src/lib/invite-actions.ts  Server Actions: send, cancel, accept an invite
 src/app/auth/confirm/ Email links land here: verifyOtp logs the person in on their own device, then safeNext()
 supabase/templates/   Supabase Auth email templates: confirmation (sign-up), magic link (staff invite), recovery (forgot password). Links go to /auth/confirm; README "Email" has the hosted setup
-src/lib/products/     ProductRepository (interface), the Supabase one (the ONLY code that queries products), an in-memory fake, shared contract tests both must pass, ProductService (T-INV-1)
+src/lib/products/     ProductRepository (interface), the Supabase one (the ONLY code that queries products), an in-memory fake, shared contract tests both must pass, ProductService (T-INV-1). Cost price is NOT on products: it lives in `product_costs` (owner and manager only, T-INV-8); `costPrice` is null for a cashier
 src/lib/stock/        StockRepository: the insert-only stock ledger (T-INV-3). Writes only via the adjust_stock DB function (locks the product, never below zero)
 src/lib/stock-actions.ts  Server Action: the "Adjust stock" form on the product page (/app/products/[id])
 src/lib/stock/*alert*  T-INV-4: StockAlertRepository (one open alert while on hand <= min stock > 0; writes only via the sync_stock_alert DB function)

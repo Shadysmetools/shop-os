@@ -30,7 +30,9 @@ type Row = {
   barcode: string | null;
   category_id: string | null;
   unit: Unit;
-  cost_price: number;
+  // The cost table row: null for a cashier (RLS hides it). PostgREST may
+  // answer an object or a one-item list, so both are handled.
+  product_costs: { cost_price: number }[] | { cost_price: number } | null;
   sale_price: number;
   min_stock: number;
   is_active: boolean;
@@ -38,7 +40,14 @@ type Row = {
 };
 
 const columns =
-  "id, shop_id, name_ar, name_en, sku, barcode, category_id, unit, cost_price, sale_price, min_stock, is_active, created_at";
+  "id, shop_id, name_ar, name_en, sku, barcode, category_id, unit, sale_price, min_stock, is_active, created_at, product_costs(cost_price)";
+
+function costOf(row: Row): number | null {
+  const cost = Array.isArray(row.product_costs)
+    ? row.product_costs[0]
+    : row.product_costs;
+  return cost ? Number(cost.cost_price) : null;
+}
 
 function toProduct(row: Row): Product {
   return {
@@ -50,7 +59,7 @@ function toProduct(row: Row): Product {
     barcode: row.barcode,
     categoryId: row.category_id,
     unit: row.unit,
-    costPrice: Number(row.cost_price),
+    costPrice: costOf(row),
     salePrice: Number(row.sale_price),
     minStock: Number(row.min_stock),
     isActive: row.is_active,
@@ -58,7 +67,8 @@ function toProduct(row: Row): Product {
   };
 }
 
-// camelCase fields -> database columns, only for the fields given.
+// camelCase fields -> products columns, only for the fields given. The cost
+// is not one of them: it goes to product_costs (see saveCost).
 function toRow(fields: ProductChanges & { isActive?: boolean }) {
   const map: Record<string, string> = {
     nameAr: "name_ar",
@@ -67,7 +77,6 @@ function toRow(fields: ProductChanges & { isActive?: boolean }) {
     barcode: "barcode",
     categoryId: "category_id",
     unit: "unit",
-    costPrice: "cost_price",
     salePrice: "sale_price",
     minStock: "min_stock",
     isActive: "is_active",
@@ -185,14 +194,15 @@ export class SupabaseProductRepository implements ProductRepository {
     const { data, error } = await this.supabase
       .from("products")
       .insert({ shop_id: shopId, ...toRow(input) })
-      .select(columns)
+      .select("id")
       .single();
     if (error) return { ok: false, error: toError(error) };
-    return { ok: true, product: toProduct(data as Row) };
+    // A database trigger already made the cost row (0): set the real value.
+    return this.saveCost(shopId, (data as { id: string }).id, input.costPrice);
   }
 
   update(shopId: string, id: string, changes: ProductChanges) {
-    return this.change(shopId, id, toRow(changes));
+    return this.change(shopId, id, toRow(changes), changes.costPrice);
   }
 
   archive(shopId: string, id: string) {
@@ -203,18 +213,45 @@ export class SupabaseProductRepository implements ProductRepository {
     shopId: string,
     id: string,
     row: Record<string, unknown>,
+    costPrice?: number,
   ): Promise<ProductResult> {
     if (!uuid.test(id)) return { ok: false, error: "notFound" };
+    // Nothing to change in products (only the cost, or nothing): just check
+    // the product exists for this user.
+    if (Object.keys(row).length === 0)
+      return this.saveCost(shopId, id, costPrice);
     const { data, error } = await this.supabase
       .from("products")
       .update(row)
       .eq("shop_id", shopId)
       .eq("id", id)
-      .select(columns)
+      .select("id")
       .maybeSingle();
     if (error) return { ok: false, error: toError(error) };
     // No row: it doesn't exist in this shop, or RLS hid it from this user.
     if (!data) return { ok: false, error: "notFound" };
-    return { ok: true, product: toProduct(data as Row) };
+    return this.saveCost(shopId, id, costPrice);
+  }
+
+  // Writes the cost (owner/manager only, RLS) when one is given, then
+  // returns the product as the caller may see it.
+  private async saveCost(
+    shopId: string,
+    id: string,
+    costPrice?: number,
+  ): Promise<ProductResult> {
+    if (costPrice !== undefined) {
+      const { data, error } = await this.supabase
+        .from("product_costs")
+        .update({ cost_price: costPrice })
+        .eq("shop_id", shopId)
+        .eq("product_id", id)
+        .select("product_id")
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return { ok: false, error: "notFound" };
+    }
+    const product = await this.get(shopId, id);
+    return product ? { ok: true, product } : { ok: false, error: "notFound" };
   }
 }

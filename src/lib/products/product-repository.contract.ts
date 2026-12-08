@@ -108,6 +108,25 @@ export function productRepositoryContract(
       });
     });
 
+    it("the cost can be changed alone, and stays after an archive", async () => {
+      const { repo, shopId } = setup();
+      const created = await repo.create(
+        shopId,
+        input({ nameEn: `C ${run()}` }),
+      );
+      if (!created.ok) throw new Error(created.error);
+      const id = created.product.id;
+
+      const edited = await repo.update(shopId, id, { costPrice: 9100 });
+      expect(edited.ok && edited.product).toMatchObject({
+        costPrice: 9100,
+        salePrice: 15000,
+      });
+      const archived = await repo.archive(shopId, id);
+      expect(archived.ok && archived.product.costPrice).toBe(9100);
+      expect((await repo.get(shopId, id))?.costPrice).toBe(9100);
+    });
+
     it("archive hides the product from the list, get still finds it", async () => {
       const { repo, shopId } = setup();
       const created = await repo.create(

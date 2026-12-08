@@ -66,8 +66,10 @@ export function ProductForm({
   const err = (field: string) =>
     errors[field] ? t(`errors.${errors[field]}`) : undefined;
 
-  const money = (piastres?: number) =>
-    piastres === undefined ? "" : toMoneyInput(piastres, decimals);
+  const money = (piastres?: number | null) =>
+    piastres === undefined || piastres === null
+      ? ""
+      : toMoneyInput(piastres, decimals);
   const [cost, setCost] = useState(money(product?.costPrice));
   const [price, setPrice] = useState(money(product?.salePrice));
   const costMinor = parseMoney(cost, decimals);
