@@ -20,8 +20,11 @@
     "fullName": "Full name",
     "shopName": "Shop name",
     "email": "Email",
+    "emailCodeHint": "We'll send a code to this email to confirm your account.",
     "password": "Password",
     "passwordHint": "At least 8 characters",
+    "showPassword": "Show",
+    "hidePassword": "Hide",
     "signUpButton": "Create my shop",
     "logInButton": "Log in",
     "haveAccount": "Already have an account?",
@@ -87,14 +90,6 @@
       "title": "Not allowed",
       "body": "Your role can't open this page. Ask the shop owner if you need it.",
       "back": "Back to the dashboard"
-    },
-    "staff": {
-      "title": "Staff",
-      "comingSoon": "Inviting staff and changing roles comes next."
-    },
-    "settings": {
-      "title": "Shop settings",
-      "comingSoon": "Your shop's name, logo, currency and language come next."
     }
   },
   "Staff": {
@@ -139,6 +134,9 @@
     "title": "Shop settings",
     "name": "Shop name",
     "logo": "Logo",
+    "logoChoose": "Choose image",
+    "logoChange": "Change image",
+    "logoNone": "No image chosen yet",
     "logoHint": "PNG, JPG or WebP, under 2 MB.",
     "currency": "Currency",
     "language": "Shop language",
@@ -199,8 +197,6 @@
       "emptyTitle": "No products yet",
       "emptyBody": "Add your products so you can sell them and track stock.",
       "addFirst": "Add your first product",
-      "importCsv": "Import CSV",
-      "comingSoon": "Coming soon",
       "noMatches": "No products match your search.",
       "clear": "Clear search",
       "pages": "Pages",
@@ -310,6 +306,7 @@
     "intro": "Products at or under their minimum stock. Reorder them before they run out.",
     "emptyTitle": "Nothing is low",
     "emptyBody": "Every product you watch is above its minimum stock. Set a minimum stock on a product to watch it.",
+    "setMin": "Set the minimum",
     "product": "Product",
     "onHand": "On hand",
     "minStock": "Minimum",

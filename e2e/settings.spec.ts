@@ -14,7 +14,7 @@ const png = Buffer.from(
 async function logIn(page: Page, email: string) {
   await page.goto("/login");
   // No language cookie on purpose: the page starts in Arabic (the default).
-  await page.getByLabel("البريد الإلكتروني").fill(email);
+  await page.getByLabel("الإيميل").fill(email);
   await page.getByLabel("كلمة المرور").fill(password);
   await page.getByRole("button", { name: "دخول" }).click();
   await expect(page).toHaveURL(/\/app$/);
@@ -51,7 +51,7 @@ test("owner saves settings and a logo; staff then open the app in the shop's lan
     mimeType: "image/png",
     buffer: png,
   });
-  await owner.getByRole("button", { name: "احفظ" }).click();
+  await owner.getByRole("button", { name: "احفظ التغييرات" }).click();
 
   await expect(owner.getByRole("status")).toBeVisible();
   await expect(owner.getByRole("banner")).toContainText(`New Name ${id}`);
@@ -72,7 +72,7 @@ test("owner saves settings and a logo; staff then open the app in the shop's lan
       (r) =>
         r.request().method() === "POST" && r.url().endsWith("/app/settings"),
     ),
-    owner.getByRole("button", { name: "احفظ" }).click(),
+    owner.getByRole("button", { name: "احفظ التغييرات" }).click(),
   ]);
   await owner.reload();
   await expect(owner.getByLabel("العملة")).toHaveValue("SAR");

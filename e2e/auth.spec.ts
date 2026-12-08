@@ -100,7 +100,7 @@ test("signing up twice with the same email says to log in instead", async ({
 test("errors are shown in Arabic by default", async ({ page }) => {
   await page.goto("/signup");
   await page.getByLabel("كلمة المرور").fill("short");
-  await page.getByRole("button", { name: "أنشئ محلي" }).click();
+  await page.getByRole("button", { name: "اعمل محلي" }).click();
 
   await expect(
     page.getByText("كلمة المرور لازم تكون 8 حروف على الأقل"),

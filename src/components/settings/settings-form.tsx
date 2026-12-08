@@ -1,11 +1,10 @@
 "use client";
 
-import { useTranslations } from "next-intl";
-import { useActionState, useState, type SubmitEvent } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { useActionState, useRef, useState, type SubmitEvent } from "react";
 
 import { FormField } from "@/components/auth/form-field";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { currencies } from "@/lib/format-money";
 import {
@@ -24,13 +23,18 @@ type Shop = {
 };
 
 const selectClass =
-  "h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm";
+  "h-11 md:h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm";
 
 // Shop settings form (PRD 01 screen): name, logo, currency, language,
 // phone, address. Checked here, again in the Server Action, and finally by
 // RLS and Storage RLS (owner only, own shop folder only).
 export function SettingsForm({ shop }: { shop: Shop }) {
   const t = useTranslations("Settings");
+  const locale = useLocale();
+  // "جنيه مصري" / "Egyptian Pound": the browser knows the names, we add the code.
+  const currencyNames = new Intl.DisplayNames(locale, { type: "currency" });
+  const logoInput = useRef<HTMLInputElement>(null);
+  const [logoName, setLogoName] = useState("");
   const [state, formAction, pending] = useActionState<
     SettingsFormState,
     FormData
@@ -83,14 +87,34 @@ export function SettingsForm({ shop }: { shop: Shop }) {
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="logo">{t("logo")}</Label>
-        <Input
+        {/* The real file input is hidden: the browser's own "Choose File /
+            No file chosen" is English whatever the page language is. */}
+        <input
+          ref={logoInput}
           id="logo"
           name="logo"
           type="file"
           accept="image/png,image/jpeg,image/webp"
+          className="sr-only"
+          onChange={(e) => setLogoName(e.target.files?.[0]?.name ?? "")}
           aria-invalid={errors.logo ? true : undefined}
           aria-describedby={errors.logo ? "logo-error" : "logo-hint"}
         />
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => logoInput.current?.click()}
+          >
+            {logoName ? t("logoChange") : t("logoChoose")}
+          </Button>
+          <span
+            dir="auto"
+            className="min-w-0 truncate text-sm text-muted-foreground"
+          >
+            {logoName || t("logoNone")}
+          </span>
+        </div>
         {errors.logo ? (
           <p id="logo-error" className="text-sm text-destructive">
             {err("logo")}
@@ -116,7 +140,7 @@ export function SettingsForm({ shop }: { shop: Shop }) {
         >
           {currencies.map((code) => (
             <option key={code} value={code}>
-              {code}
+              {currencyNames.of(code)} ({code})
             </option>
           ))}
         </select>

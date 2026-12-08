@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useActionState, useState, type SubmitEvent } from "react";
 
-import { FormField } from "@/components/auth/form-field";
+import { PasswordField } from "@/components/auth/password-field";
 import { Button } from "@/components/ui/button";
 import { updatePasswordAction, type AuthFormState } from "@/lib/auth-actions";
 import { fieldErrors, resetPasswordSchema } from "@/lib/validation/auth";
@@ -39,9 +39,8 @@ export function ResetPasswordForm() {
       noValidate
       className="flex flex-col gap-4"
     >
-      <FormField
+      <PasswordField
         name="password"
-        type="password"
         label={t("newPassword")}
         autoComplete="new-password"
         dir="ltr"

@@ -149,13 +149,13 @@ test("owner adds opening stock, adjusts with a reason, and a cashier only reads"
   await logIn(cashierPage, cashier.user!.email, "ar");
   await cashierPage.goto(`/app/products/${product.id}`);
   await expect(
-    cashierPage.getByRole("region", { name: "المخزون الحالي" }).locator("p"),
+    cashierPage.getByRole("region", { name: "الموجود دلوقتي" }).locator("p"),
   ).toHaveText(/^22\sقطعة$/); // 17 - 1 + 5 + 1
   const rows = cashierPage
-    .getByRole("table", { name: "حركة المخزون" })
+    .getByRole("table", { name: "سجل الحركة" })
     .getByRole("row");
   await expect(rows).toHaveCount(6); // header + 5 movements
-  for (const label of ["بيع", "شراء", "مرتجع", "تالف", "رصيد أول المدة"])
+  for (const label of ["بيع", "شراء", "مرتجع", "تالف", "بضاعة أول المدة"])
     await expect(rows.filter({ hasText: label })).toHaveCount(1);
   for (const row of await rows.all())
     if ((await row.getByRole("cell").count()) > 0) {
@@ -163,7 +163,7 @@ test("owner adds opening stock, adjusts with a reason, and a cashier only reads"
       await expect(row).toContainText(owner.user!.email); // who
     }
   await expect(
-    cashierPage.getByRole("heading", { name: "تعديل المخزون" }),
+    cashierPage.getByRole("heading", { name: "زوّد أو انقص الكمية" }),
   ).toHaveCount(0);
   await expect(
     cashierPage.getByRole("link", { name: "تعديل المنتج" }),

@@ -1,6 +1,7 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 
+import { buttonVariants } from "@/components/ui/button";
 import { NotAllowed } from "@/components/app/not-allowed";
 import {
   Table,
@@ -34,10 +35,13 @@ export default async function LowStockPage() {
 
   if (alerts.length === 0) {
     return (
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col items-start gap-2">
         <h1 className="text-2xl font-bold">{t("title")}</h1>
         <p className="font-medium">{t("emptyTitle")}</p>
         <p className="text-muted-foreground">{t("emptyBody")}</p>
+        <Link href="/app/products" className={buttonVariants()}>
+          {t("setMin")}
+        </Link>
       </div>
     );
   }

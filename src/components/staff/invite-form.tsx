@@ -58,7 +58,7 @@ export function InviteForm() {
           id="role"
           name="role"
           defaultValue="cashier"
-          className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm"
+          className="h-11 md:h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm"
         >
           <option value="cashier">{t("roles.cashier")}</option>
           <option value="manager">{t("roles.manager")}</option>

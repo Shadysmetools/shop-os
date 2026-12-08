@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useActionState, useState, type SubmitEvent } from "react";
 
+import { PasswordField } from "@/components/auth/password-field";
 import { FormField } from "@/components/auth/form-field";
 import { Button } from "@/components/ui/button";
 import { logInAction, type AuthFormState } from "@/lib/auth-actions";
@@ -46,13 +47,13 @@ export function LogInForm() {
         type="email"
         label={t("email")}
         autoComplete="email"
+        inputMode="email"
         dir="ltr"
         defaultValue={state.values?.email}
         error={err("email")}
       />
-      <FormField
+      <PasswordField
         name="password"
-        type="password"
         label={t("password")}
         autoComplete="current-password"
         dir="ltr"
@@ -60,7 +61,7 @@ export function LogInForm() {
       />
       <Link
         href="/forgot-password"
-        className="-mt-2 self-end text-sm text-muted-foreground underline underline-offset-4"
+        className="-mt-2 inline-flex min-h-11 items-center self-end text-sm text-muted-foreground underline underline-offset-4"
       >
         {t("forgotPasswordLink")}
       </Link>
