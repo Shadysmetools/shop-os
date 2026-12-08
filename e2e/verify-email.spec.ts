@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-import { codeFromEmail, countEmails } from "./mailpit";
+import { codeFromEmail, countEmails, linkFromEmail } from "./mailpit";
 
 // T-ACC-12: sign up, then type the 6-digit code from the email (read from
 // Mailpit) on /verify-email. Needs local Supabase (`pnpm db:start`), which
@@ -164,4 +164,24 @@ test("the code screen is in Arabic by default", async ({ page }) => {
   await page.getByLabel("الكود (6 أرقام)").fill(arabic);
   await page.getByRole("button", { name: "تأكيد" }).click();
   await expect(page).toHaveURL(/\/app$/);
+});
+
+test("the backup link in the email also confirms, and the code screen is done", async ({
+  page,
+  context,
+}) => {
+  await useEnglish(context);
+  const run = id();
+  const email = `link-${run}@example.com`;
+
+  await signUp(page, email, `Link Shop ${run}`);
+  await page.goto(await linkFromEmail(email));
+  await expect(page).toHaveURL(/\/app$/);
+  const cookies = await context.cookies();
+  expect(cookies.map((c) => c.name)).not.toContain("pending_email");
+
+  // Logged out later: /app asks for the login, not a code.
+  await page.getByRole("button", { name: "Log out" }).click();
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/login$/);
 });

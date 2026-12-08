@@ -15,7 +15,10 @@ import {
   signUpErrorKey,
   updatePasswordErrorKey,
 } from "@/lib/validation/auth-errors";
-import { setPendingEmail } from "@/lib/verify-email/pending-cookie";
+import {
+  clearPendingEmail,
+  setPendingEmail,
+} from "@/lib/verify-email/pending-cookie";
 
 // Server Actions for the sign-up and log-in forms. They check the input again
 // with zod (the browser check can be skipped by anyone), then talk to Supabase
@@ -112,9 +115,16 @@ export async function logInAction(
     // and open the code screen (T-ACC-12). Supabase only says this after
     // checking the password, so it tells a stranger nothing.
     if (error.code === "email_not_confirmed") {
-      // If Supabase refuses (its rate limit), a code went out moments ago
-      // and still works: open the code screen anyway.
-      await supabase.auth.resend({ type: "signup", email: parsed.data.email });
+      const { error: resendError } = await supabase.auth.resend({
+        type: "signup",
+        email: parsed.data.email,
+      });
+      // Supabase's per-email wait means a code went out moments ago and
+      // still works: open the code screen anyway. Any other refusal means
+      // no email went out: say so here instead.
+      if (resendError && resendError.code !== "over_email_send_rate_limit") {
+        return { formError: "generic", values };
+      }
       await setPendingEmail({ email: parsed.data.email, sentAt: Date.now() });
       redirect("/verify-email");
     }
@@ -123,6 +133,8 @@ export async function logInAction(
     return { formError: "wrongCredentials", values };
   }
 
+  // In: an old "waiting for a code" cookie has nothing left to do.
+  await clearPendingEmail();
   redirect("/app");
 }
 
@@ -172,5 +184,7 @@ export async function updatePasswordAction(
 export async function logOutAction() {
   const supabase = await createClient();
   await supabase.auth.signOut();
+  // Or the proxy would send this browser to the code screen (T-ACC-12).
+  await clearPendingEmail();
   redirect("/login");
 }
