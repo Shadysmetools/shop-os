@@ -3,6 +3,7 @@ import { cache } from "react";
 
 import { can, type Action, type Role } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { isVerified } from "@/lib/verify-email/verify-email";
 
 // Data Access Layer: the real login check, as close to the data as possible.
 // The proxy only redirects early; Next.js 16's docs say it must not be the
@@ -17,10 +18,13 @@ export const getUser = cache(async () => {
   return user;
 });
 
+export { isVerified };
+
 /** Use at the top of every page under /app. */
 export async function requireUser() {
   const user = await getUser();
   if (!user) redirect("/login");
+  if (!isVerified(user)) redirect("/verify-email");
   return user;
 }
 
@@ -42,7 +46,9 @@ type Membership = {
  */
 export const getMyMembership = cache(async (): Promise<Membership | null> => {
   const user = await getUser();
-  if (!user) return null;
+  // No shop until the email is confirmed (T-ACC-12): every Server Action
+  // starts here, so they all refuse an unconfirmed account.
+  if (!user || !isVerified(user)) return null;
 
   const supabase = await createClient();
   const { data } = await supabase

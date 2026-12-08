@@ -39,3 +39,20 @@ describe.each(Object.entries(templates))(
     });
   },
 );
+
+// T-ACC-12: the sign-up email carries the 6-digit code for /verify-email.
+// Its backup link follows RedirectTo: /app after sign-up, but /invite/<token>
+// when a staff invite goes to a brand-new email (Supabase sends this
+// "Confirm signup" email instead of the magic link then).
+describe("confirmation email (T-ACC-12)", () => {
+  const html = readFileSync(templates.confirmation[0], "utf8");
+
+  it("shows the 6-digit code", () => {
+    expect(html).toContain("{{ .Token }}");
+  });
+
+  it("the backup link goes where the sign-up or invite asked", () => {
+    expect(html).toContain("&next={{ .RedirectTo }}");
+    expect(html).not.toContain("&next=/app");
+  });
+});

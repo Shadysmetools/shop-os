@@ -61,25 +61,41 @@ export async function createUser(email: string): Promise<TestUser> {
 
 /**
  * Signs up through the public API, exactly like the app does, with extra
- * user data (for example { shop_name }). Locally, email confirmation is off,
- * so a successful sign-up returns a session straight away.
+ * user data (for example { shop_name }). Email confirmation is on (T-ACC-12),
+ * so by default the helper then confirms the email with the secret key (as
+ * if the 6-digit code was typed) and logs in, returning a session.
+ * `{ confirm: false }` leaves the account unconfirmed, with no session.
  */
 export async function signUp(
   email: string,
   data: Record<string, string> = {},
   password: string = crypto.randomUUID(),
+  { confirm = true }: { confirm?: boolean } = {},
 ): Promise<{ status: number; body: unknown; user: TestUser | null }> {
   const res = await call("/auth/v1/signup", {
     method: "POST",
     headers: headers(publishableKey),
     body: JSON.stringify({ email, password, data }),
   });
-  const body = res.body as { access_token?: string; user?: { id: string } };
-  const user =
-    res.status === 200 && body.access_token && body.user
-      ? { id: body.user.id, email, token: body.access_token }
-      : null;
-  return { ...res, user };
+  // Unconfirmed: the answer is the new user itself, without a session.
+  const id = (res.body as { id?: string } | null)?.id;
+  if (res.status !== 200 || !id || !confirm) return { ...res, user: null };
+
+  const confirmed = await call(`/auth/v1/admin/users/${id}`, {
+    method: "PUT",
+    headers: headers(secretKey),
+    body: JSON.stringify({ email_confirm: true }),
+  });
+  if (confirmed.status !== 200)
+    throw new Error(`confirm: ${JSON.stringify(confirmed)}`);
+  const login = await call("/auth/v1/token?grant_type=password", {
+    method: "POST",
+    headers: headers(publishableKey),
+    body: JSON.stringify({ email, password }),
+  });
+  if (login.status !== 200) throw new Error(`signIn: ${JSON.stringify(login)}`);
+  const { access_token } = login.body as { access_token: string };
+  return { ...res, user: { id, email, token: access_token } };
 }
 
 /** Finds a user by email with the secret key (null if there is none). */

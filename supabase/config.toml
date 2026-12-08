@@ -230,7 +230,9 @@ enabled = true
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
-enable_confirmations = false
+# T-ACC-12: on, like staging and production: a new owner types the 6-digit
+# code from the email (Mailpit locally) before they get a session.
+enable_confirmations = true
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 secure_password_change = false
 # If enabled, users will need to provide their current password to change their password, unless
@@ -241,7 +243,8 @@ max_frequency = "1s"
 # Number of characters used in the email OTP.
 otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
-otp_expiry = 3600
+# T-ACC-12: 10 minutes. Hosted: Authentication -> Email OTP expiration.
+otp_expiry = 600
 
 # Use a production-ready SMTP server
 # [auth.email.smtp]
@@ -436,11 +439,11 @@ enabled = true
 subject = "Shop OS: دعوة للانضمام / Join your shop"
 content_path = "./supabase/templates/magic_link.html"
 
-# T-ACC-10: the sign-up confirmation email links to /auth/confirm with a
-# token_hash, so confirming also logs the new owner in. Locally confirmations
-# are off (enable_confirmations = false), so it's only sent on hosted
-# projects: paste the same template into Authentication -> Emails ->
-# Confirm signup, for both projects.
+# T-ACC-10 + T-ACC-12: the sign-up confirmation email shows the 6-digit code
+# ({{ .Token }}) for the /verify-email screen, plus a backup link to
+# /auth/confirm (token_hash) that also logs the new owner in. Locally it lands
+# in Mailpit. Hosted: paste the same template into Authentication -> Emails
+# -> Confirm signup, for both projects.
 [auth.email.template.confirmation]
 subject = "Shop OS: أكّد حسابك / Confirm your account"
 content_path = "./supabase/templates/confirmation.html"

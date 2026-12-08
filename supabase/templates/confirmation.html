@@ -1,18 +1,22 @@
-<!-- Supabase Auth "Confirm signup" email (T-ACC-10). The link goes to our
-     /auth/confirm page with a one-time token_hash: it confirms the account
-     AND logs the new owner in on this device, then opens their shop.
-     Local: supabase/config.toml (confirmations are off locally, so it's only
-     sent on staging/production). Hosted: paste into Authentication ->
-     Emails -> Confirm signup, for both projects. -->
+<!-- Supabase Auth "Confirm signup" email (T-ACC-10, T-ACC-12).
+     The 6-digit code ({{ .Token }}) is typed on our /verify-email screen.
+     The link is a backup: /auth/confirm with a one-time token_hash confirms
+     the account, logs the person in on this device, then opens `next`
+     ({{ .RedirectTo }}: /app after sign-up, /invite/<token> when a staff
+     invite goes to a brand-new email). Both stop working after 10 minutes.
+     Local: supabase/config.toml (lands in Mailpit). Hosted: paste into
+     Authentication -> Emails -> Confirm signup, for both projects. -->
 <div dir="rtl" lang="ar">
   <h2>أهلاً بيك في Shop OS</h2>
-  <p>اضغط على الرابط ده عشان تأكد بريدك وتدخل على محلك.</p>
+  <p>اكتب الكود ده عشان تأكد بريدك. الكود شغال 10 دقايق.</p>
 </div>
 <div dir="ltr" lang="en">
   <h2>Welcome to Shop OS</h2>
-  <p>Use the link below to confirm your email and open your shop.</p>
+  <p>Type this code to confirm your email. It works for 10 minutes.</p>
 </div>
+<p dir="ltr" style="font-size: 32px; font-weight: bold; letter-spacing: 8px; text-align: center; font-family: monospace;">{{ .Token }}</p>
 <p>
-  <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/app">تأكيد الحساب / Confirm my account</a>
+  أو / Or:
+  <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next={{ .RedirectTo }}">تأكيد الحساب / Confirm my account</a>
 </p>
 <p>لو مش انت اللي عملت الحساب ده، تجاهل الرسالة. / If you didn't sign up, ignore this email.</p>

@@ -110,7 +110,10 @@ describe("error keys", () => {
       "passwordRequired",
       "emailTaken",
       "wrongCredentials",
-      "emailNotConfirmed",
+      "codeInvalid",
+      "codeWrong",
+      "tooManyTries",
+      "tooManyCodes",
       "generic",
     ];
     for (const key of keys) {

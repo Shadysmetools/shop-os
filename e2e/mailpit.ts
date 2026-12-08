@@ -34,6 +34,30 @@ export async function linkFromEmail(to: string): Promise<string> {
   throw new Error(`No email with a link for ${to}`);
 }
 
+/**
+ * T-ACC-12: the 6-digit code in the newest sign-up email to `to`. Pass
+ * `newerThan` (a countEmails() result from before) to wait for a NEW email
+ * rather than read an old one. Waits up to 10 s.
+ */
+export async function codeFromEmail(
+  to: string,
+  newerThan = 0,
+): Promise<string> {
+  for (let i = 0; i < 20; i++) {
+    const messages = await search(to);
+    if (messages.length > newerThan) {
+      const message = await fetch(
+        `${mailpit}/api/v1/message/${messages[0].ID}`,
+      ).then((r) => r.json());
+      // The code sits alone in its own <p>: >123456<
+      const code = String(message.HTML).match(/>\s*(\d{6})\s*</)?.[1];
+      if (code) return code;
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`No email with a code for ${to}`);
+}
+
 /** How many emails Mailpit holds for `to` right now. */
 export async function countEmails(to: string): Promise<number> {
   return (await search(to)).length;

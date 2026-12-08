@@ -175,13 +175,13 @@ Shop OS sends three kinds of email, all through Supabase Auth:
 
 | Email | When | Template (kept in the repo) |
 |---|---|---|
-| Confirm signup | A new owner signs up (staging and production; confirmations are off locally) | `supabase/templates/confirmation.html` |
+| Confirm signup | A new owner signs up: a 6-digit code to type on `/verify-email` (T-ACC-12), plus a backup link. Also sent when an invite goes to a brand-new email | `supabase/templates/confirmation.html` |
 | Magic link | An owner invites staff (T-ACC-6) | `supabase/templates/magic_link.html` |
 | Reset password | Someone uses "Forgot password" (T-ACC-8) | `supabase/templates/recovery.html` |
 
 All three links go to our `/auth/confirm` page with a one-time `token_hash`, so the email logs the person in **on their own device** and opens the right page. Subjects are in `supabase/config.toml`. A unit test (`src/lib/email-templates.test.ts`) checks every template keeps that link and speaks Arabic and English.
 
-**Locally:** nothing leaves your laptop. Read emails in Mailpit at http://127.0.0.1:54324.
+**Locally:** nothing leaves your laptop. Read emails in Mailpit at http://127.0.0.1:54324. Email confirmation is on locally too (like hosted): after signing up in the browser, copy the code from Mailpit. Test helpers (`src/test/local-supabase.ts`) confirm their users through the admin API.
 
 **Hosted (repo admin), in both Supabase projects:**
 
@@ -191,6 +191,7 @@ All three links go to our `/auth/confirm` page with a one-time `token_hash`, so 
    - Host `smtp.resend.com`, port `465`, user `resend`, password = a Resend **API key** (created in Resend, sending access only, one per environment)
    - Sender: a Shop OS address on the domain verified in Resend (SPF + DKIM)
 4. **Rate limit:** after SMTP is on, raise Authentication → Rate Limits → emails per hour (for example 100).
+5. **Sign-up code (T-ACC-12):** Authentication → Providers → Email: **Confirm email** on, **Email OTP expiration** `600` seconds (10 minutes), **Email OTP length** `6`.
 
 The SMTP password lives **only** in Supabase's settings: never in the repo, `.env` files, chat or screenshots.
 
