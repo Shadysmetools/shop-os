@@ -83,8 +83,12 @@ test("empty shop shows one step; with stock the owner sees cards, a cashier no m
   await expect(first).toHaveCount(0);
   const lowCard = page.getByRole("link", { name: /قرّب يخلص/ });
   await expect(lowCard).toContainText("1");
-  await expect(page.getByText("المنتجات", { exact: true })).toBeVisible();
-  await expect(page.getByText("2", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("main").getByText("المنتجات", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("main").getByText("2", { exact: true }),
+  ).toBeVisible();
   // Stock value at cost: 2 x 10.00 + 10 x 3.00 = 50.00
   await expect(page.getByText("البضاعة")).toBeVisible();
   await expect(page.getByText(/50.00/)).toBeVisible();
@@ -118,7 +122,7 @@ test("empty shop shows one step; with stock the owner sees cards, a cashier no m
   const cashierPage = await (await browser.newContext()).newPage();
   await logIn(cashierPage, cashier.user!.email);
   await expect(
-    cashierPage.getByText("المنتجات", { exact: true }),
+    cashierPage.getByRole("main").getByText("المنتجات", { exact: true }),
   ).toBeVisible();
   await expect(cashierPage.getByText("البضاعة")).toHaveCount(0);
   await expect(cashierPage.getByText(/50.00/)).toHaveCount(0);
