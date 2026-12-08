@@ -1,5 +1,9 @@
 import { fieldErrors } from "@/lib/validation/auth";
-import { productInputSchema } from "@/lib/validation/products";
+import {
+  PRODUCT_PAGE_SIZE,
+  productInputSchema,
+  productSearchSchema,
+} from "@/lib/validation/products";
 
 import type {
   Product,
@@ -43,6 +47,28 @@ export class ProductService {
 
   get(shopId: string, id: string) {
     return this.repo.get(shopId, id);
+  }
+
+  /**
+   * One page of the products list (T-INV-2), from the page's URL params
+   * (?q=&category=&page=). Bad values fall back to "no filter" / page 1.
+   * Returns what it understood, so the page can show it back.
+   */
+  async search(shopId: string, params: Record<string, unknown>) {
+    const { q, category, page } = productSearchSchema.parse(params);
+    const result = await this.repo.search(shopId, {
+      query: q,
+      categoryId: category,
+      page,
+      pageSize: PRODUCT_PAGE_SIZE,
+    });
+    return {
+      ...result,
+      query: q,
+      categoryId: category,
+      page,
+      pageSize: PRODUCT_PAGE_SIZE,
+    };
   }
 
   async add(shopId: string, raw: unknown): Promise<ProductServiceResult> {

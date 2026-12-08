@@ -65,8 +65,15 @@ test("owner saves settings and a logo; staff then open the app in the shop's lan
   await expect(owner.getByLabel("العملة")).toHaveValue("SAR");
   await expect(owner.getByLabel("لغة المحل")).toHaveValue("en");
   await owner.getByLabel("التليفون").fill("01000000009");
-  await owner.getByRole("button", { name: "احفظ" }).click();
-  await expect(owner.getByRole("status")).toBeVisible();
+  // Wait for this save's request to finish: the "saved" message is still
+  // on screen from the first save, so it can't tell us (flaky before).
+  await Promise.all([
+    owner.waitForResponse(
+      (r) =>
+        r.request().method() === "POST" && r.url().endsWith("/app/settings"),
+    ),
+    owner.getByRole("button", { name: "احفظ" }).click(),
+  ]);
   await owner.reload();
   await expect(owner.getByLabel("العملة")).toHaveValue("SAR");
   await expect(owner.getByLabel("لغة المحل")).toHaveValue("en");

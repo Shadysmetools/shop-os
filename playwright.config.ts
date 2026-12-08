@@ -9,6 +9,10 @@ if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 const isCI = !!process.env.CI;
 const port = 3000;
 
+// Set E2E_BASE_URL to test a deployed site instead (the "Smoke test staging"
+// workflow does this after each staging deploy). Then no local server starts.
+const deployedUrl = process.env.E2E_BASE_URL;
+
 export default defineConfig({
   testDir: "./e2e",
   // A test.only left in by mistake would silently skip every other test in CI.
@@ -19,7 +23,7 @@ export default defineConfig({
     ? [["github"], ["html", { open: "never" }]]
     : [["list"], ["html", { open: "never" }]],
   use: {
-    baseURL: `http://localhost:${port}`,
+    baseURL: deployedUrl ?? `http://localhost:${port}`,
     // Keep a step-by-step replay (screenshots, DOM, network) of every failed test.
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
@@ -27,10 +31,12 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   // Start the app before the tests. CI builds first and runs the production
   // server; on a laptop we use the dev server, or reuse one that's already running.
-  webServer: {
-    command: isCI ? "pnpm start" : "pnpm dev",
-    url: `http://localhost:${port}`,
-    reuseExistingServer: !isCI,
-    timeout: 120_000,
-  },
+  webServer: deployedUrl
+    ? undefined
+    : {
+        command: isCI ? "pnpm start" : "pnpm dev",
+        url: `http://localhost:${port}`,
+        reuseExistingServer: !isCI,
+        timeout: 120_000,
+      },
 });

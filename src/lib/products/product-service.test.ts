@@ -182,3 +182,53 @@ describe("messages", () => {
     }
   });
 });
+
+describe("ProductService.search (input straight from the URL)", () => {
+  beforeEach(async () => {
+    for (const n of [1, 2, 3]) {
+      await service.add(shop, {
+        ...good,
+        sku: `S-${n}`,
+        barcode: null,
+        nameEn: `Item ${n}`,
+      });
+    }
+  });
+
+  it("trims the query (a scanner adds Enter) and starts at page 1", async () => {
+    const found = await service.search(shop, { q: " S-2\n" });
+    expect(found.items.map((p) => p.sku)).toEqual(["S-2"]);
+    expect(found).toMatchObject({ total: 1, page: 1, pageSize: 25 });
+  });
+
+  it.each([undefined, "", "0", "-2", "abc", "1.5", ["abc", "2"]])(
+    "treats page %j as page 1",
+    async (page) => {
+      const found = await service.search(shop, { page });
+      expect(found.page).toBe(1);
+      expect(found.items).toHaveLength(3);
+    },
+  );
+
+  it("reads a later page", async () => {
+    const found = await service.search(shop, { page: "2" });
+    expect(found).toMatchObject({ page: 2, items: [], total: 3 });
+  });
+
+  it("ignores a category that isn't a uuid", async () => {
+    const found = await service.search(shop, { category: "not-a-uuid" });
+    expect(found.total).toBe(3);
+  });
+
+  it("cuts a very long query to 100 characters", async () => {
+    const found = await service.search(shop, { q: "x".repeat(500) });
+    expect(found.query).toHaveLength(100);
+  });
+});
+
+describe("ProductService.search: odd characters in the URL", () => {
+  it("drops control characters (a NUL would make the database refuse the query)", async () => {
+    const found = await service.search(shop, { q: "S-\u00001\u0007" });
+    expect(found.query).toBe("S-1");
+  });
+});

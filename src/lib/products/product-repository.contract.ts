@@ -197,5 +197,124 @@ export function productRepositoryContract(
       });
       expect(updated.ok && updated.product.nameEn).toBe("Keep");
     });
+    describe("search", () => {
+      // Each test makes its own products with a unique word, then searches
+      // for that word, so other tests' products never get in the way.
+      const page = { page: 1, pageSize: 25 };
+
+      it("finds by English or Arabic name, SKU or barcode, any case", async () => {
+        const { repo, shopId } = setup();
+        const word = run();
+        const made = await Promise.all([
+          repo.create(shopId, input({ nameAr: null, nameEn: `Cable ${word}` })),
+          repo.create(shopId, input({ nameAr: `شاحن ${word}`, nameEn: null })),
+          repo.create(shopId, input({ sku: `SKU-${word}` })),
+          repo.create(shopId, input({ barcode: `629${word}` })),
+        ]);
+        const ids = made.map((m) => (m.ok ? m.product.id : m.error));
+
+        const all = await repo.search(shopId, {
+          ...page,
+          query: word.toUpperCase(),
+        });
+        expect(all.items.map((p) => p.id).sort()).toEqual([...ids].sort());
+        expect(all.total).toBe(4);
+
+        const arabic = await repo.search(shopId, {
+          ...page,
+          query: `شاحن ${word}`,
+        });
+        expect(arabic.items.map((p) => p.id)).toEqual([ids[1]]);
+      });
+
+      it("filters by category, and leaves out archived products", async () => {
+        const { repo, shopId, categoryId } = setup();
+        const word = run();
+        const inCategory = await repo.create(
+          shopId,
+          input({ nameEn: `In ${word}`, categoryId }),
+        );
+        await repo.create(shopId, input({ nameEn: `Out ${word}` }));
+        const archived = await repo.create(
+          shopId,
+          input({ nameEn: `Gone ${word}`, categoryId }),
+        );
+        if (!inCategory.ok || !archived.ok) throw new Error("setup");
+        await repo.archive(shopId, archived.product.id);
+
+        const found = await repo.search(shopId, {
+          ...page,
+          query: word,
+          categoryId,
+        });
+        expect(found.items.map((p) => p.id)).toEqual([inCategory.product.id]);
+        expect(found.total).toBe(1);
+      });
+
+      it("pages through results, newest first, with the full total", async () => {
+        const { repo, shopId } = setup();
+        const word = run();
+        const ids: string[] = [];
+        for (const n of [1, 2, 3]) {
+          const made = await repo.create(
+            shopId,
+            input({ nameEn: `${word} ${n}` }),
+          );
+          if (!made.ok) throw new Error(made.error);
+          ids.unshift(made.product.id); // newest first
+        }
+
+        const first = await repo.search(shopId, {
+          query: word,
+          page: 1,
+          pageSize: 2,
+        });
+        const second = await repo.search(shopId, {
+          query: word,
+          page: 2,
+          pageSize: 2,
+        });
+        const past = await repo.search(shopId, {
+          query: word,
+          page: 9,
+          pageSize: 2,
+        });
+        expect(first.items.map((p) => p.id)).toEqual(ids.slice(0, 2));
+        expect(second.items.map((p) => p.id)).toEqual(ids.slice(2));
+        expect([first.total, second.total]).toEqual([3, 3]);
+        expect(past).toEqual({ items: [], total: 3 });
+      });
+
+      it("matches %, _, \\, commas, brackets and quotes as plain text", async () => {
+        const { repo, shopId } = setup();
+        const word = run();
+        // The decoys would match if % _ or \ worked as wildcards/escapes.
+        const odd = `50%_off, (new) "${word}" a\\b`;
+        const made = await repo.create(shopId, input({ nameEn: odd }));
+        await repo.create(shopId, input({ nameEn: `500 off ${word} ab` }));
+        if (!made.ok) throw new Error(made.error);
+
+        for (const query of [
+          "50%_off",
+          `(new) "${word}"`,
+          `off, (new`,
+          `${word}" a\\b`,
+        ]) {
+          const found = await repo.search(shopId, { ...page, query });
+          expect(
+            found.items.map((p) => p.id),
+            query,
+          ).toEqual([made.product.id]);
+        }
+      });
+
+      it("never shows another shop's products", async () => {
+        const { repo, shopId, otherShop } = setup();
+        const word = run();
+        await otherShop.repo.create(otherShop.shopId, input({ nameEn: word }));
+        const found = await repo.search(shopId, { ...page, query: word });
+        expect(found).toEqual({ items: [], total: 0 });
+      });
+    });
   });
 }

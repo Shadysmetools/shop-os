@@ -119,6 +119,16 @@ Every PR goes to the `staging` branch; the mentor promotes `staging` to `main` (
 
 Check any deploy at `/api/health`. It answers `{ "status": "ok", "env": "staging", "commit": "abc1234" }`.
 
+### Smoke test after a staging deploy
+
+After every merge into `staging`, the **Smoke test staging** workflow (`.github/workflows/smoke-staging.yml`) waits until the staging `/api/health` shows the merged commit, then runs the smoke tests (`e2e/smoke.spec.ts`, `e2e/health.spec.ts`) against https://shop-os-staging.vercel.app. A red run means staging is down, stuck on an old commit, or not marked `staging`. The smoke tests never log in or write data.
+
+Run them yourself against any deploy:
+
+```bash
+E2E_BASE_URL=https://shop-os-staging.vercel.app E2E_EXPECT_ENV=staging pnpm exec playwright test smoke health
+```
+
 ### Database migrations
 
 Migrations reach hosted databases only through the **Deploy database** workflow (`.github/workflows/deploy-db.yml`), never by hand:
