@@ -57,7 +57,7 @@ test("owner: empty state, then search, scan, filter and pages; cashier: no cost"
   await expect(
     page.getByRole("link", { name: "Add your first product" }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: /Import CSV/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /Import CSV/ })).toHaveCount(0); // hidden until INV-8
 
   // Test data: a category, 2 named products and 25 more (27 = 2 pages).
   const [cables] = rowsOf(
