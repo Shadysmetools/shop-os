@@ -156,6 +156,27 @@ describe("sync_stock_alert", () => {
     });
     expect(res.status).toBeGreaterThanOrEqual(400);
   });
+
+  it("the low-stock list (open_stock_alerts): visitors cannot call it", async () => {
+    const res = await asUser(null, "POST", "rpc/open_stock_alerts", {
+      p_shop_id: shopA,
+    });
+    expect(res.status).toBeGreaterThanOrEqual(400);
+  });
+
+  it("the low-stock list: another shop's owner gets an empty list", async () => {
+    const product = await newProduct(shopA, 5);
+    await sync(ahmed, product);
+    const mine = await asUser(ahmed, "POST", "rpc/open_stock_alerts", {
+      p_shop_id: shopA,
+    });
+    expect(rowsOf(mine).map((r) => r.product_id)).toContain(product);
+    const theirs = await asUser(mona, "POST", "rpc/open_stock_alerts", {
+      p_shop_id: shopA,
+    });
+    expect(theirs.status).toBe(200);
+    expect(rowsOf(theirs)).toEqual([]);
+  });
 });
 
 describe("stock_alerts table: read by members, written by nobody", () => {

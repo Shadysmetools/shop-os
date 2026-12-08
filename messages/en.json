@@ -79,7 +79,9 @@
       "dashboard": "Dashboard",
       "staff": "Staff",
       "settings": "Settings",
-      "products": "Products"
+      "products": "Products",
+      "lowStock": "Low stock",
+      "lowStockCount": "Low stock: {count, plural, one {# product} other {# products}}"
     },
     "notAllowed": {
       "title": "Not allowed",
@@ -302,5 +304,15 @@
       "notAllowed": "Only the owner or a manager can change stock.",
       "generic": "Something went wrong. Nothing was saved. Try again."
     }
+  },
+  "LowStock": {
+    "title": "Low stock",
+    "intro": "Products at or under their minimum stock. Reorder them before they run out.",
+    "emptyTitle": "Nothing is low",
+    "emptyBody": "Every product you watch is above its minimum stock. Set a minimum stock on a product to watch it.",
+    "product": "Product",
+    "onHand": "On hand",
+    "minStock": "Minimum",
+    "since": "Low since"
   }
 }

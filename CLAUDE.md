@@ -75,6 +75,7 @@ src/lib/stock/        StockRepository: the insert-only stock ledger (T-INV-3). W
 src/lib/stock-actions.ts  Server Action: the "Adjust stock" form on the product page (/app/products/[id])
 src/lib/stock/*alert*  T-INV-4: StockAlertRepository (one open alert while on hand <= min stock > 0; writes only via the sync_stock_alert DB function)
 src/lib/stock/low-stock-observer.ts  T-INV-4: listens to stock.changed / product.saved and syncs the product's alert
+src/app/app/low-stock/ T-INV-4: the Low stock page (owner, manager), from the DB function open_stock_alerts (today's on hand); the menu badge counts open alerts in app/layout.tsx
 src/lib/events/       T-INV-4: event-bus.ts (Observer, ADR 0004), app-events.ts (the event names), request-events.ts (one bus per request, every listener signed up)
 src/lib/pricing.ts    The only place for money math (from SO-M4)
 src/**/*.test.ts      Vitest unit tests, next to the code they test

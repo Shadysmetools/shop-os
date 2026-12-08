@@ -22,7 +22,7 @@ describe("LowStockObserver", () => {
     repo.move("p1", -1);
     await bus.publish("stock.changed", { shopId: "shop-a", productId: "p1" });
     expect(await repo.listOpen("shop-a")).toMatchObject([
-      { productId: "p1", level: 5, minStock: 5 },
+      { productId: "p1", onHand: 5, minStock: 5 },
     ]);
   });
 

@@ -6,11 +6,15 @@
 /** What sync did: opened an alert, closed one, or nothing. */
 export type AlertSync = "opened" | "resolved" | "unchanged" | "notFound";
 
+/** One row of the low-stock list (T-INV-4 part 2). */
 export type OpenAlert = {
   productId: string;
-  level: number; // on hand when the alert opened
-  minStock: number; // the minimum at that time
-  createdAt: Date;
+  nameAr: string | null;
+  nameEn: string | null;
+  unit: string;
+  onHand: number; // today's stock, not the stock when the alert opened
+  minStock: number; // the product's min stock today
+  since: Date; // when it became low
 };
 
 export interface StockAlertRepository {
@@ -18,4 +22,6 @@ export interface StockAlertRepository {
   sync(productId: string): Promise<AlertSync>;
   /** The shop's open alerts, oldest first. */
   listOpen(shopId: string): Promise<OpenAlert[]>;
+  /** How many products are low now (the menu badge). */
+  countOpen(shopId: string): Promise<number>;
 }
