@@ -84,7 +84,9 @@ test("empty shop shows one step; with stock the owner sees cards, a cashier no m
 
   await page.goto("/app");
   await expect(first).toHaveCount(0);
-  const lowCard = page.getByRole("link", { name: /قرّب يخلص/ });
+  const lowCard = page
+    .getByRole("main")
+    .getByRole("link", { name: /قرّب يخلص/ });
   await expect(lowCard).toContainText("1");
   await expect(
     page.getByRole("main").getByText("المنتجات", { exact: true }),
@@ -131,8 +133,8 @@ test("empty shop shows one step; with stock the owner sees cards, a cashier no m
     0,
   );
   await expect(cashierPage.getByText(/50.00/)).toHaveCount(0);
-  await expect(cashierPage.getByRole("link", { name: /قرّب يخلص/ })).toHaveCount(
-    0,
-  );
+  await expect(
+    cashierPage.getByRole("main").getByRole("link", { name: /قرّب يخلص/ }),
+  ).toHaveCount(0);
   expect(await cashierPage.content()).not.toContain("50.00");
 });
