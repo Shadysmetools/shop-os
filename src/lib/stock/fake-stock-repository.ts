@@ -9,10 +9,22 @@ import {
 } from "./stock-repository";
 
 // T-INV-3: an in-memory StockRepository for unit tests. Same rules as the
-// database function adjust_stock: your shop only, opening once, a reason for
-// adjustments, whole numbers for piece/box, never below zero.
+// database function adjust_stock: your shop only, a valid quantity, opening
+// once, a reason for adjustments, whole numbers for piece/box, a note of at
+// most 200 characters, never below zero.
+//
+// Quantities are kept as whole THOUSANDTHS (2.5 kg = 2500), like the
+// database's numeric(12, 3). Adding JavaScript decimals directly would
+// drift: 0.3 - 0.1 - 0.2 is not exactly 0 there.
 
-type Row = StockMovement & { productId: string; seq: number };
+type Row = Omit<StockMovement, "qty"> & {
+  productId: string;
+  milli: number; // qty in thousandths
+  seq: number; // insert order, for "newest first"
+};
+
+const toMilli = (qty: number) => Math.round(qty * 1000);
+const trimmed = (note: string | null) => note?.trim() || null;
 
 export class FakeStockRepository implements StockRepository {
   private products = new Map<string, { shopId: string; unit: Unit }>();
@@ -34,10 +46,11 @@ export class FakeStockRepository implements StockRepository {
       productId,
       type: change.type,
       reason: change.type === "adjustment" ? change.reason : null,
-      note: change.note,
-      qty: change.qty,
+      note: trimmed(change.note),
+      milli: toMilli(change.qty),
       createdAt: new Date().toISOString(),
-      userName: "Test owner",
+      userName: null,
+      userEmail: "owner@example.com",
       seq: this.seq++,
     });
   }
@@ -46,31 +59,46 @@ export class FakeStockRepository implements StockRepository {
     return this.products.get(productId)?.shopId === this.shopId;
   }
 
-  async onHand(productId: string) {
-    if (!this.mine(productId)) return 0;
+  private onHandMilli(productId: string) {
     return this.rows
       .filter((r) => r.productId === productId)
-      .reduce((sum, r) => sum + r.qty, 0);
+      .reduce((sum, r) => sum + r.milli, 0);
+  }
+
+  async onHand(productId: string) {
+    return this.mine(productId) ? this.onHandMilli(productId) / 1000 : 0;
   }
 
   async history(productId: string, limit = 50): Promise<StockMovement[]> {
     if (!this.mine(productId)) return [];
+    const max = Math.min(Math.max(limit, 1), 200); // like the database
     return this.rows
       .filter((r) => r.productId === productId)
       .sort((a, b) => b.seq - a.seq)
-      .slice(0, limit)
+      .slice(0, max)
       .map((r) => ({
         id: r.id,
         type: r.type,
         reason: r.reason,
         note: r.note,
-        qty: r.qty,
+        qty: r.milli / 1000,
         createdAt: r.createdAt,
         userName: r.userName,
+        userEmail: r.userEmail,
       }));
   }
 
   async change(productId: string, change: StockChange): Promise<StockResult> {
+    const { qty } = change;
+    // Same order of checks as adjust_stock.
+    // More than 3 decimals? (1.005 * 1000 is 1004.9999... in JavaScript,
+    // so compare with a tiny tolerance, not ===.)
+    if (
+      !Number.isFinite(qty) ||
+      qty === 0 ||
+      Math.abs(qty * 1000 - toMilli(qty)) > 1e-6
+    )
+      return { ok: false, error: "invalidQty" };
     const product = this.products.get(productId);
     if (!product || !this.mine(productId))
       return { ok: false, error: "notFound" };
@@ -79,18 +107,17 @@ export class FakeStockRepository implements StockRepository {
       !adjustmentReasons.includes(change.reason)
     )
       return { ok: false, error: "reasonRequired" };
-    if (
-      (product.unit === "piece" || product.unit === "box") &&
-      !Number.isInteger(change.qty)
-    )
+    if ((trimmed(change.note)?.length ?? 0) > 200)
+      return { ok: false, error: "noteTooLong" };
+    const after = this.onHandMilli(productId) + toMilli(qty);
+    if ((product.unit === "piece" || product.unit === "box") && after % 1000)
       return { ok: false, error: "wholeUnitsOnly" };
     if (
       change.type === "opening" &&
       this.rows.some((r) => r.productId === productId)
     )
       return { ok: false, error: "openingExists" };
-    if ((await this.onHand(productId)) + change.qty < 0)
-      return { ok: false, error: "belowZero" };
+    if (after < 0) return { ok: false, error: "belowZero" };
     this.addMovement(productId, change);
     return { ok: true };
   }

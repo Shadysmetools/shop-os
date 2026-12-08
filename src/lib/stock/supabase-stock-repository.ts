@@ -22,11 +22,14 @@ type HistoryRow = {
   qty: number | string;
   created_at: string;
   user_name: string | null;
+  user_email: string | null;
 };
 
 // adjust_stock raises these message keys for expected problems.
 const knownErrors: Record<string, StockError> = {
   stock_product_not_found: "notFound",
+  stock_qty_invalid: "invalidQty",
+  stock_note_too_long: "noteTooLong",
   stock_below_zero: "belowZero",
   stock_opening_exists: "openingExists",
   stock_whole_units_only: "wholeUnitsOnly",
@@ -58,6 +61,7 @@ export class SupabaseStockRepository implements StockRepository {
       qty: Number(row.qty),
       createdAt: row.created_at,
       userName: row.user_name,
+      userEmail: row.user_email,
     }));
   }
 

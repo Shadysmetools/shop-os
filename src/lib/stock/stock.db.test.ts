@@ -200,7 +200,66 @@ describe("stock_movements: the rules", () => {
       ["adjustment", "damaged", -3],
       ["opening", null, 20],
     ]);
-    // createUser has no full name, so the email shows.
-    expect(history.map((h) => h.user_name)).toEqual([hoda.email, ahmed.email]);
+    // createUser sets no full name; the email is always there.
+    expect(history.map((h) => [h.user_name, h.user_email])).toEqual([
+      [null, hoda.email],
+      [null, ahmed.email],
+    ]);
+  });
+
+  it('"NaN" sent straight to the API is refused (it would break the sum forever)', async () => {
+    const id = await newProduct(shopA);
+    await adjust(ahmed, id, "opening", 4);
+    const res = await asUser(ahmed, "POST", "rpc/adjust_stock", {
+      p_product_id: id,
+      p_type: "adjustment",
+      p_qty: "NaN",
+      p_reason: "count",
+      p_note: null,
+    });
+    expect(res.status).toBe(400);
+    expect(await onHand(ahmed, id)).toBe(4);
+  });
+
+  it("history always shows the real email, even if a user renames themself", async () => {
+    const id = await newProduct(shopA);
+    await adjust(ahmed, id, "opening", 9);
+    // Anyone can change their own full_name (auth.updateUser), so Hoda
+    // pretends to be Ahmed before taking stock out.
+    await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/user`, {
+      method: "PUT",
+      headers: {
+        apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+        Authorization: `Bearer ${hoda.token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ data: { full_name: "Ahmed (owner)" } }),
+    });
+    await adjust(hoda, id, "adjustment", -9, "lost");
+    const [latest] = (
+      await asUser(ahmed, "POST", "rpc/stock_history", { p_product_id: id })
+    ).body as Record<string, unknown>[];
+    expect(latest.user_name).toBe("Ahmed (owner)");
+    expect(latest.user_email).toBe(hoda.email);
+  });
+
+  it("a product whose unit changed from kg to piece can still go back to 0", async () => {
+    const res = await asAdmin("POST", "products", {
+      shop_id: shopA,
+      name_en: `Unit change ${run}`,
+      unit: "kg",
+    });
+    const id = (res.body as { id: string }[])[0].id;
+    await adjust(ahmed, id, "opening", 2.5);
+    await asAdmin("PATCH", `products?id=eq.${id}`, { unit: "piece" });
+    // Taking 1 out would leave 1.5 pieces: refused ...
+    expect((await adjust(ahmed, id, "adjustment", -1, "count")).status).toBe(
+      400,
+    );
+    // ... but bringing it to a whole number (here 0) works.
+    expect((await adjust(ahmed, id, "adjustment", -2.5, "count")).status).toBe(
+      200,
+    );
+    expect(await onHand(ahmed, id)).toBe(0);
   });
 });

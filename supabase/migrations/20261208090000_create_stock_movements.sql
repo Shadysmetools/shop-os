@@ -17,8 +17,10 @@ create table public.stock_movements (
   id uuid primary key default gen_random_uuid(),
   shop_id uuid not null references public.shops (id) on delete cascade,
   product_id uuid not null,
-  -- Signed: +20 in, -3 out. 3 decimals for kg and liter. Never 0.
-  qty numeric(12, 3) not null check (qty <> 0),
+  -- Signed: +20 in, -3 out. 3 decimals for kg and liter. Never 0, and
+  -- never NaN ("not a number" is a valid numeric in Postgres; one NaN row
+  -- would make the product's sum NaN forever).
+  qty numeric(12, 3) not null check (qty <> 0 and qty <> 'NaN'),
   type text not null
     check (type in ('opening', 'sale', 'purchase', 'adjustment', 'returned')),
   -- Only a manual adjustment has a reason, and it must have one (INV-5).
@@ -37,7 +39,8 @@ create table public.stock_movements (
   foreign key (shop_id, product_id) references public.products (shop_id, id)
 );
 
--- "This product's movements, newest first" (history and on hand).
+-- "This product's movements, newest first" (history and on hand). Every
+-- query below filters on shop_id AND product_id, so it can use this index.
 create index stock_movements_shop_product_created_idx
   on public.stock_movements (shop_id, product_id, created_at);
 
@@ -67,7 +70,8 @@ set search_path = ''
 as $$
   select coalesce(sum(qty), 0)
   from public.stock_movements
-  where product_id = p_product_id;
+  where shop_id = (select shop_id from public.products where id = p_product_id)
+    and product_id = p_product_id;
 $$;
 
 -- ---------------------------------------------------------------------------
@@ -96,7 +100,7 @@ begin
   if p_type is null or p_type not in ('opening', 'adjustment') then
     raise exception 'stock_type_invalid' using errcode = '22023';
   end if;
-  if p_qty is null or p_qty = 0 or p_qty <> round(p_qty, 3) then
+  if p_qty is null or p_qty = 'NaN' or p_qty = 0 or p_qty <> round(p_qty, 3) then
     raise exception 'stock_qty_invalid' using errcode = '22023';
   end if;
 
@@ -120,16 +124,25 @@ begin
     and (p_reason is null or p_reason not in ('count', 'damaged', 'lost')) then
     raise exception 'stock_reason_required' using errcode = 'P0001';
   end if;
-  if v_product.unit in ('piece', 'box') and p_qty <> trunc(p_qty) then
-    raise exception 'stock_whole_units_only' using errcode = 'P0001';
+  if length(btrim(p_note, E' \t\r\n')) > 200 then
+    raise exception 'stock_note_too_long' using errcode = 'P0001';
   end if;
 
   select coalesce(sum(qty), 0) into v_on_hand
   from public.stock_movements
-  where product_id = p_product_id;
+  where shop_id = v_product.shop_id and product_id = p_product_id;
+
+  -- Pieces and boxes stay whole. The RESULT is checked, not the change: a
+  -- product that was sold by kg (2.5 on hand) and is now a "piece" can
+  -- still be brought to 2 or 0.
+  if v_product.unit in ('piece', 'box')
+    and v_on_hand + p_qty <> trunc(v_on_hand + p_qty) then
+    raise exception 'stock_whole_units_only' using errcode = 'P0001';
+  end if;
 
   if p_type = 'opening' and exists (
-    select 1 from public.stock_movements where product_id = p_product_id
+    select 1 from public.stock_movements
+    where shop_id = v_product.shop_id and product_id = p_product_id
   ) then
     raise exception 'stock_opening_exists' using errcode = 'P0001';
   end if;
@@ -152,8 +165,9 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- stock_history: the product's movements, newest first, with the name of
--- who made each one (their full name from sign-up, else their email). The
--- names live in auth.users, which users can't read, hence security definer:
+-- who made each one: their full name from sign-up AND their email. Anyone
+-- can rename themself (the name is theirs to edit), so the screen always
+-- shows the email too: it can't be faked. Both live in auth.users, which users can't read, hence security definer:
 -- it only answers for products of a shop you belong to.
 -- ---------------------------------------------------------------------------
 create function public.stock_history(p_product_id uuid, p_limit int default 50)
@@ -164,7 +178,8 @@ returns table (
   note text,
   qty numeric,
   created_at timestamptz,
-  user_name text
+  user_name text,
+  user_email text
 )
 language sql
 stable
@@ -173,10 +188,12 @@ set search_path = ''
 as $$
   select
     m.id, m.type, m.reason, m.note, m.qty, m.created_at,
-    coalesce(nullif(btrim(u.raw_user_meta_data ->> 'full_name'), ''), u.email)
+    nullif(btrim(u.raw_user_meta_data ->> 'full_name'), ''),
+    u.email::text
   from public.stock_movements m
   left join auth.users u on u.id = m.created_by
-  where m.product_id = p_product_id
+  where m.shop_id = (select shop_id from public.products where id = p_product_id)
+    and m.product_id = p_product_id
     and private.is_member(m.shop_id)
   order by m.created_at desc, m.id
   limit least(greatest(coalesce(p_limit, 50), 1), 200);

@@ -31,7 +31,10 @@ export type StockMovement = {
   note: string | null;
   qty: number; // signed: +20 in, -3 out. Decimals for kg and liter.
   createdAt: string;
-  userName: string | null; // full name from sign-up, else email
+  // Who made it. The name is the user's own (they can change it), so screens
+  // always show the email too: that one can't be faked.
+  userName: string | null;
+  userEmail: string | null; // null if the account was deleted
 };
 
 /** What the owner or manager fills in. */
@@ -47,6 +50,8 @@ export type StockChange =
 /** Expected problems, returned (not thrown) so callers must handle them. */
 export type StockError =
   | "notFound" // no such product in your shop
+  | "invalidQty" // 0, not a number, or more than 3 decimals
+  | "noteTooLong" // more than 200 characters
   | "belowZero" // on hand would go under 0
   | "openingExists" // opening stock only while there are no movements yet
   | "wholeUnitsOnly" // 2.5 of a "piece" product

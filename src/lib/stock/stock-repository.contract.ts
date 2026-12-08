@@ -141,5 +141,55 @@ export function stockRepositoryContract(
         }),
       ).toEqual({ ok: false, error: "notFound" });
     });
+
+    it("a quantity of 0, or with more than 3 decimals, is refused", async () => {
+      const { repo, newProduct } = setup();
+      const id = await newProduct("kg");
+      for (const qty of [0, 1.2345, Number.NaN])
+        expect(
+          await repo.change(id, { type: "opening", qty, note: null }),
+        ).toEqual({ ok: false, error: "invalidQty" });
+      expect(await repo.history(id)).toEqual([]);
+    });
+
+    it("a note longer than 200 characters is refused", async () => {
+      const { repo, newProduct } = setup();
+      const id = await newProduct("piece");
+      expect(
+        await repo.change(id, {
+          type: "opening",
+          qty: 1,
+          note: "x".repeat(201),
+        }),
+      ).toEqual({ ok: false, error: "noteTooLong" });
+      expect(
+        await repo.change(id, {
+          type: "opening",
+          qty: 1,
+          note: "x".repeat(200),
+        }),
+      ).toEqual({ ok: true });
+    });
+
+    it("kilogram sums are exact: 0.3 - 0.1 - 0.2 leaves exactly 0", async () => {
+      const { repo, newProduct } = setup();
+      const id = await newProduct("kg");
+      await repo.change(id, { type: "opening", qty: 0.3, note: null });
+      await repo.change(id, {
+        type: "adjustment",
+        qty: -0.1,
+        reason: "count",
+        note: null,
+      });
+      expect(
+        await repo.change(id, {
+          type: "adjustment",
+          qty: -0.2,
+          reason: "count",
+          note: null,
+        }),
+      ).toEqual({ ok: true });
+      expect(await repo.onHand(id)).toBe(0);
+    });
   });
 }
