@@ -47,6 +47,23 @@ export class SupabaseStockRepository implements StockRepository {
     return Number(data);
   }
 
+  async onHandMany(
+    shopId: string,
+    productIds: string[],
+  ): Promise<Map<string, number>> {
+    if (productIds.length === 0) return new Map();
+    const { data, error } = await this.supabase.rpc("stock_on_hand_many", {
+      p_shop_id: shopId,
+      p_product_ids: productIds,
+    });
+    if (error) throw error;
+    return new Map(
+      (data as { product_id: string; on_hand: number | string }[]).map(
+        (row) => [row.product_id, Number(row.on_hand)],
+      ),
+    );
+  }
+
   async history(productId: string, limit = 50): Promise<StockMovement[]> {
     const { data, error } = await this.supabase.rpc("stock_history", {
       p_product_id: productId,

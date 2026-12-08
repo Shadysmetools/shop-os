@@ -10,26 +10,28 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatMoney } from "@/lib/format-money";
+import { formatQty } from "@/lib/format-stock";
 import type { Category } from "@/lib/products/category-repository";
 import type { Product } from "@/lib/products/product-repository";
 
-// The products table. A server component: the cost column is only rendered
-// for roles that may see it (showCost), so a cashier's browser never
-// receives cost prices.
+// The products table (T-UX-2): name, SKU, category, price and the quantity on
+// hand (red badge at or below min stock). No cost column: cost prices live
+// on the product page, for owners and managers.
 export async function ProductTable({
   products,
   categories,
   currency,
   locale,
-  showCost,
+  onHand,
 }: {
   products: Product[];
   categories: Category[];
   currency: string;
   locale: "ar" | "en";
-  showCost: boolean;
+  onHand: Map<string, number>; // product id -> quantity on hand
 }) {
   const t = await getTranslations("Products.list");
+  const tUnits = await getTranslations("Products.form.units");
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
   // The name in the current language, else the other one (one is required).
   const nameOf = (p: Product) =>
@@ -45,7 +47,7 @@ export async function ProductTable({
             {t("category")}
           </TableHead>
           <TableHead className="text-end">{t("price")}</TableHead>
-          {showCost && <TableHead className="text-end">{t("cost")}</TableHead>}
+          <TableHead className="text-end">{t("quantity")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -77,16 +79,46 @@ export async function ProductTable({
             <TableCell className="text-end">
               {formatMoney(p.salePrice, currency, locale)}
             </TableCell>
-            {showCost && (
-              <TableCell className="text-end">
-                {p.costPrice === null
-                  ? ""
-                  : formatMoney(p.costPrice, currency, locale)}
-              </TableCell>
-            )}
+            <TableCell className="text-end">
+              <QuantityCell
+                qty={onHand.get(p.id) ?? 0}
+                low={p.minStock > 0 && (onHand.get(p.id) ?? 0) <= p.minStock}
+                label={t("lowBadge")}
+                unit={tUnits(p.unit)}
+                locale={locale}
+              />
+            </TableCell>
           </TableRow>
         ))}
       </TableBody>
     </Table>
+  );
+}
+
+function QuantityCell({
+  qty,
+  low,
+  label,
+  unit,
+  locale,
+}: {
+  qty: number;
+  low: boolean;
+  label: string;
+  unit: string;
+  locale: "ar" | "en";
+}) {
+  const text = `${formatQty(qty, locale, false)} ${unit}`;
+  if (!low) return <span>{text}</span>;
+  // Red AND a word, so it is not colour alone.
+  return (
+    <span className="inline-flex flex-col items-end gap-0.5">
+      <span className="font-semibold text-red-700 dark:text-red-400">
+        {text}
+      </span>
+      <span className="rounded bg-red-100 px-1.5 text-xs font-medium text-red-800 dark:bg-red-950 dark:text-red-200">
+        {label}
+      </span>
+    </span>
   );
 }

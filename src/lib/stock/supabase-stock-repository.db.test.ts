@@ -75,6 +75,7 @@ function repoFor(user: TestUser) {
 
 stockRepositoryContract("supabase", () => ({
   repo: repoFor(owner),
+  shopId: shopA,
   newProduct: (unit) => addProduct(shopA, unit),
   otherShopProductId,
 }));

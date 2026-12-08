@@ -69,6 +69,14 @@ export class FakeStockRepository implements StockRepository {
     return this.mine(productId) ? this.onHandMilli(productId) / 1000 : 0;
   }
 
+  async onHandMany(shopId: string, productIds: string[]) {
+    const result = new Map<string, number>();
+    for (const id of productIds)
+      if (this.products.get(id)?.shopId === shopId)
+        result.set(id, this.onHandMilli(id) / 1000);
+    return result;
+  }
+
   async history(productId: string, limit = 50): Promise<StockMovement[]> {
     if (!this.mine(productId)) return [];
     const max = Math.min(Math.max(limit, 1), 200); // like the database

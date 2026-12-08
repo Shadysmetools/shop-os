@@ -8,6 +8,7 @@ fake.addMovement("other-product", { type: "opening", qty: 10, note: null });
 
 stockRepositoryContract("fake", () => ({
   repo: fake,
+  shopId: "shop-a",
   newProduct: async (unit) => {
     const id = crypto.randomUUID();
     fake.addProduct(id, "shop-a", unit);

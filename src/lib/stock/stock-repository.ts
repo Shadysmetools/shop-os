@@ -62,6 +62,11 @@ export type StockResult = { ok: true } | { ok: false; error: StockError };
 export interface StockRepository {
   /** On hand: the sum of the product's movements (0 if none, or not yours). */
   onHand(productId: string): Promise<number>;
+  /** On hand for many products of this shop in one query (0 if no movements). */
+  onHandMany(
+    shopId: string,
+    productIds: string[],
+  ): Promise<Map<string, number>>;
   /** The product's movements, newest first (at most `limit`). */
   history(productId: string, limit?: number): Promise<StockMovement[]>;
   /** Add one movement. Only owners and managers (products.manage). */

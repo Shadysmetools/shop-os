@@ -9,6 +9,7 @@ import type { StockRepository } from "./stock-repository";
 
 export type StockContractSetup = {
   repo: StockRepository; // acts as an owner of one shop
+  shopId: string; // that shop
   /** Adds a new product (no movements yet) to that shop; returns its id. */
   newProduct(unit: Unit): Promise<string>;
   /** A product of ANOTHER shop that already has stock. */
@@ -25,6 +26,18 @@ export function stockRepositoryContract(
       const id = await newProduct("piece");
       expect(await repo.onHand(id)).toBe(0);
       expect(await repo.history(id)).toEqual([]);
+    });
+
+    it("onHandMany: one answer per product of the shop, 0 without movements, none for another shop", async () => {
+      const { repo, shopId, newProduct, otherShopProductId } = setup();
+      const a = await newProduct("piece");
+      const b = await newProduct("piece");
+      await repo.change(a, { type: "opening", qty: 7, note: null });
+      const got = await repo.onHandMany(shopId, [a, b, otherShopProductId]);
+      expect(got.get(a)).toBe(7);
+      expect(got.get(b)).toBe(0);
+      expect(got.has(otherShopProductId)).toBe(false);
+      expect((await repo.onHandMany(shopId, [])).size).toBe(0);
     });
 
     it("opening +20 gives on hand 20", async () => {
