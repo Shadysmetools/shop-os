@@ -73,6 +73,9 @@ supabase/templates/   Supabase Auth email templates: confirmation (sign-up), mag
 src/lib/products/     ProductRepository (interface), the Supabase one (the ONLY code that queries products), an in-memory fake, shared contract tests both must pass, ProductService (T-INV-1)
 src/lib/stock/        StockRepository: the insert-only stock ledger (T-INV-3). Writes only via the adjust_stock DB function (locks the product, never below zero)
 src/lib/stock-actions.ts  Server Action: the "Adjust stock" form on the product page (/app/products/[id])
+src/lib/stock/*alert*  T-INV-4: StockAlertRepository (one open alert while on hand <= min stock > 0; writes only via the sync_stock_alert DB function)
+src/lib/stock/low-stock-observer.ts  T-INV-4: listens to stock.changed / product.saved and syncs the product's alert
+src/lib/events/       T-INV-4: event-bus.ts (Observer, ADR 0004), app-events.ts (the event names), request-events.ts (one bus per request, every listener signed up)
 src/lib/pricing.ts    The only place for money math (from SO-M4)
 src/**/*.test.ts      Vitest unit tests, next to the code they test
 src/**/*.db.test.ts   Tests against the local database (pnpm test:db)

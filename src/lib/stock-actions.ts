@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { getMyMembership } from "@/lib/auth";
+import { requestEvents } from "@/lib/events/request-events";
 import { can } from "@/lib/permissions";
 import { changeStock } from "@/lib/stock/stock-form";
 import { SupabaseStockRepository } from "@/lib/stock/supabase-stock-repository";
@@ -50,6 +51,21 @@ export async function adjustStockAction(
   if (!result.ok) {
     const { form, ...errors } = result.errors;
     return form ? { formError: form } : { errors };
+  }
+
+  // T-INV-4: tell the listeners (the low-stock check). The change is
+  // already saved: if the events fail, log it and still say "saved", or a
+  // retry would change the stock twice. (A failing listener is logged by
+  // the bus itself.)
+  try {
+    await (
+      await requestEvents()
+    ).publish("stock.changed", {
+      shopId: membership.shop.id,
+      productId: productId.data,
+    });
+  } catch (error) {
+    console.error("adjustStockAction: events failed", error);
   }
 
   revalidatePath(`/app/products/${productId.data}`);

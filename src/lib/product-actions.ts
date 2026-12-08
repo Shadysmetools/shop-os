@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { getMyMembership } from "@/lib/auth";
+import { requestEvents } from "@/lib/events/request-events";
 import { can } from "@/lib/permissions";
 import { moneyDecimals } from "@/lib/pricing";
 import { addCategory } from "@/lib/products/category-form";
@@ -56,6 +57,19 @@ export async function saveProductAction(
   if (!result.ok) {
     const { form, ...errors } = result.errors;
     return form ? { formError: form } : { errors };
+  }
+
+  // T-INV-4: min stock may have changed, so the low-stock check reruns.
+  // The product is already saved: if the events fail, log it and go on.
+  try {
+    await (
+      await requestEvents()
+    ).publish("product.saved", {
+      shopId: membership.shop.id,
+      productId: result.product.id,
+    });
+  } catch (error) {
+    console.error("saveProductAction: events failed", error);
   }
 
   revalidatePath("/app/products");

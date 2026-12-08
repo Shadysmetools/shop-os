@@ -19,6 +19,12 @@ vi.mock("@/lib/supabase/server", () => ({ createClient }));
 vi.mock("@/lib/products/product-form", () => ({ saveProduct }));
 vi.mock("@/lib/products/category-form", () => ({ addCategory }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+// T-INV-4: the event bus is replaced; we only check what is published.
+const publish = vi.hoisted(() => vi.fn(async () => []));
+const requestEvents = vi.hoisted(() =>
+  vi.fn(async () => ({ publish }) as unknown),
+);
+vi.mock("@/lib/events/request-events", () => ({ requestEvents }));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
@@ -49,7 +55,7 @@ describe("saveProductAction", () => {
   });
 
   it("passes the shop, the currency's decimals and the hidden id", async () => {
-    saveProduct.mockResolvedValue({ ok: true, product: {} });
+    saveProduct.mockResolvedValue({ ok: true, product: { id: "p-1" } });
     const data = new FormData();
     data.set("id", "p-1");
     await expect(saveProductAction({}, data)).rejects.toThrow("NEXT_REDIRECT");
@@ -60,6 +66,11 @@ describe("saveProductAction", () => {
       2,
       "p-1",
     );
+    // T-INV-4: min stock may have changed, so the low-stock check reruns.
+    expect(publish).toHaveBeenCalledWith("product.saved", {
+      shopId: "shop-a",
+      productId: "p-1",
+    });
   });
 
   it("returns field errors, and a form error for notFound", async () => {
@@ -77,6 +88,17 @@ describe("saveProductAction", () => {
     expect(await saveProductAction({}, new FormData())).toEqual({
       formError: "notFound",
     });
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it("the event bus can't start: the saved product still redirects", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    saveProduct.mockResolvedValue({ ok: true, product: { id: "p-1" } });
+    requestEvents.mockRejectedValueOnce(new Error("no client"));
+    await expect(saveProductAction({}, new FormData())).rejects.toThrow(
+      "NEXT_REDIRECT",
+    );
+    expect(log).toHaveBeenCalled();
   });
 
   it("an unexpected error is logged and shown as a general message", async () => {

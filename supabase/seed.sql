@@ -91,7 +91,19 @@ insert into public.stock_movements (shop_id, product_id, qty, type, created_by)
 select p.shop_id, p.id, v.qty, 'opening', v.created_by::uuid
 from (values
   ('CASE-IP15-BLK', 25, 'a0000000-0000-4000-8000-000000000001'),
-  ('CHG-20W', 10, 'a0000000-0000-4000-8000-000000000001'),
-  ('LIP-RED', 12, 'b0000000-0000-4000-8000-000000000002')
+  ('CHG-20W', 2, 'a0000000-0000-4000-8000-000000000001'), -- min 3: low (T-INV-4)
+  ('LIP-RED', 3, 'b0000000-0000-4000-8000-000000000002') -- min 4: low (T-INV-4)
 ) as v (sku, qty, created_by)
 join public.products p on p.sku = v.sku;
+
+-- Low-stock alerts (T-INV-4): one low product per demo shop (20W charger,
+-- red lipstick). Same rule as sync_stock_alert: on hand <= min stock > 0.
+insert into public.stock_alerts (shop_id, product_id, level, min_stock)
+select p.shop_id, p.id, coalesce(s.on_hand, 0), p.min_stock
+from public.products p
+left join (
+  select shop_id, product_id, sum(qty) as on_hand
+  from public.stock_movements
+  group by shop_id, product_id
+) s on s.shop_id = p.shop_id and s.product_id = p.id
+where p.is_active and p.min_stock > 0 and coalesce(s.on_hand, 0) <= p.min_stock;

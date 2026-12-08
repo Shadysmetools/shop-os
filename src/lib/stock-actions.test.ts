@@ -16,6 +16,12 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("@/lib/supabase/server", () => ({ createClient }));
 vi.mock("@/lib/stock/stock-form", () => ({ changeStock }));
 vi.mock("next/cache", () => ({ revalidatePath }));
+// T-INV-4: the event bus is replaced; we only check what is published.
+const publish = vi.hoisted(() => vi.fn(async () => []));
+const requestEvents = vi.hoisted(() =>
+  vi.fn(async () => ({ publish }) as unknown),
+);
+vi.mock("@/lib/events/request-events", () => ({ requestEvents }));
 
 const { adjustStockAction } = await import("./stock-actions");
 
@@ -62,6 +68,10 @@ describe("adjustStockAction", () => {
       data,
     );
     expect(revalidatePath).toHaveBeenCalledWith(`/app/products/${productId}`);
+    expect(publish).toHaveBeenCalledWith("stock.changed", {
+      shopId: "shop-a",
+      productId,
+    });
   });
 
   it("returns field errors, and a form error for notFound", async () => {
@@ -79,6 +89,18 @@ describe("adjustStockAction", () => {
     expect(await adjustStockAction({}, formFor(productId))).toEqual({
       formError: "notFound",
     });
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it("the event bus can't start: the saved change still says saved", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    changeStock.mockResolvedValue({ ok: true });
+    requestEvents.mockRejectedValueOnce(new Error("no client"));
+    expect(await adjustStockAction({}, formFor(productId))).toEqual({
+      saved: true,
+    });
+    expect(revalidatePath).toHaveBeenCalled();
+    expect(log).toHaveBeenCalled();
   });
 
   it("an unexpected failure: a general message, logged", async () => {
@@ -89,5 +111,6 @@ describe("adjustStockAction", () => {
     });
     expect(log).toHaveBeenCalled();
     expect(revalidatePath).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
   });
 });
