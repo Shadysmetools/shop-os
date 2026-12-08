@@ -18,7 +18,9 @@ export type Product = {
   barcode: string | null;
   categoryId: string | null;
   unit: Unit;
-  costPrice: number; // piastres: 12.50 EGP = 1250
+  // piastres: 12.50 EGP = 1250. null = you may not see it (a cashier):
+  // the cost lives in its own table, owner and manager only (T-INV-8).
+  costPrice: number | null;
   salePrice: number; // piastres
   minStock: number; // can be decimal (2.5 kg)
   isActive: boolean; // false = archived

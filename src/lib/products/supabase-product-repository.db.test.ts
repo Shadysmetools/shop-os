@@ -16,7 +16,7 @@ import { SupabaseProductRepository } from "./supabase-product-repository";
 // the same rules as the fake. Needs `pnpm db:start`, then `pnpm test:db`.
 
 const run = crypto.randomUUID().slice(0, 8);
-let ahmed: TestUser, mona: TestUser;
+let ahmed: TestUser, mona: TestUser, karim: TestUser;
 let shopA: string, shopB: string, categoryA: string, categoryB: string;
 
 const repoFor = (user: TestUser) =>
@@ -32,8 +32,10 @@ const repoFor = (user: TestUser) =>
   );
 
 beforeAll(async () => {
-  [ahmed, mona] = await Promise.all(
-    ["ahmed", "mona"].map((n) => createUser(`repo-${run}-${n}@example.com`)),
+  [ahmed, mona, karim] = await Promise.all(
+    ["ahmed", "mona", "karim"].map((n) =>
+      createUser(`repo-${run}-${n}@example.com`),
+    ),
   );
   const shops = await asAdmin("POST", "shops", [
     { name: `Repo A ${run}` },
@@ -43,6 +45,7 @@ beforeAll(async () => {
   await asAdmin("POST", "shop_members", [
     { shop_id: shopA, user_id: ahmed.id, role: "owner" },
     { shop_id: shopB, user_id: mona.id, role: "owner" },
+    { shop_id: shopA, user_id: karim.id, role: "cashier" },
   ]);
   const categories = await asAdmin("POST", "categories", [
     { shop_id: shopA, name: "Cases" },
@@ -56,7 +59,9 @@ beforeAll(async () => {
 afterAll(async () => {
   if (shopA && shopB)
     await asAdmin("DELETE", `shops?id=in.(${shopA},${shopB})`);
-  await Promise.all([ahmed, mona].filter(Boolean).map((u) => deleteUser(u.id)));
+  await Promise.all(
+    [ahmed, mona, karim].filter(Boolean).map((u) => deleteUser(u.id)),
+  );
 });
 
 productRepositoryContract("supabase", () => ({
@@ -65,6 +70,44 @@ productRepositoryContract("supabase", () => ({
   categoryId: categoryA,
   otherShop: { repo: repoFor(mona), shopId: shopB, categoryId: categoryB },
 }));
+
+// T-INV-8: a cashier still lists and opens products with their prices, but
+// the cost comes back as null.
+describe("supabase: a cashier never gets the cost", () => {
+  it("list, search and get show products and sale prices, costPrice is null", async () => {
+    const created = await repoFor(ahmed).create(shopA, {
+      nameAr: null,
+      nameEn: `Cashier view ${run}`,
+      sku: null,
+      barcode: null,
+      categoryId: null,
+      unit: "piece",
+      costPrice: 31337,
+      salePrice: 5000,
+      minStock: 0,
+    });
+    if (!created.ok) throw new Error(created.error);
+    const cashier = repoFor(karim);
+
+    const mine = (await cashier.list(shopA)).find(
+      (p) => p.id === created.product.id,
+    );
+    expect(mine).toMatchObject({ salePrice: 5000, costPrice: null });
+    const page = await cashier.search(shopA, {
+      query: `Cashier view ${run}`,
+      page: 1,
+      pageSize: 10,
+    });
+    expect(page.items[0]).toMatchObject({ salePrice: 5000, costPrice: null });
+    expect(await cashier.get(shopA, created.product.id)).toMatchObject({
+      costPrice: null,
+    });
+    // The owner still sees it.
+    expect(
+      (await repoFor(ahmed).get(shopA, created.product.id))?.costPrice,
+    ).toBe(31337);
+  });
+});
 
 // Issue #16: "Given 500 products, search by name, SKU or barcode answers in
 // under 1 second".

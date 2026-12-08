@@ -174,7 +174,7 @@ describe("saveProduct when editing (review follow-ups)", () => {
           barcode: p.barcode ?? "",
           categoryId: p.categoryId ?? "",
           unit: p.unit,
-          costPrice: toMoneyInput(p.costPrice, decimals),
+          costPrice: toMoneyInput(p.costPrice ?? 0, decimals),
           salePrice: toMoneyInput(p.salePrice, decimals),
           minStock: String(p.minStock),
         }),

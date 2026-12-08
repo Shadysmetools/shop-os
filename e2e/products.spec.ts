@@ -72,7 +72,6 @@ test("owner: empty state, then search, scan, filter and pages; cashier: no cost"
     sku: null,
     barcode: null,
     category_id: null,
-    cost_price: 0,
     sale_price: 100,
     ...fields,
   });
@@ -85,18 +84,31 @@ test("owner: empty state, then search, scan, filter and pages; cashier: no cost"
       name_en: "iPhone 15 case, black",
       sku: "CASE-IP15-BLK",
       barcode: "6291041500213",
-      cost_price: 8000,
       sale_price: 15000,
     }),
     product({
       name_en: "USB-C cable",
       sku: "CBL-USBC",
       category_id: cables.id,
-      cost_price: 3000,
       sale_price: 6000,
     }),
   ]);
   expect(saved.status).toBe(201);
+  // Costs live in product_costs (T-INV-8): set the two the test looks at.
+  for (const [sku, cost] of [
+    ["CASE-IP15-BLK", 8000],
+    ["CBL-USBC", 3000],
+  ] as const) {
+    const [p] = rowsOf(
+      await asAdmin(
+        "GET",
+        `products?select=id&shop_id=eq.${shopId}&sku=eq.${sku}`,
+      ),
+    );
+    await asAdmin("PATCH", `product_costs?product_id=eq.${p.id}`, {
+      cost_price: cost,
+    });
+  }
 
   await page.reload();
   await expect(

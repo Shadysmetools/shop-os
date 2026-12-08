@@ -24,8 +24,7 @@ const product = (shopId: string, extra: Record<string, unknown> = {}) => ({
   shop_id: shopId,
   name_ar: "جراب آيفون 15",
   name_en: "iPhone 15 case",
-  cost_price: 8000, // 80.00 EGP in piastres
-  sale_price: 15000,
+  sale_price: 15000, // 150.00 EGP in piastres
   ...extra,
 });
 
@@ -91,7 +90,6 @@ describe("products: who can add, edit, read", () => {
     expect(rowsOf(res)[0]).toMatchObject({
       shop_id: shopA,
       is_active: true,
-      cost_price: 8000,
     });
   });
 
@@ -240,7 +238,6 @@ describe("products: rules the database enforces", () => {
     const bad = [
       { name_ar: null, name_en: null },
       { name_ar: "  ", name_en: "" },
-      { cost_price: -1 },
       { sale_price: -1 },
       { min_stock: -1 },
       { unit: "dozen" },
@@ -329,5 +326,119 @@ describe("categories", () => {
       await asAdmin("GET", `categories?select=name&id=eq.${categoryA}`),
     );
     expect(row.name).toBe("Cases");
+  });
+});
+
+// T-INV-8: the cost price lives in product_costs, owner and manager only.
+describe("product_costs: a cashier and another shop can't read cost", () => {
+  const COST = 31337; // an odd number, easy to spot
+
+  it("15. the cost column is gone from products, for everyone", async () => {
+    for (const user of [ahmed, karim]) {
+      const res = await asUser(user, "GET", "products?select=cost_price");
+      expect(res.status).toBe(400);
+    }
+  });
+
+  it("16. owner and manager read and edit the cost; a new product starts at 0", async () => {
+    const id = await addAsAdmin(product(shopA, { name_en: `Cost ${run}` }));
+    const start = rowsOf(
+      await asUser(ahmed, "GET", `product_costs?product_id=eq.${id}`),
+    );
+    expect(start[0]).toMatchObject({ shop_id: shopA, cost_price: 0 });
+
+    for (const user of [ahmed, hoda]) {
+      const edit = await asUser(
+        user,
+        "PATCH",
+        `product_costs?product_id=eq.${id}`,
+        {
+          cost_price: COST,
+        },
+      );
+      expect(edit.status, JSON.stringify(edit.body)).toBe(200);
+    }
+    const read = rowsOf(
+      await asUser(hoda, "GET", `product_costs?product_id=eq.${id}`),
+    );
+    expect(read[0].cost_price).toBe(COST);
+  });
+
+  it("17. a cashier gets nothing from the cost table, can't write it, and the product embed has no cost", async () => {
+    const id = await addAsAdmin(product(shopA, { name_en: `Hidden ${run}` }));
+    await asAdmin("PATCH", `product_costs?product_id=eq.${id}`, {
+      cost_price: COST,
+    });
+
+    const res = await asUser(karim, "GET", "product_costs");
+    expect(res.status).toBe(200);
+    expect(rowsOf(res)).toEqual([]);
+    expect(
+      rowsOf(await asUser(karim, "GET", `product_costs?product_id=eq.${id}`)),
+    ).toEqual([]);
+
+    // The product itself is still readable, and carries no cost anywhere.
+    const embed = await asUser(
+      karim,
+      "GET",
+      `products?id=eq.${id}&select=name_en,sale_price,product_costs(cost_price)`,
+    );
+    expect(JSON.stringify(embed.body)).not.toContain(String(COST));
+
+    await asUser(
+      karim,
+      "PATCH",
+      `product_costs?product_id=eq.${id}`,
+      { cost_price: 1 },
+      "return=minimal",
+    );
+    const insert = await asUser(
+      karim,
+      "POST",
+      "product_costs",
+      { product_id: id, shop_id: shopA, cost_price: 1 },
+      "return=minimal",
+    );
+    expect([401, 403, 409]).toContain(insert.status);
+    expect(
+      rowsOf(await asAdmin("GET", `product_costs?product_id=eq.${id}`))[0]
+        .cost_price,
+    ).toBe(COST);
+  });
+
+  it("18. another shop's owner can't read or change my product's cost", async () => {
+    const id = await addAsAdmin(product(shopA, { name_en: `Theirs ${run}` }));
+    await asAdmin("PATCH", `product_costs?product_id=eq.${id}`, {
+      cost_price: COST,
+    });
+
+    expect(
+      rowsOf(await asUser(mona, "GET", `product_costs?product_id=eq.${id}`)),
+    ).toEqual([]);
+    await asUser(
+      mona,
+      "PATCH",
+      `product_costs?product_id=eq.${id}`,
+      { cost_price: 1 },
+      "return=minimal",
+    );
+    expect(
+      rowsOf(await asAdmin("GET", `product_costs?product_id=eq.${id}`))[0]
+        .cost_price,
+    ).toBe(COST);
+  });
+
+  it("19. nobody deletes a cost row; it goes with its product", async () => {
+    const id = await addAsAdmin(product(shopA, { name_en: `Del ${run}` }));
+    await asUser(
+      ahmed,
+      "DELETE",
+      `product_costs?product_id=eq.${id}`,
+      undefined,
+      "return=minimal",
+    );
+    expect(
+      rowsOf(await asAdmin("GET", `product_costs?product_id=eq.${id}`)),
+    ).toHaveLength(1);
   });
 });

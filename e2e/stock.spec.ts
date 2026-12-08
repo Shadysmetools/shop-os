@@ -49,10 +49,13 @@ test("owner adds opening stock, adjusts with a reason, and a cashier only reads"
       name_en: "USB-C cable 1m",
       // An unusual number, easy to spot anywhere in the page: a cashier must
       // never get it, as 31337 (the raw piastres) or 313.37.
-      cost_price: 31337,
       sale_price: 5000,
     }),
   );
+  // The cost lives in its own table (T-INV-8), hidden from cashiers.
+  await asAdmin("PATCH", `product_costs?product_id=eq.${product.id}`, {
+    cost_price: 31337,
+  });
 
   const page = await (await browser.newContext()).newPage();
   await logIn(page, owner.user!.email);
