@@ -5,6 +5,7 @@ import { useActionState, useState, type SubmitEvent } from "react";
 
 import { PasswordField } from "@/components/auth/password-field";
 import { FormField } from "@/components/auth/form-field";
+import { FormError } from "@/components/auth/form-error";
 import { Button } from "@/components/ui/button";
 import { signUpAction, type AuthFormState } from "@/lib/auth-actions";
 import { fieldErrors, signUpSchema } from "@/lib/validation/auth";
@@ -41,6 +42,7 @@ export function SignUpForm() {
       action={formAction}
       onSubmit={onSubmit}
       noValidate
+      aria-busy={pending}
       className="flex flex-col gap-4"
     >
       <FormField
@@ -76,13 +78,21 @@ export function SignUpForm() {
         hint={t("passwordHint")}
         error={err("password")}
       />
-      {state.formError && !clientErrors && (
-        <p role="alert" className="text-sm text-destructive">
-          {t(`errors.${state.formError}`)}
-        </p>
-      )}
-      <Button type="submit" size="lg" disabled={pending}>
-        {t("signUpButton")}
+      <FormError
+        message={
+          state.formError && !clientErrors
+            ? t(`errors.${state.formError}`)
+            : undefined
+        }
+      />
+      <Button
+        type="submit"
+        size="lg"
+        disabled={pending}
+        aria-busy={pending}
+        className="md:h-11"
+      >
+        {pending ? t("pending") : t("signUpButton")}
       </Button>
     </form>
   );

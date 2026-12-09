@@ -6,6 +6,7 @@ import { useActionState, useState, type SubmitEvent } from "react";
 
 import { PasswordField } from "@/components/auth/password-field";
 import { FormField } from "@/components/auth/form-field";
+import { FormError } from "@/components/auth/form-error";
 import { Button } from "@/components/ui/button";
 import { logInAction, type AuthFormState } from "@/lib/auth-actions";
 import { fieldErrors, logInSchema } from "@/lib/validation/auth";
@@ -40,6 +41,7 @@ export function LogInForm() {
       action={formAction}
       onSubmit={onSubmit}
       noValidate
+      aria-busy={pending}
       className="flex flex-col gap-4"
     >
       <FormField
@@ -65,13 +67,21 @@ export function LogInForm() {
       >
         {t("forgotPasswordLink")}
       </Link>
-      {state.formError && !clientErrors && (
-        <p role="alert" className="text-sm text-destructive">
-          {t(`errors.${state.formError}`)}
-        </p>
-      )}
-      <Button type="submit" size="lg" disabled={pending}>
-        {t("logInButton")}
+      <FormError
+        message={
+          state.formError && !clientErrors
+            ? t(`errors.${state.formError}`)
+            : undefined
+        }
+      />
+      <Button
+        type="submit"
+        size="lg"
+        disabled={pending}
+        aria-busy={pending}
+        className="md:h-11"
+      >
+        {pending ? t("pending") : t("logInButton")}
       </Button>
     </form>
   );

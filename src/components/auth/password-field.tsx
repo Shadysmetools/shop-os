@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState, type ComponentProps } from "react";
 
+import { useHydrated } from "@/components/auth/use-hydrated";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -19,6 +20,7 @@ type Props = Omit<ComponentProps<typeof Input>, "type"> & {
 export function PasswordField({ name, label, error, hint, ...input }: Props) {
   const t = useTranslations("Auth");
   const [shown, setShown] = useState(false);
+  const hydrated = useHydrated();
   const errorId = `${name}-error`;
   const hintId = `${name}-hint`;
   const describedBy = [error && errorId, hint && hintId]
@@ -33,16 +35,17 @@ export function PasswordField({ name, label, error, hint, ...input }: Props) {
           id={name}
           name={name}
           type={shown ? "text" : "password"}
-          className="pe-20"
+          className="pe-20 md:h-11"
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
           {...input}
         />
         <button
           type="button"
+          disabled={!hydrated}
           onClick={() => setShown((s) => !s)}
           aria-pressed={shown}
-          className="absolute inset-y-0 end-0 inline-flex min-w-16 items-center justify-center rounded-e-lg px-3 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="absolute inset-y-0 end-0 inline-flex min-h-11 min-w-16 items-center disabled:opacity-50 justify-center rounded-e-lg px-3 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
         >
           {shown ? t("hidePassword") : t("showPassword")}
         </button>

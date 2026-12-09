@@ -21,6 +21,8 @@ import {
   setPendingEmail,
 } from "@/lib/verify-email/pending-cookie";
 
+type SupabaseAuth = Awaited<ReturnType<typeof createClient>>["auth"];
+
 // Server Actions for the sign-up and log-in forms. They check the input again
 // with zod (the browser check can be skipped by anyone), then talk to Supabase
 // Auth with the user's own cookies. Errors come back as translation keys.
@@ -61,28 +63,38 @@ export async function signUpAction(
   // The backup link in the confirmation email comes back to /app on this
   // site (supabase/templates/confirmation.html uses it as `next`).
   const origin = (await headers()).get("origin");
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({
-    email: parsed.data.email,
-    password: parsed.data.password,
-    // Read by the database trigger that creates the shop and the owner
-    // membership in the same transaction as the user (migration
-    // create_shop_on_signup).
-    options: {
-      data: {
-        full_name: parsed.data.fullName,
-        shop_name: parsed.data.shopName,
+  // T-ACC-17: anything that throws here (Supabase unreachable, a bad
+  // response) must come back as a message. An uncaught error left the form
+  // looking like nothing happened. redirect() is called outside the try:
+  // it works by throwing.
+  let data: Awaited<ReturnType<SupabaseAuth["signUp"]>>["data"];
+  try {
+    const supabase = await createClient();
+    const result = await supabase.auth.signUp({
+      email: parsed.data.email,
+      password: parsed.data.password,
+      // Read by the database trigger that creates the shop and the owner
+      // membership in the same transaction as the user (migration
+      // create_shop_on_signup).
+      options: {
+        data: {
+          full_name: parsed.data.fullName,
+          shop_name: parsed.data.shopName,
+        },
+        ...(origin && { emailRedirectTo: `${origin}/app` }),
       },
-      ...(origin && { emailRedirectTo: `${origin}/app` }),
-    },
-  });
-
-  if (error) {
-    // Our own message for each known code; anything else stays generic.
-    const { field, key } = signUpErrorKey(error.code);
-    return field
-      ? { errors: { [field]: key }, values }
-      : { formError: key, values };
+    });
+    if (result.error) {
+      // Our own message for each known code; anything else stays generic.
+      const { field, key } = signUpErrorKey(result.error.code);
+      return field
+        ? { errors: { [field]: key }, values }
+        : { formError: key, values };
+    }
+    data = result.data;
+  } catch (e) {
+    console.error("signUp failed", e instanceof Error ? e.name : "unknown");
+    return { formError: "generic", values };
   }
   // With email confirmation on, Supabase hides "already registered" by
   // returning a user without identities.
@@ -92,16 +104,17 @@ export async function signUpAction(
   // Email confirmation is on everywhere (T-ACC-12): no session until the
   // 6-digit code from the email is typed on /verify-email.
   if (!data.session) {
+    // No user and no error: nothing was created, so no code went out.
+    if (!data.user) return { formError: "generic", values };
     // T-ACC-13: if this email already had an unconfirmed account with a
     // different password (maybe someone else's), that password is wiped
-    // now and this person chooses their own after the code.
-    const guard = data.user
-      ? await guardRepeatSignUp(
-          parsed.data.email,
-          parsed.data.password,
-          data.user.id,
-        )
-      : "theirs";
+    // now and this person chooses their own after the code. If the check
+    // itself fails, play safe: make them choose a password after the code.
+    const guard = await guardRepeatSignUp(
+      parsed.data.email,
+      parsed.data.password,
+      data.user.id,
+    ).catch(() => "notWiped" as const);
     await setPendingEmail({
       email: parsed.data.email,
       sentAt: Date.now(),

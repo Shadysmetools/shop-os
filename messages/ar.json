@@ -25,6 +25,7 @@
     "passwordHint": "8 حروف على الأقل",
     "showPassword": "إظهار",
     "hidePassword": "إخفاء",
+    "pending": "ثانية واحدة...",
     "signUpButton": "اعمل محلي",
     "logInButton": "دخول",
     "haveAccount": "عندك حساب؟",
