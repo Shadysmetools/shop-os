@@ -38,60 +38,62 @@ export async function ProductTable({
     (locale === "ar" ? (p.nameAr ?? p.nameEn) : (p.nameEn ?? p.nameAr)) ?? "";
 
   return (
-    <Table aria-label={t("title")}>
-      <TableHeader>
-        <TableRow>
-          <TableHead>{t("name")}</TableHead>
-          <TableHead className="hidden sm:table-cell">{t("sku")}</TableHead>
-          <TableHead className="hidden sm:table-cell">
-            {t("category")}
-          </TableHead>
-          <TableHead className="text-end">{t("price")}</TableHead>
-          <TableHead className="text-end">{t("quantity")}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {products.map((p) => (
-          <TableRow key={p.id}>
-            <TableCell className="whitespace-normal">
-              {/* Everyone opens the product page (stock and history);
-                  owners and managers find "Edit" there (T-INV-3). */}
-              <Link
-                href={`/app/products/${p.id}`}
-                className="font-medium underline-offset-4 hover:underline"
-              >
-                {nameOf(p)}
-              </Link>
-              {/* On a phone the SKU column is hidden: show it here. */}
-              {p.sku && (
-                <span className="block text-xs text-muted-foreground sm:hidden">
-                  <bdi>{p.sku}</bdi>
-                </span>
-              )}
-            </TableCell>
-            <TableCell className="hidden sm:table-cell">
-              {/* <bdi>: a Latin SKU keeps its own direction inside Arabic. */}
-              <bdi>{p.sku ?? t("none")}</bdi>
-            </TableCell>
-            <TableCell className="hidden sm:table-cell">
-              {(p.categoryId && categoryName.get(p.categoryId)) ?? t("none")}
-            </TableCell>
-            <TableCell className="text-end">
-              {formatMoney(p.salePrice, currency, locale)}
-            </TableCell>
-            <TableCell className="text-end">
-              <QuantityCell
-                qty={onHand.get(p.id) ?? 0}
-                low={p.minStock > 0 && (onHand.get(p.id) ?? 0) <= p.minStock}
-                label={t("lowBadge")}
-                unit={tUnits(p.unit)}
-                locale={locale}
-              />
-            </TableCell>
+    <div className="max-w-5xl">
+      <Table aria-label={t("title")}>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t("name")}</TableHead>
+            <TableHead className="hidden sm:table-cell">{t("sku")}</TableHead>
+            <TableHead className="hidden sm:table-cell">
+              {t("category")}
+            </TableHead>
+            <TableHead className="text-end">{t("price")}</TableHead>
+            <TableHead className="text-end">{t("quantity")}</TableHead>
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {products.map((p) => (
+            <TableRow key={p.id}>
+              <TableCell className="whitespace-normal">
+                {/* Everyone opens the product page (stock and history);
+                  owners and managers find "Edit" there (T-INV-3). */}
+                <Link
+                  href={`/app/products/${p.id}`}
+                  className="font-medium underline-offset-4 hover:underline"
+                >
+                  {nameOf(p)}
+                </Link>
+                {/* On a phone the SKU column is hidden: show it here. */}
+                {p.sku && (
+                  <span className="block text-xs text-muted-foreground sm:hidden">
+                    <bdi>{p.sku}</bdi>
+                  </span>
+                )}
+              </TableCell>
+              <TableCell className="hidden sm:table-cell">
+                {/* <bdi>: a Latin SKU keeps its own direction inside Arabic. */}
+                <bdi>{p.sku ?? t("none")}</bdi>
+              </TableCell>
+              <TableCell className="hidden sm:table-cell">
+                {(p.categoryId && categoryName.get(p.categoryId)) ?? t("none")}
+              </TableCell>
+              <TableCell className="text-end">
+                {formatMoney(p.salePrice, currency, locale)}
+              </TableCell>
+              <TableCell className="text-end">
+                <QuantityCell
+                  qty={onHand.get(p.id) ?? 0}
+                  low={p.minStock > 0 && (onHand.get(p.id) ?? 0) <= p.minStock}
+                  label={t("lowBadge")}
+                  unit={tUnits(p.unit)}
+                  locale={locale}
+                />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 
