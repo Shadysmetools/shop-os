@@ -26,6 +26,7 @@ export async function LanguageSwitcher() {
           value={locale}
           variant={locale === current ? "secondary" : "ghost"}
           size="sm"
+          className="md:h-11 md:px-4"
           // Each language name is written in its own language.
           lang={locale}
           aria-pressed={locale === current}

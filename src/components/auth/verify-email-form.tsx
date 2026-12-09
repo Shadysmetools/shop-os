@@ -92,7 +92,13 @@ export function VerifyEmailForm({ sentAt, initialSecondsLeft }: Props) {
             {t(`errors.${state.formError}`)}
           </p>
         )}
-        <Button type="submit" size="lg" disabled={verifying}>
+        <Button
+          type="submit"
+          size="lg"
+          disabled={verifying}
+          aria-busy={verifying}
+          className="md:h-11"
+        >
           {t("verifyButton")}
         </Button>
       </form>
@@ -111,6 +117,7 @@ export function VerifyEmailForm({ sentAt, initialSecondsLeft }: Props) {
         <Button
           type="submit"
           variant="outline"
+          className="md:h-11"
           disabled={resending || secondsLeft > 0}
         >
           {secondsLeft > 0
