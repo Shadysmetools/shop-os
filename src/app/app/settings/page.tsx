@@ -1,9 +1,11 @@
 import { getLocale, getTranslations } from "next-intl/server";
 
+import { ShopLogo } from "@/components/app/shop-logo";
 import { NotAllowed } from "@/components/app/not-allowed";
 import { SettingsForm } from "@/components/settings/settings-form";
 import { getMyMembership, requireUser, userCan } from "@/lib/auth";
 import { formatMoney } from "@/lib/format-money";
+import { signedLogoUrl } from "@/lib/shop/logo-url";
 import { createClient } from "@/lib/supabase/server";
 
 // Shop settings (T-ACC-7). Owner only (PRD 01 Roles: "Shop settings").
@@ -23,29 +25,19 @@ export default async function SettingsPage() {
     .single();
   if (!shop) return null;
 
-  // The bucket is private: a signed link that works for 10 minutes.
-  let logoUrl: string | null = null;
-  if (shop.logo_url) {
-    const { data } = await supabase.storage
-      .from("shop-logos")
-      .createSignedUrl(shop.logo_url, 600);
-    logoUrl = data?.signedUrl ?? null;
-  }
+  const logoUrl = await signedLogoUrl(shop.logo_url);
 
   return (
-    <div className="flex max-w-md flex-col gap-6">
+    <div className="flex w-full max-w-xl flex-col gap-6">
       <h1 className="text-2xl font-bold">{t("title")}</h1>
 
-      {logoUrl && (
-        // A signed Storage link: next/image would need the Supabase host
-        // configured for each environment, and logos are already small.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={logoUrl}
-          alt={t("logo")}
-          className="size-20 rounded-lg border object-contain"
-        />
-      )}
+      <ShopLogo
+        shopId={membership.shop.id}
+        name={shop.name}
+        url={logoUrl}
+        alt={t("logo")}
+        className="size-20 text-3xl"
+      />
 
       <p className="text-sm text-muted-foreground">
         {t("samplePrice", { price: formatMoney(1250, shop.currency, locale) })}

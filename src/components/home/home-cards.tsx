@@ -50,9 +50,9 @@ export async function HomeCardsView({
   );
 
   return (
-    <div className="grid gap-3 sm:grid-cols-3">
+    <div className="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {low.href ? (
-        <Link href={low.href} className="block">
+        <Link href={low.href} className="block h-full">
           {lowCard}
         </Link>
       ) : (
@@ -87,7 +87,7 @@ function Card({
   return (
     <div
       className={cn(
-        "flex flex-col gap-1 rounded-lg border p-4",
+        "flex h-full flex-col gap-1 rounded-lg border p-4",
         tone === "red" &&
           "border-red-300 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-100",
       )}

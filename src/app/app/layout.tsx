@@ -1,12 +1,15 @@
 import { getTranslations } from "next-intl/server";
 
 import { AppNav } from "@/components/app/app-nav";
+import { Container } from "@/components/app/container";
+import { ShopLogo } from "@/components/app/shop-logo";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { Button } from "@/components/ui/button";
 import { getMyMembership, requireUser } from "@/lib/auth";
 import { logOutAction } from "@/lib/auth-actions";
 import { can } from "@/lib/permissions";
 import { SupabaseStockAlertRepository } from "@/lib/stock/supabase-stock-alert-repository";
+import { signedLogoUrl } from "@/lib/shop/logo-url";
 import { createClient } from "@/lib/supabase/server";
 
 // Everything under /app needs a logged-in user. The proxy already redirects,
@@ -24,19 +27,34 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
 
   return (
     <>
-      <header className="flex items-center justify-between gap-4 border-b p-4">
-        <p className="truncate font-semibold">{shop?.name ?? t("noShop")}</p>
-        <div className="flex items-center gap-2">
-          <LanguageSwitcher />
-          <form action={logOutAction}>
-            <Button type="submit" variant="outline" size="sm">
-              {t("logOut")}
-            </Button>
-          </form>
-        </div>
+      <header className="border-b">
+        <Container className="flex items-center justify-between gap-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            {shop && (
+              <ShopLogo
+                shopId={shop.id}
+                name={shop.name}
+                url={await signedLogoUrl(shop.logo_url)}
+              />
+            )}
+            <p className="truncate font-semibold">
+              {shop?.name ?? t("noShop")}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher />
+            <form action={logOutAction}>
+              <Button type="submit" variant="outline" size="sm">
+                {t("logOut")}
+              </Button>
+            </form>
+          </div>
+        </Container>
       </header>
       <AppNav role={membership?.role} lowStockCount={lowStockCount} />
-      <main className="flex flex-1 flex-col p-4">{children}</main>
+      <Container className="flex flex-1 flex-col py-4 sm:py-6">
+        <main className="flex flex-1 flex-col">{children}</main>
+      </Container>
     </>
   );
 }

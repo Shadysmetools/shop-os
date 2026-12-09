@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
-import Link from "next/link";
 
+import { Container } from "@/components/app/container";
+import { NavLinks, type NavLink } from "@/components/app/nav-links";
 import { can, type Action, type Role } from "@/lib/permissions";
 
 // The /app menu. Each item names the action it needs, and can() decides
@@ -26,31 +27,22 @@ export async function AppNav({
   const t = await getTranslations("App.nav");
   const visible = items.filter((i) => !i.action || can(role, i.action));
 
+  const links: NavLink[] = visible.map((item) => {
+    const badge = item.label === "lowStock" ? lowStockCount : 0;
+    return {
+      href: item.href,
+      text: t(item.label),
+      // A screen reader hears "Low stock: 2 products", not "Low stock 2".
+      ariaLabel: badge > 0 ? t("lowStockCount", { count: badge }) : undefined,
+      badge,
+    };
+  });
+
   return (
-    <nav aria-label={t("label")} className="flex gap-4 border-b px-4 py-2">
-      {visible.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          className="flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-          // A screen reader hears "Low stock: 2 products", not "Low stock 2".
-          aria-label={
-            item.label === "lowStock" && lowStockCount > 0
-              ? t("lowStockCount", { count: lowStockCount })
-              : undefined
-          }
-        >
-          {t(item.label)}
-          {item.label === "lowStock" && lowStockCount > 0 && (
-            <span
-              aria-hidden="true"
-              className="rounded-full bg-destructive px-1.5 text-xs font-semibold text-white"
-            >
-              {lowStockCount}
-            </span>
-          )}
-        </Link>
-      ))}
+    <nav aria-label={t("label")} className="border-b">
+      <Container className="flex gap-4 overflow-x-auto py-1">
+        <NavLinks links={links} />
+      </Container>
     </nav>
   );
 }

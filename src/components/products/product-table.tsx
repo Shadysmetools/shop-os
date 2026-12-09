@@ -37,61 +37,103 @@ export async function ProductTable({
   const nameOf = (p: Product) =>
     (locale === "ar" ? (p.nameAr ?? p.nameEn) : (p.nameEn ?? p.nameAr)) ?? "";
 
+  // Drop a column when every row shows "—".
+  const showSku = products.some((p) => p.sku);
+  const showCategory = products.some((p) => p.categoryId);
+  const qtyOf = (p: Product) => onHand.get(p.id) ?? 0;
+
   return (
-    <Table aria-label={t("title")}>
-      <TableHeader>
-        <TableRow>
-          <TableHead>{t("name")}</TableHead>
-          <TableHead className="hidden sm:table-cell">{t("sku")}</TableHead>
-          <TableHead className="hidden sm:table-cell">
-            {t("category")}
-          </TableHead>
-          <TableHead className="text-end">{t("price")}</TableHead>
-          <TableHead className="text-end">{t("quantity")}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
+    <>
+      {/* Below lg: one card per product, so name and quantity stay together. */}
+      <ul className="flex flex-col gap-2 lg:hidden">
         {products.map((p) => (
-          <TableRow key={p.id}>
-            <TableCell className="whitespace-normal">
-              {/* Everyone opens the product page (stock and history);
-                  owners and managers find "Edit" there (T-INV-3). */}
+          <li
+            key={p.id}
+            className="flex items-start justify-between gap-3 rounded-lg border p-3"
+          >
+            <div className="min-w-0">
               <Link
                 href={`/app/products/${p.id}`}
                 className="font-medium underline-offset-4 hover:underline"
               >
                 {nameOf(p)}
               </Link>
-              {/* On a phone the SKU column is hidden: show it here. */}
-              {p.sku && (
-                <span className="block text-xs text-muted-foreground sm:hidden">
-                  <bdi>{p.sku}</bdi>
-                </span>
-              )}
-            </TableCell>
-            <TableCell className="hidden sm:table-cell">
-              {/* <bdi>: a Latin SKU keeps its own direction inside Arabic. */}
-              <bdi>{p.sku ?? t("none")}</bdi>
-            </TableCell>
-            <TableCell className="hidden sm:table-cell">
-              {(p.categoryId && categoryName.get(p.categoryId)) ?? t("none")}
-            </TableCell>
-            <TableCell className="text-end">
-              {formatMoney(p.salePrice, currency, locale)}
-            </TableCell>
-            <TableCell className="text-end">
-              <QuantityCell
-                qty={onHand.get(p.id) ?? 0}
-                low={p.minStock > 0 && (onHand.get(p.id) ?? 0) <= p.minStock}
-                label={t("lowBadge")}
-                unit={tUnits(p.unit)}
-                locale={locale}
-              />
-            </TableCell>
-          </TableRow>
+              <span className="block text-xs text-muted-foreground">
+                {p.sku && (
+                  <>
+                    <bdi>{p.sku}</bdi>
+                    {" · "}
+                  </>
+                )}
+                {formatMoney(p.salePrice, currency, locale)}
+              </span>
+            </div>
+            <QuantityCell
+              qty={qtyOf(p)}
+              low={p.minStock > 0 && qtyOf(p) <= p.minStock}
+              label={t("lowBadge")}
+              unit={tUnits(p.unit)}
+              locale={locale}
+            />
+          </li>
         ))}
-      </TableBody>
-    </Table>
+      </ul>
+      <div className="hidden max-w-5xl lg:block">
+        <Table aria-label={t("title")}>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("name")}</TableHead>
+              {showSku && <TableHead>{t("sku")}</TableHead>}
+              {showCategory && <TableHead>{t("category")}</TableHead>}
+              <TableHead className="text-end">{t("price")}</TableHead>
+              <TableHead className="text-end">{t("quantity")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {products.map((p) => (
+              <TableRow key={p.id}>
+                <TableCell className="whitespace-normal">
+                  {/* Everyone opens the product page (stock and history);
+                  owners and managers find "Edit" there (T-INV-3). */}
+                  <Link
+                    href={`/app/products/${p.id}`}
+                    className="font-medium underline-offset-4 hover:underline"
+                  >
+                    {nameOf(p)}
+                  </Link>
+                </TableCell>
+                {showSku && (
+                  <TableCell>
+                    {/* <bdi>: a Latin SKU keeps its own direction inside Arabic. */}
+                    <bdi>{p.sku ?? t("none")}</bdi>
+                  </TableCell>
+                )}
+                {showCategory && (
+                  <TableCell>
+                    {(p.categoryId && categoryName.get(p.categoryId)) ??
+                      t("none")}
+                  </TableCell>
+                )}
+                <TableCell className="text-end">
+                  {formatMoney(p.salePrice, currency, locale)}
+                </TableCell>
+                <TableCell className="text-end">
+                  <QuantityCell
+                    qty={onHand.get(p.id) ?? 0}
+                    low={
+                      p.minStock > 0 && (onHand.get(p.id) ?? 0) <= p.minStock
+                    }
+                    label={t("lowBadge")}
+                    unit={tUnits(p.unit)}
+                    locale={locale}
+                  />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </>
   );
 }
 
