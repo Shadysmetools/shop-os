@@ -28,11 +28,10 @@ export default async function SettingsPage() {
   const logoUrl = await signedLogoUrl(shop.logo_url);
 
   return (
-    <div className="flex w-full max-w-xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
       <h1 className="text-2xl font-bold">{t("title")}</h1>
 
       <ShopLogo
-        shopId={membership.shop.id}
         name={shop.name}
         url={logoUrl}
         alt={t("logo")}

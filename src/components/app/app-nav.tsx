@@ -39,8 +39,8 @@ export async function AppNav({
   });
 
   return (
-    <nav aria-label={t("label")} className="border-b">
-      <Container className="flex gap-4 overflow-x-auto py-1">
+    <nav aria-label={t("label")} className="border-b bg-card">
+      <Container className="flex gap-1 overflow-x-auto pt-1">
         <NavLinks links={links} />
       </Container>
     </nav>

@@ -1,16 +1,14 @@
-import { logoColour, logoLetter } from "@/lib/shop/logo-placeholder";
+import { logoLetter } from "@/lib/shop/logo-placeholder";
 import { cn } from "@/lib/utils";
 
 // The shop logo: the uploaded picture, or a coloured tile with the first
 // letter of the shop name. `size` is a Tailwind size class ("size-10").
 export function ShopLogo({
-  shopId,
   name,
   url,
   alt = "",
   className = "size-10",
 }: {
-  shopId: string;
   name: string;
   url: string | null;
   alt?: string;
@@ -31,9 +29,8 @@ export function ShopLogo({
   return (
     <span
       aria-hidden="true"
-      style={{ backgroundColor: logoColour(shopId) }}
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-xl font-bold text-white",
+        "flex shrink-0 items-center justify-center rounded-xl bg-primary font-bold text-primary-foreground",
         className,
       )}
     >

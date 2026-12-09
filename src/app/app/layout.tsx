@@ -27,12 +27,11 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
 
   return (
     <>
-      <header className="border-b">
+      <header className="border-b bg-card">
         <Container className="flex items-center justify-between gap-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
             {shop && (
               <ShopLogo
-                shopId={shop.id}
                 name={shop.name}
                 url={await signedLogoUrl(shop.logo_url)}
               />

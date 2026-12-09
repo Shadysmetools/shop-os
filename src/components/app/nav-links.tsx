@@ -32,17 +32,17 @@ export function NavLinks({ links }: { links: NavLink[] }) {
             aria-current={active ? "page" : undefined}
             aria-label={l.ariaLabel}
             className={cn(
-              "flex min-h-11 items-center gap-1 border-b-2 px-1 text-sm whitespace-nowrap",
+              "flex min-h-11 items-center gap-1 rounded-t-lg border-b-2 px-3 text-sm whitespace-nowrap",
               active
-                ? "border-foreground font-semibold text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground",
+                ? "border-primary bg-primary-soft font-semibold text-primary-soft-foreground"
+                : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >
             {l.text}
             {l.badge ? (
               <span
                 aria-hidden="true"
-                className="rounded-full bg-destructive px-1.5 text-xs font-semibold text-white"
+                className="rounded-full bg-danger px-1.5 text-xs font-semibold text-white"
               >
                 {l.badge}
               </span>
