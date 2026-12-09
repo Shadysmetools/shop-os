@@ -25,6 +25,7 @@
     "passwordHint": "At least 8 characters",
     "showPassword": "Show",
     "hidePassword": "Hide",
+    "pending": "One moment...",
     "signUpButton": "Create my shop",
     "logInButton": "Log in",
     "haveAccount": "Already have an account?",

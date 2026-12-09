@@ -145,3 +145,54 @@ describe("sign up and an earlier unconfirmed account (T-ACC-13)", () => {
     expect(guard).not.toHaveBeenCalled();
   });
 });
+
+// T-ACC-17: a sign-up must end on the code screen or on a clear message,
+// never on a silent form.
+describe("sign up always answers (T-ACC-17)", () => {
+  const form = () => {
+    const data = loginForm();
+    data.set("fullName", "Real Owner");
+    data.set("shopName", "Real Shop");
+    return data;
+  };
+
+  it("an address Supabase refuses: message on the email field", async () => {
+    auth.signUp.mockResolvedValue({
+      data: { user: null, session: null },
+      error: { code: "email_address_invalid" },
+    });
+    const state = await signUpAction({}, form());
+    expect(state.errors).toEqual({ email: "emailRejected" });
+    expect(state.values?.email).toBe(email);
+  });
+
+  it("Supabase unreachable (throws): generic message, not a silent 200", async () => {
+    auth.signUp.mockRejectedValue(new TypeError("fetch failed"));
+    const state = await signUpAction({}, form());
+    expect(state.formError).toBe("generic");
+    expect(state.values?.email).toBe(email);
+  });
+
+  it("an answer with no user and no error: generic message", async () => {
+    auth.signUp.mockResolvedValue({
+      data: { user: null, session: null },
+      error: null,
+    });
+    const state = await signUpAction({}, form());
+    expect(state.formError).toBe("generic");
+  });
+
+  it("the password check failing still opens the code screen, safely", async () => {
+    auth.signUp.mockResolvedValue({
+      data: { user: { id: "u1", identities: [{}] }, session: null },
+      error: null,
+    });
+    guard.mockRejectedValue(new Error("network"));
+    await expect(signUpAction({}, form())).rejects.toThrow(
+      "REDIRECT /verify-email",
+    );
+    expect(JSON.parse(jar.get(PENDING_EMAIL_COOKIE)!).choosePassword).toBe(
+      true,
+    );
+  });
+});
