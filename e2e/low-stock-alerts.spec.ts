@@ -66,7 +66,8 @@ test("a sale-like change lists the product as low with a badge; a restock clears
 
   // Damaged 2 → 4 on hand: low. The badge says 1, the list shows it.
   await page.goto(`/app/products/${product.id}`);
-  await page.getByLabel("Reason").selectOption("damaged");
+  await page.getByRole("radio", { name: "Remove", exact: true }).check();
+  await page.getByRole("radio", { name: "Damaged", exact: true }).check();
   await page.getByLabel("Quantity").fill("2");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("status")).toHaveText("Stock updated.");
@@ -123,8 +124,8 @@ test("a sale-like change lists the product as low with a badge; a restock clears
     ]);
   await page.reload();
   await page.getByRole("link", { name: "Charger 20W" }).click();
-  await page.getByLabel("Reason").selectOption("count");
-  await page.getByLabel("Add", { exact: true }).check();
+  await page.getByRole("radio", { name: "Add", exact: true }).check();
+  await page.getByRole("radio", { name: "Stock count", exact: true }).check();
   await page.getByLabel("Quantity").fill("10");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("status")).toHaveText("Stock updated.");

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { FakeStockRepository } from "./fake-stock-repository";
-import { changeStock, readStockForm } from "./stock-form";
+import { changeStock, readStockForm, reasonsFor } from "./stock-form";
 
 // T-INV-3: the "Adjust stock" form → StockRepository.
 
@@ -117,4 +117,51 @@ describe("changeStock", () => {
       await changeStock(setup(), "nope", form({ reason: "opening", qty: "1" })),
     ).toEqual({ ok: false, errors: { form: "notFound" } });
   });
+});
+
+describe("direction first, then a reason that fits it (T-UX-4)", () => {
+  it.each([
+    [
+      { direction: "add", reason: "opening", qty: "5" },
+      { type: "opening", qty: 5 },
+    ],
+    [
+      { direction: "remove", reason: "damaged", qty: "2" },
+      { type: "adjustment", reason: "damaged", qty: -2 },
+    ],
+    [
+      { direction: "remove", reason: "lost", qty: "1" },
+      { type: "adjustment", reason: "lost", qty: -1 },
+    ],
+  ])("%j → %j", (fields, expected) => {
+    expect(readStockForm(form({ note: "", ...fields }))).toEqual({
+      ok: true,
+      change: { note: null, ...expected },
+    });
+  });
+
+  it.each([
+    { direction: "add", reason: "damaged" },
+    { direction: "add", reason: "lost" },
+    { direction: "remove", reason: "opening" },
+  ])("refuses %j: the reason doesn't fit the direction", (fields) => {
+    expect(readStockForm(form({ qty: "1", note: "", ...fields }))).toEqual({
+      ok: false,
+      errors: { reason: "reasonDirection" },
+    });
+  });
+
+  it("the reasons offered for each direction", () => {
+    expect(reasonsFor("add", true)).toEqual(["count"]);
+    expect(reasonsFor("add", false)).toEqual(["opening", "count"]);
+    expect(reasonsFor("remove", false)).toEqual(["count", "damaged", "lost"]);
+  });
+});
+
+it("a made-up direction gets the normal message, not zod's text", () => {
+  expect(
+    readStockForm(
+      form({ reason: "count", direction: "up", qty: "1", note: "" }),
+    ),
+  ).toEqual({ ok: false, errors: { direction: "directionRequired" } });
 });

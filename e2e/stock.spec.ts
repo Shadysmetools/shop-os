@@ -66,34 +66,61 @@ test("owner adds opening stock, adjusts with a reason, and a cashier only reads"
   await expect(onHand).toHaveText(/^0\sPiece$/);
   await expect(page.getByText("No stock changes yet.")).toBeVisible();
 
-  const reason = page.getByLabel("Reason");
+  // T-UX-4: big Add / Remove first, then the reasons that fit, as chips.
+  const add = page.getByRole("radio", { name: "Add", exact: true });
+  const remove = page.getByRole("radio", { name: "Remove", exact: true });
+  const chip = (name: string) => page.getByRole("radio", { name, exact: true });
   const qty = page.getByLabel("Quantity");
   const save = page.getByRole("button", { name: "Save" });
 
-  // Opening +20 → on hand 20.
-  await reason.selectOption("opening");
+  // Big enough for a thumb; numbers keypad; Save across the whole form.
+  // (The radio covers its whole button, so its box is the button's.)
+  for (const target of [add, remove, save])
+    expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  await expect(qty).toHaveAttribute("inputmode", "decimal");
+  const formBox = (await page
+    .getByRole("form", { name: "Adjust stock" })
+    .boundingBox())!;
+  expect((await save.boundingBox())!.width).toBeGreaterThan(formBox.width - 2);
+
+  // Nothing picked: "add or remove?" first.
+  await qty.fill("3");
+  await save.click();
+  await expect(page.getByText("Choose add or remove")).toBeVisible();
+  await expect(
+    page.getByRole("radiogroup", { name: "Add or remove" }),
+  ).toBeFocused();
+
+  // Add offers opening stock and a stock count, nothing that takes out.
+  await add.check();
+  await expect(chip("Opening stock")).toBeVisible();
+  await expect(chip("Stock count")).toBeVisible();
+  await expect(chip("Damaged")).toHaveCount(0);
+  // No reason yet: refused.
+  await save.click();
+  await expect(page.locator("#reason-error")).toHaveText("Choose a reason");
+  await expect(page.getByRole("radiogroup", { name: "Reason" })).toBeFocused();
+
+  // Opening +20 → on hand 20. Picking a reason clears its error at once.
+  await chip("Opening stock").check();
+  await expect(page.locator("#reason-error")).toHaveCount(0);
   await qty.fill("20");
   await save.click();
   await expect(page.getByRole("status")).toHaveText("Stock updated.");
   await expect(onHand).toHaveText(/^20\sPiece$/);
-  // Opening is only offered once; the form is empty again.
-  await expect(reason.locator('option[value="opening"]')).toHaveCount(0);
+  // The form is empty again; opening is only offered once.
   await expect(qty).toHaveValue("");
+  await expect(add).not.toBeChecked();
+  await add.check();
+  await expect(chip("Opening stock")).toHaveCount(0);
 
-  // No reason: refused, and the focus goes to the reason.
-  await qty.fill("3");
-  await save.click();
-  // (The empty option says the same, so look at the error itself.)
-  await expect(page.locator("#reason-error")).toHaveText("Choose a reason");
-  await expect(reason).toBeFocused();
-
-  // A stock count asks "add or remove".
-  await reason.selectOption("count");
-  await save.click();
-  await expect(page.getByText("Choose add or remove")).toBeVisible();
+  // Remove: a stock count, damaged, lost.
+  await remove.check();
+  await expect(chip("Stock count")).toBeVisible();
+  await expect(chip("Lost")).toBeVisible();
 
   // Damaged 3 → 17, with the note, the reason and who did it.
-  await reason.selectOption("damaged");
+  await chip("Damaged").check();
   await qty.fill("3");
   await page.getByLabel("Note (optional)").fill("Box fell off the shelf");
   await save.click();
@@ -116,7 +143,8 @@ test("owner adds opening stock, adjusts with a reason, and a cashier only reads"
   );
 
   // Never below zero: nothing changes, what was typed stays.
-  await reason.selectOption("lost");
+  await remove.check();
+  await chip("Lost").check();
   await qty.fill("50");
   await save.click();
   await expect(page.getByText("Stock cannot go below zero")).toBeVisible();
