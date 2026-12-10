@@ -72,6 +72,7 @@ src/lib/member-actions.ts  Server Actions: change a member's role (manager/cashi
 src/lib/invites.ts    Invite tokens: random token in the email link, only its SHA-256 hash in the DB
 src/lib/invite-actions.ts  Server Actions: send, cancel, accept an invite; send again (expired), fresh link (old email link) (T-ACC-16)
 src/lib/invite-email.ts  T-ACC-16: sends every invite email (DB invite_email() says what it says; 20 a day per shop, DB trigger)
+src/lib/oauth.ts      T-ACC-9: "Continue with Google" rules (providers list, from, error keys, passwordUnproven: the pre-account-takeover check after a first link). src/lib/oauth-actions.ts: the button + /welcome (create_my_shop). src/app/auth/callback/: the way back from Google (no shop -> /welcome). README "Sign in with Google" has the hosted setup
 src/app/auth/confirm/ Email links land here: verifyOtp logs the person in on their own device, then safeNext()
 supabase/templates/   Supabase Auth email templates: confirmation (sign-up), magic link (staff invite), recovery (forgot password). Links go to /auth/confirm; README "Email" has the hosted setup
 src/lib/products/     ProductRepository (interface), the Supabase one (the ONLY code that queries products), an in-memory fake, shared contract tests both must pass, ProductService (T-INV-1). Cost price is NOT on products: it lives in `product_costs` (owner and manager only, T-INV-8); `costPrice` is null for a cashier

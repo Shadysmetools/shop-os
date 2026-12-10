@@ -70,8 +70,14 @@
       "codeWrong": "This code is wrong or expired",
       "tooManyTries": "Too many tries. Wait a few minutes, then try again.",
       "tooManyCodes": "Wait a minute before asking for a new code",
-      "generic": "Something went wrong. Please try again."
-    }
+      "generic": "Something went wrong. Please try again.",
+      "oauthCancelled": "Google sign-in was cancelled. Try again, or use your email.",
+      "oauthFailed": "Signing in with Google didn't work. Please try again."
+    },
+    "continueWith": {
+      "google": "Continue with Google"
+    },
+    "orEmail": "or with your email"
   },
   "App": {
     "logOut": "Log out",
@@ -426,5 +432,10 @@
     "onHand": "On hand",
     "minStock": "Minimum",
     "since": "Low since"
+  },
+  "Welcome": {
+    "title": "Name your shop",
+    "subtitle": "One last step: what's your shop called? You can change it later in Settings.",
+    "invited": "Invited to work in someone else's shop? Don't create one: open the invite link in your email."
   }
 }

@@ -198,6 +198,21 @@ All three links go to our `/auth/confirm` page with a one-time `token_hash`, so 
 
 The SMTP password lives **only** in Supabase's settings: never in the repo, `.env` files, chat or screenshots.
 
+### Sign in with Google (T-ACC-9)
+
+"Continue with Google" on `/login` and `/signup` goes through Supabase Auth and comes back to `/auth/callback`. A first Google sign-in has no shop, so it is asked for the shop name once on `/welcome` (database function `create_my_shop`). Facebook and Apple come next, the same way.
+
+**Locally** the Google provider is off (`supabase/config.toml`): the button and the way back are tested without Google (`e2e/google-sign-in.spec.ts`). To try it for real on your laptop, set `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`, set `enabled = true` under `[auth.external.google]`, and restart (`supabase stop`, `pnpm db:start`). Don't commit that change.
+
+**Hosted (repo admin), once per environment:**
+
+1. **Google Cloud console:** APIs & Services → Credentials → Create OAuth client ID → *Web application*. Under **Authorized redirect URIs**, add the **Callback URL** that Supabase shows in step 2 (it ends in `/auth/v1/callback`). On the OAuth consent screen, use the app name Shop OS and the scopes `email`, `profile` and `openid` only.
+2. **Supabase:** Authentication → Sign In / Providers → **Google** → enable, then paste the Client ID and Client Secret.
+3. **Supabase:** Authentication → URL Configuration → **Redirect URLs**: add `https://<this environment's site>/auth/callback**`. Add `https://*-<team>.vercel.app/auth/callback**` too if you want Google sign-in on PR previews. Keep the `**` at the end: the app adds `?from=login` or `?from=signup`, and without `**` Supabase rejects that address and sends the person to the Site URL instead, where the sign-in silently fails.
+4. Test: on the site, press "Continue with Google", pick an account, and you should land on `/welcome` (new account) or `/app`.
+
+The Client Secret lives **only** in Supabase: never in the repo, `.env` files, chat or screenshots.
+
 **Rotating the SMTP key** (if it leaks, or someone with access leaves):
 
 1. In Resend, create a new API key (sending access).
