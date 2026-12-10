@@ -31,10 +31,13 @@ export type StockMovement = {
   note: string | null;
   qty: number; // signed: +20 in, -3 out. Decimals for kg and liter.
   createdAt: string;
-  // Who made it. The name is the user's own (they can change it), so screens
-  // always show the email too: that one can't be faked.
+  // Who made it (T-UX-3). The name is copied onto the line when it is
+  // written, so it survives the account. A cashier gets the first name only
+  // and never an email; owners and managers get the full name and the email
+  // (the name is the user's own and can be faked, the email can't).
   userName: string | null;
-  userEmail: string | null; // null if the account was deleted
+  userEmail: string | null; // null for a cashier, or once deleted
+  userDeleted: boolean; // the account is gone (userName is the copy)
 };
 
 /** What the owner or manager fills in. */

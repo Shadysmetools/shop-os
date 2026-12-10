@@ -98,8 +98,9 @@ test("owner adds opening stock, adjusts with a reason, and a cashier only reads"
   await page.getByLabel("Note (optional)").fill("Box fell off the shelf");
   await save.click();
   await expect(onHand).toHaveText(/^17\sPiece$/);
-  const history = page.getByRole("table", { name: "Stock history" });
-  const latest = history.getByRole("row").nth(1);
+  // On a phone each change is a card (T-UX-3).
+  const history = page.getByRole("list", { name: "Stock history" });
+  const latest = history.getByRole("listitem").nth(0);
   await expect(latest).toContainText("-3");
   await expect(latest).toContainText("Damaged");
   await expect(latest).toContainText("Box fell off the shelf");
@@ -109,8 +110,10 @@ test("owner adds opening stock, adjusts with a reason, and a cashier only reads"
   await expect(
     latest.getByText(owner.user!.email, { exact: true }).first(),
   ).toBeVisible();
-  await expect(history.getByRole("row").nth(2)).toContainText("+20");
-  await expect(history.getByRole("row").nth(2)).toContainText("Opening stock");
+  await expect(history.getByRole("listitem").nth(1)).toContainText("+20");
+  await expect(history.getByRole("listitem").nth(1)).toContainText(
+    "Opening stock",
+  );
 
   // Never below zero: nothing changes, what was typed stays.
   await reason.selectOption("lost");
@@ -152,16 +155,18 @@ test("owner adds opening stock, adjusts with a reason, and a cashier only reads"
     cashierPage.getByRole("region", { name: "الموجود دلوقتي" }).locator("p"),
   ).toHaveText(/^22\sقطعة$/); // 17 - 1 + 5 + 1
   const rows = cashierPage
-    .getByRole("table", { name: "سجل الحركة" })
-    .getByRole("row");
-  await expect(rows).toHaveCount(6); // header + 5 movements
+    .getByRole("list", { name: "سجل الحركة" })
+    .getByRole("listitem");
+  await expect(rows).toHaveCount(5);
   for (const label of ["بيع", "شراء", "مرتجع", "تالف", "بضاعة أول المدة"])
     await expect(rows.filter({ hasText: label })).toHaveCount(1);
-  for (const row of await rows.all())
-    if ((await row.getByRole("cell").count()) > 0) {
-      await expect(row).toContainText(/\d{1,2}:\d{2}/); // the time
-      await expect(row).toContainText(owner.user!.email); // who
-    }
+  for (const row of await rows.all()) {
+    await expect(row).toContainText(/\d{1,2}:\d{2}/); // the time
+    // Who: a cashier sees the first name only, never an email (T-UX-3).
+    await expect(row).toContainText("Ahmed");
+    await expect(row).not.toContainText("Stock");
+  }
+  expect(await cashierPage.content()).not.toContain(owner.user!.email);
   await expect(
     cashierPage.getByRole("heading", { name: "زوّد أو انقص الكمية" }),
   ).toHaveCount(0);

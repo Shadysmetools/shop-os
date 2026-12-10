@@ -108,6 +108,16 @@
     "switcher": {
       "label": "Shop",
       "open": "Open"
+    },
+    "tabs": {
+      "home": "Home",
+      "products": "Products",
+      "stock": "Stock",
+      "more": "More"
+    },
+    "morePage": {
+      "title": "More",
+      "language": "Language"
     }
   },
   "Dashboard": {
@@ -420,7 +430,8 @@
       "notFound": "This product isn't in your shop",
       "notAllowed": "Only the owner or a manager can change stock.",
       "generic": "Something went wrong. Nothing was saved. Try again."
-    }
+    },
+    "someone": "Someone in the shop"
   },
   "LowStock": {
     "title": "Low stock",
