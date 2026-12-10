@@ -23,6 +23,7 @@ type HistoryRow = {
   created_at: string;
   user_name: string | null;
   user_email: string | null;
+  user_deleted: boolean;
 };
 
 // adjust_stock raises these message keys for expected problems.
@@ -79,6 +80,7 @@ export class SupabaseStockRepository implements StockRepository {
       createdAt: row.created_at,
       userName: row.user_name,
       userEmail: row.user_email,
+      userDeleted: row.user_deleted,
     }));
   }
 

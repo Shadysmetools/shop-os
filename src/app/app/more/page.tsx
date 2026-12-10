@@ -1,0 +1,49 @@
+import { getTranslations } from "next-intl/server";
+import Link from "next/link";
+
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { Button } from "@/components/ui/button";
+import { getMyMembership, requireUser } from "@/lib/auth";
+import { logOutAction } from "@/lib/auth-actions";
+import { moreLinks } from "@/lib/navigation";
+
+// T-UX-3: "More" on the phone tab bar. The pages without a tab of their
+// own (Staff, Settings: by role), the language switch and Log out, which
+// left the phone header so the shop name fits.
+export default async function MorePage() {
+  await requireUser();
+  const membership = await getMyMembership();
+  const t = await getTranslations("App");
+  const links = moreLinks(membership?.role);
+
+  return (
+    <div className="flex max-w-md flex-col gap-6">
+      <h1 className="text-2xl font-bold">{t("morePage.title")}</h1>
+      {links.length > 0 && (
+        <ul className="flex flex-col divide-y rounded-lg border">
+          {links.map((link) => (
+            <li key={link.href}>
+              <Link
+                href={link.href}
+                className="flex min-h-12 items-center px-4 hover:bg-muted"
+              >
+                {t(`nav.${link.label}`)}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <section className="flex flex-col gap-2">
+        <h2 className="text-sm text-muted-foreground">
+          {t("morePage.language")}
+        </h2>
+        <LanguageSwitcher />
+      </section>
+      <form action={logOutAction}>
+        <Button type="submit" variant="outline">
+          {t("logOut")}
+        </Button>
+      </form>
+    </div>
+  );
+}

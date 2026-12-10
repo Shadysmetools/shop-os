@@ -39,7 +39,8 @@ export async function AppNav({
   });
 
   return (
-    <nav aria-label={t("label")} className="border-b bg-card">
+    // Desktop (md and up). Phones get the bottom tab bar (TabBar, T-UX-3).
+    <nav aria-label={t("label")} className="hidden border-b bg-card md:block">
       <Container className="flex gap-1 overflow-x-auto pt-1">
         <NavLinks links={links} />
       </Container>

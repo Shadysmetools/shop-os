@@ -193,9 +193,11 @@ describe("stock_movements: the rules", () => {
     const id = await newProduct(shopA);
     await adjust(ahmed, id, "opening", 20);
     await adjust(hoda, id, "adjustment", -3, "damaged");
-    const history = (
-      await asUser(karim, "POST", "rpc/stock_history", { p_product_id: id })
-    ).body as Record<string, unknown>[];
+    const history =
+      // The owner: a cashier sees first names only, no emails (T-UX-3,
+      // history-names.db.test.ts).
+      (await asUser(ahmed, "POST", "rpc/stock_history", { p_product_id: id }))
+        .body as Record<string, unknown>[];
     expect(history.map((h) => [h.type, h.reason, Number(h.qty)])).toEqual([
       ["adjustment", "damaged", -3],
       ["opening", null, 20],

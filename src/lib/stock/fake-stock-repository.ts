@@ -51,6 +51,7 @@ export class FakeStockRepository implements StockRepository {
       createdAt: new Date().toISOString(),
       userName: null,
       userEmail: "owner@example.com",
+      userDeleted: false,
       seq: this.seq++,
     });
   }
@@ -93,6 +94,7 @@ export class FakeStockRepository implements StockRepository {
         createdAt: r.createdAt,
         userName: r.userName,
         userEmail: r.userEmail,
+        userDeleted: r.userDeleted,
       }));
   }
 

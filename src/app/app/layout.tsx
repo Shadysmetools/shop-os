@@ -6,6 +6,7 @@ import { ChooseShop } from "@/components/app/choose-shop";
 import { NoShop } from "@/components/app/no-shop";
 import { ShopLogo } from "@/components/app/shop-logo";
 import { ShopSwitcher } from "@/components/app/shop-switcher";
+import { TabBar } from "@/components/app/tab-bar";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { Button } from "@/components/ui/button";
 import { getMyMembership, getMyMemberships, requireUser } from "@/lib/auth";
@@ -45,12 +46,22 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
             {shop && memberships.length > 1 ? (
               <ShopSwitcher memberships={memberships} currentId={shop.id} />
             ) : (
-              <p className="truncate font-semibold">
+              // On a phone the name gets the whole row and wraps (T-UX-3);
+              // from md up it shares the row with the buttons.
+              <p className="font-semibold break-words md:truncate">
                 {shop?.name ?? t("noShop")}
               </p>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          {/* On a phone these live on the More page (T-UX-3). Without a
+              shop there is no tab bar, so they stay. */}
+          <div
+            className={
+              membership
+                ? "hidden items-center gap-2 md:flex"
+                : "flex items-center gap-2"
+            }
+          >
             <LanguageSwitcher />
             <form action={logOutAction}>
               <Button type="submit" variant="outline" size="sm">
@@ -65,9 +76,20 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
           with none: an owner removed you, or your invite isn't accepted
           yet (T-ACC-14). */}
       {membership && (
-        <AppNav role={membership.role} lowStockCount={lowStockCount} />
+        <>
+          <AppNav role={membership.role} lowStockCount={lowStockCount} />
+          <TabBar role={membership.role} lowStockCount={lowStockCount} />
+        </>
       )}
-      <Container className="flex flex-1 flex-col py-4 sm:py-6">
+      {/* On a phone, room at the bottom so the tab bar never covers the
+          end of the page. */}
+      <Container
+        className={
+          membership
+            ? "flex flex-1 flex-col pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:pt-6 md:pb-6"
+            : "flex flex-1 flex-col py-4 sm:py-6"
+        }
+      >
         <main className="flex flex-1 flex-col">
           {membership ? (
             children

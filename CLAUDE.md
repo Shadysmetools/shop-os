@@ -61,6 +61,7 @@ src/lib/verify-email/ T-ACC-12: the 6-digit code check, error keys, the http-onl
 src/lib/verify-email-actions.ts  Server Actions: check the code, send a new one
 src/lib/signup-guard.ts  T-ACC-13: a repeat sign-up with another password blanks the old one (DB wipe_unconfirmed_password, secret key); after a sign-up confirmation, an unvouched or missing password -> choose one (own session, my_password_is_set)
 src/lib/proxy-route.ts  Where the proxy sends people (logged out -> /login, waiting for the code -> /verify-email, in -> /app)
+src/lib/navigation.ts  T-UX-3: the phone tab bar (Home, Products, Stock, More) and the More page links, by role. Phones (< md) get TabBar at the bottom + /app/more (language, Log out); desktop keeps AppNav at the top
 src/components/app/   /app menu (filtered by can()), the Not allowed view, NoShop (no shop any more), ChooseShop + ShopSwitcher (2+ shops, T-ACC-15)
 src/lib/shop/active-shop.ts  T-ACC-15: the active_shop cookie and pickMembership (the cookie only chooses among shops I'm in now); src/lib/shop-actions.ts sets it
 src/components/settings/  Shop settings form (T-ACC-7)
@@ -79,7 +80,7 @@ src/lib/products/     ProductRepository (interface), the Supabase one (the ONLY 
 src/lib/products/import/  T-INV-5: parse-import.ts (CSV text -> rows with errors; same zod rules as the form; UTF-8/BOM or Windows-1256). src/lib/import-actions.ts previews, then imports the good rows in one DB call (import_products: products, costs, opening stock, one transaction). Templates in public/templates/
 src/lib/products/product-service.ts  T-INV-7: findByBarcode (exact, archived too, index (shop_id, barcode)) + looksLikeBarcode. A scan in the products search opens the product; an unknown one offers /app/products/new?barcode=. Reuse it for the quick sale (SAL-3), but it finds archived products too: check isActive before selling
 src/lib/products/normalize-search.ts  T-INV-9: Arabic search form (أ/إ/آ/ٱ->ا, ى->ي, ة->ه, no tashkeel, lower case). The DB twin public.normalize_search fills products.search_text; product search is ILIKE on search_text. Change both together (arabic-search.db.test.ts checks they agree), and recompute search_text in the same migration (stored rows are not redone). Categories: unique on (shop_id, lower(name))
-src/lib/stock/        StockRepository: the insert-only stock ledger (T-INV-3). Writes only via the adjust_stock DB function (locks the product, never below zero)
+src/lib/stock/        StockRepository: the insert-only stock ledger (T-INV-3). Who did it: created_by_name is copied on insert (trigger, survives a deleted account); stock_history gives a cashier first names only and no emails (T-UX-3). Users can't select created_by_name directly (column grants). Writes only via the adjust_stock DB function (locks the product, never below zero)
 src/lib/stock-actions.ts  Server Action: the "Adjust stock" form on the product page (/app/products/[id])
 src/lib/stock/*alert*  T-INV-4: StockAlertRepository (one open alert while on hand <= min stock > 0; writes only via the sync_stock_alert DB function)
 src/lib/stock/low-stock-observer.ts  T-INV-4: listens to stock.changed / product.saved and syncs the product's alert
