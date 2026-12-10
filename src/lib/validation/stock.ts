@@ -17,7 +17,9 @@ export const stockFormSchema = z
   .object({
     reason: z.enum(stockFormReasons, { error: "reasonRequired" }),
     // Only a stock count can go either way; see readStockForm.
-    direction: z.enum(["add", "remove"]).optional(),
+    direction: z
+      .enum(["add", "remove"], { error: "directionRequired" })
+      .optional(),
     // Always typed as a positive number; the reason gives the sign.
     qty: z
       .number({ error: "qtyInvalid" })

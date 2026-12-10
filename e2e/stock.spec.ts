@@ -87,6 +87,9 @@ test("owner adds opening stock, adjusts with a reason, and a cashier only reads"
   await qty.fill("3");
   await save.click();
   await expect(page.getByText("Choose add or remove")).toBeVisible();
+  await expect(
+    page.getByRole("radiogroup", { name: "Add or remove" }),
+  ).toBeFocused();
 
   // Add offers opening stock and a stock count, nothing that takes out.
   await add.check();
@@ -96,9 +99,11 @@ test("owner adds opening stock, adjusts with a reason, and a cashier only reads"
   // No reason yet: refused.
   await save.click();
   await expect(page.locator("#reason-error")).toHaveText("Choose a reason");
+  await expect(page.getByRole("radiogroup", { name: "Reason" })).toBeFocused();
 
-  // Opening +20 → on hand 20.
+  // Opening +20 → on hand 20. Picking a reason clears its error at once.
   await chip("Opening stock").check();
+  await expect(page.locator("#reason-error")).toHaveCount(0);
   await qty.fill("20");
   await save.click();
   await expect(page.getByRole("status")).toHaveText("Stock updated.");

@@ -50,6 +50,16 @@ export function AdjustStockForm({
   const errors = clientErrors ?? (pending ? {} : (state.errors ?? {}));
   const err = (field: string) =>
     errors[field] ? t(`errors.${errors[field]}`) : undefined;
+  // Fixing a field (picking add/remove or a reason) hides its error at
+  // once; the others stay until the next Save.
+  const clearError = (field: string) => {
+    if (!errors[field]) return;
+    setClientErrors(
+      Object.fromEntries(
+        Object.entries(errors).filter(([key]) => key !== field),
+      ),
+    );
+  };
 
   // After a save, empty the form for the next change. Only then: after an
   // error, what you typed stays.
@@ -100,7 +110,9 @@ export function AdjustStockForm({
       </h2>
       <input type="hidden" name="productId" value={productId} />
 
+      {/* radiogroup: a group screen readers can call invalid. */}
       <fieldset
+        role="radiogroup"
         className="flex flex-col gap-1.5"
         aria-invalid={errors.direction ? true : undefined}
         aria-describedby={errors.direction ? "direction-error" : undefined}
@@ -117,6 +129,7 @@ export function AdjustStockForm({
                 checked={direction === d}
                 onChange={() => {
                   setDirection(d);
+                  clearError("direction");
                   // A reason that doesn't fit the new direction is cleared.
                   if (!reasonsFor(d, hasMovements).includes(reason as never))
                     setReason("");
@@ -137,6 +150,7 @@ export function AdjustStockForm({
 
       {direction && (
         <fieldset
+          role="radiogroup"
           className="flex flex-col gap-1.5"
           aria-invalid={errors.reason ? true : undefined}
           aria-describedby={errors.reason ? "reason-error" : undefined}
@@ -156,7 +170,10 @@ export function AdjustStockForm({
                   name="reason"
                   value={r}
                   checked={reason === r}
-                  onChange={() => setReason(r)}
+                  onChange={() => {
+                    setReason(r);
+                    clearError("reason");
+                  }}
                   className="absolute inset-0 cursor-pointer opacity-0"
                 />
                 {t(`adjust.${r}`)}

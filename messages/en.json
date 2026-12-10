@@ -412,7 +412,6 @@
     "adjust": {
       "title": "Adjust stock",
       "reason": "Reason",
-      "reasonPick": "Choose a reason",
       "opening": "Opening stock",
       "count": "Stock count",
       "damaged": "Damaged",

@@ -157,3 +157,11 @@ describe("direction first, then a reason that fits it (T-UX-4)", () => {
     expect(reasonsFor("remove", false)).toEqual(["count", "damaged", "lost"]);
   });
 });
+
+it("a made-up direction gets the normal message, not zod's text", () => {
+  expect(
+    readStockForm(
+      form({ reason: "count", direction: "up", qty: "1", note: "" }),
+    ),
+  ).toEqual({ ok: false, errors: { direction: "directionRequired" } });
+});
