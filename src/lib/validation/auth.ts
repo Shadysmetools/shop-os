@@ -33,6 +33,11 @@ export const signUpSchema = z.object({
   password: newPassword,
 });
 
+// T-ACC-9: /welcome, a first Google sign-in names its shop (same rule).
+export const shopNameSchema = z.object({
+  shopName: signUpSchema.shape.shopName,
+});
+
 export const logInSchema = z.object({
   email,
   password: z.string().min(1, { error: "passwordRequired" }),
