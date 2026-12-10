@@ -77,8 +77,10 @@ test("owner adds a category, uses it on a product, and filters by it", async ({
 
   await page.getByLabel("Category").selectOption({ label: "Chargers" });
   await page.getByRole("button", { name: "Search" }).click();
-  await expect(page.getByRole("row")).toHaveCount(2); // header + 1
-  await expect(
-    page.getByRole("cell", { name: /Fast charger 20W/ }),
-  ).toBeVisible();
+  // Phone viewport: one card per product (the table starts at md).
+  const cards = page
+    .getByRole("list", { name: "Products" })
+    .getByRole("listitem");
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText("Fast charger 20W");
 });

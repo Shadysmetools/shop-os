@@ -67,10 +67,13 @@ test("owner adds a product, sees SKU taken and the below-cost warning, then edit
   await expect(page.getByText("Margin: 46.7%")).toBeVisible();
   await page.getByRole("button", { name: "Save product" }).click();
   await expect(page).toHaveURL(/\/app\/products$/);
-  await expect(
-    page.getByRole("cell", { name: /iPhone 15 case black/ }),
-  ).toBeVisible();
-  await expect(page.getByRole("cell", { name: "EGP 150.00" })).toBeVisible();
+  // Phone viewport: the product is a card.
+  const card = page
+    .getByRole("main")
+    .getByRole("listitem")
+    .filter({ hasText: /iPhone 15 case black/ });
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("EGP 150.00");
 
   // Same SKU again: "SKU already used", and what I typed is still there.
   await page.getByRole("link", { name: "Add product" }).click();
@@ -88,7 +91,7 @@ test("owner adds a product, sees SKU taken and the below-cost warning, then edit
   ).toBeVisible();
   await page.getByRole("button", { name: "Save product" }).click();
   await expect(page).toHaveURL(/\/app\/products$/);
-  await expect(page.getByRole("cell", { name: /Another case/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Another case/ })).toBeVisible();
 
   // Edit: the name opens the product page (T-INV-3), "Edit product" the
   // form, filled in.
@@ -101,7 +104,12 @@ test("owner adds a product, sees SKU taken and the below-cost warning, then edit
   await fill({ "Sale price": "175.50" });
   await page.getByRole("button", { name: "Save product" }).click();
   await expect(page).toHaveURL(/\/app\/products$/);
-  await expect(page.getByRole("cell", { name: "EGP 175.50" })).toBeVisible();
+  await expect(
+    page
+      .getByRole("main")
+      .getByRole("listitem")
+      .filter({ hasText: "EGP 175.50" }),
+  ).toBeVisible();
 });
 
 test("the form is right-to-left in Arabic; a cashier can't add or edit", async ({

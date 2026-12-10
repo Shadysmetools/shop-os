@@ -32,7 +32,7 @@ export default async function EditProductPage({
 
   const t = await getTranslations("Products.form");
   return (
-    <div className="flex max-w-md flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
       <h1 className="text-2xl font-bold">{t("editTitle")}</h1>
       <ProductForm
         product={product}

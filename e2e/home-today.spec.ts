@@ -103,6 +103,18 @@ test("empty shop shows one step; with stock the owner sees cards, a cashier no m
 
   // The products list: quantity with a low badge, no cost.
   await page.goto("/app/products");
+  // Phone: a card per product, with the quantity and the low badge.
+  const chargerCard = page
+    .getByRole("main")
+    .getByRole("listitem")
+    .filter({ hasText: /شاحن/ });
+  await expect(chargerCard).toContainText("2");
+  await expect(chargerCard).toContainText("قرّب يخلص");
+  await expect(
+    page.getByRole("main").getByRole("listitem").filter({ hasText: /كابل/ }),
+  ).not.toContainText("قرّب يخلص");
+  // From md up: the table.
+  await page.setViewportSize({ width: 1280, height: 800 });
   await expect(
     page.getByRole("columnheader", { name: "الكمية" }),
   ).toBeVisible();
