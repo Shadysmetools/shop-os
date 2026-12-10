@@ -1,6 +1,10 @@
 import { parseQuantity } from "@/lib/products/product-form";
 import { fieldErrors } from "@/lib/validation/auth";
-import { stockFormSchema } from "@/lib/validation/stock";
+import {
+  reasonsForDirection,
+  stockFormSchema,
+  type StockFormReason,
+} from "@/lib/validation/stock";
 
 import type {
   StockChange,
@@ -39,6 +43,17 @@ export function readStockForm(formData: FormData): StockFormResult {
     ok: true,
     change: { type: "adjustment", reason, qty: sign * qty, note },
   };
+}
+
+/** The reason chips to show for a direction. Opening stock only while the
+ *  product has no stock lines yet. */
+export function reasonsFor(
+  direction: "add" | "remove",
+  hasMovements: boolean,
+): StockFormReason[] {
+  return reasonsForDirection[direction].filter(
+    (reason) => reason !== "opening" || !hasMovements,
+  );
 }
 
 // Which form field shows each problem the ledger reports.

@@ -69,6 +69,15 @@ test("Arabic: 3 fields, the opening quantity becomes the stock", async ({
   await expect(
     page.getByRole("list", { name: "سجل الحركة" }).getByRole("listitem"),
   ).toHaveCount(1);
+  // Adjust stock in Arabic (T-UX-4 part 2): big زوّد / انقص, then reasons.
+  await page.getByRole("radio", { name: "انقص", exact: true }).check();
+  await page.getByRole("radio", { name: "تالف", exact: true }).check();
+  await page.getByLabel("الكمية", { exact: true }).fill("٢");
+  await page.getByRole("button", { name: "احفظ" }).click();
+  await expect(
+    page.getByRole("region", { name: "الموجود دلوقتي" }).locator("p"),
+  ).toHaveText(/^3\sقطعة$/);
+  await page.screenshot({ path: "test-results/adjust-stock-ar.png" });
 });
 
 test("English: More details, the below-cost warning, and a refused opening saves nothing", async ({
@@ -211,8 +220,8 @@ test("phone: tapping a radio button (no keyboard) keeps the tab bar", async ({
   );
   await page.goto(`/app/products/${product.id}`);
   const nav = page.getByRole("navigation", { name: "Main menu" });
-  await page.getByLabel("Reason").selectOption("count");
-  await page.getByRole("radio").first().check();
-  await expect(page.getByRole("radio").first()).toBeFocused();
+  const add = page.getByRole("radio", { name: "Add", exact: true });
+  await add.check();
+  await expect(add).toBeFocused();
   await expect(nav).toBeVisible();
 });

@@ -12,17 +12,21 @@ import {
 
 import { FormField } from "@/components/auth/form-field";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { readStockForm } from "@/lib/stock/stock-form";
+import { readStockForm, reasonsFor } from "@/lib/stock/stock-form";
+import { cn } from "@/lib/utils";
 import { adjustStockAction, type StockFormState } from "@/lib/stock-actions";
 
-const selectClass =
-  "h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm";
+// A radio that looks like a button: the real radio is invisible and covers
+// its label (so a tap hits it; still a radio for keyboards and screen
+// readers). The label shows it's picked and the focus ring.
+const choiceClass =
+  "relative flex cursor-pointer items-center justify-center rounded-lg border border-input text-center font-medium has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/50";
 
 // "Adjust stock" (T-INV-3, PRD 02): owners and managers. The quantity is
-// always typed as a positive number; the reason gives the direction
-// (damaged and lost take out, a stock count asks "add or remove").
-// Checked here, again in the Server Action, then by the database.
+// always typed as a positive number. T-UX-4: big "Add" / "Remove" first,
+// then the reasons that fit as chips (opening and count add; count,
+// damaged and lost remove). Checked here, again in the Server Action
+// (a reason that doesn't fit is refused), then by the database.
 export function AdjustStockForm({
   productId,
   hasMovements,
@@ -39,7 +43,8 @@ export function AdjustStockForm({
     string,
     string
   > | null>(null);
-  // Which reason is picked: a stock count also asks "add or remove".
+  // Add or remove first; it decides which reasons show.
+  const [direction, setDirection] = useState<"" | "add" | "remove">("");
   const [reason, setReason] = useState("");
   // Old server errors hide while saving again.
   const errors = clientErrors ?? (pending ? {} : (state.errors ?? {}));
@@ -62,6 +67,11 @@ export function AdjustStockForm({
   function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    // The form always asks "add or remove" first.
+    if (!direction) {
+      setClientErrors({ direction: "directionRequired" });
+      return;
+    }
     const read = readStockForm(data);
     if (!read.ok) {
       setClientErrors(read.errors);
@@ -71,15 +81,16 @@ export function AdjustStockForm({
     startTransition(() => formAction(data));
   }
 
-  const reasons = hasMovements
-    ? (["count", "damaged", "lost"] as const)
-    : (["opening", "count", "damaged", "lost"] as const);
+  const reasons = direction ? reasonsFor(direction, hasMovements) : [];
 
   return (
     <form
       ref={form}
       onSubmit={onSubmit}
-      onReset={() => setReason("")}
+      onReset={() => {
+        setDirection("");
+        setReason("");
+      }}
       noValidate
       className="flex flex-col gap-4"
       aria-labelledby="adjust-stock-title"
@@ -89,54 +100,72 @@ export function AdjustStockForm({
       </h2>
       <input type="hidden" name="productId" value={productId} />
 
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="reason">{t("adjust.reason")}</Label>
-        <select
-          id="reason"
-          name="reason"
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
-          aria-invalid={errors.reason ? true : undefined}
-          aria-describedby={errors.reason ? "reason-error" : undefined}
-          className={selectClass}
-        >
-          <option value="" disabled>
-            {t("adjust.reasonPick")}
-          </option>
-          {reasons.map((r) => (
-            <option key={r} value={r}>
-              {t(`adjust.${r}`)}
-            </option>
+      <fieldset
+        className="flex flex-col gap-1.5"
+        aria-invalid={errors.direction ? true : undefined}
+        aria-describedby={errors.direction ? "direction-error" : undefined}
+        tabIndex={errors.direction ? -1 : undefined}
+      >
+        <legend className="sr-only">{t("adjust.direction")}</legend>
+        <div className="grid grid-cols-2 gap-3">
+          {(["add", "remove"] as const).map((d) => (
+            <label key={d} className={cn(choiceClass, "h-14 gap-2 text-lg")}>
+              <input
+                type="radio"
+                name="direction"
+                value={d}
+                checked={direction === d}
+                onChange={() => {
+                  setDirection(d);
+                  // A reason that doesn't fit the new direction is cleared.
+                  if (!reasonsFor(d, hasMovements).includes(reason as never))
+                    setReason("");
+                }}
+                className="absolute inset-0 cursor-pointer opacity-0"
+              />
+              <span aria-hidden="true">{d === "add" ? "+" : "−"}</span>
+              {t(`adjust.${d}`)}
+            </label>
           ))}
-        </select>
-        {errors.reason && (
-          <p id="reason-error" className="text-sm text-destructive">
-            {err("reason")}
+        </div>
+        {errors.direction && (
+          <p id="direction-error" className="text-sm text-destructive">
+            {err("direction")}
           </p>
         )}
-      </div>
+      </fieldset>
 
-      {reason === "count" && (
+      {direction && (
         <fieldset
           className="flex flex-col gap-1.5"
-          aria-invalid={errors.direction ? true : undefined}
-          aria-describedby={errors.direction ? "direction-error" : undefined}
-          tabIndex={errors.direction ? -1 : undefined}
+          aria-invalid={errors.reason ? true : undefined}
+          aria-describedby={errors.reason ? "reason-error" : undefined}
+          tabIndex={errors.reason ? -1 : undefined}
         >
           <legend className="mb-1.5 text-sm font-medium">
-            {t("adjust.direction")}
+            {t("adjust.reason")}
           </legend>
-          <div className="flex gap-4">
-            {(["add", "remove"] as const).map((d) => (
-              <label key={d} className="flex items-center gap-2 text-sm">
-                <input type="radio" name="direction" value={d} />
-                {t(`adjust.${d}`)}
+          <div className="flex flex-wrap gap-2">
+            {reasons.map((r) => (
+              <label
+                key={r}
+                className={cn(choiceClass, "min-h-11 rounded-full px-4")}
+              >
+                <input
+                  type="radio"
+                  name="reason"
+                  value={r}
+                  checked={reason === r}
+                  onChange={() => setReason(r)}
+                  className="absolute inset-0 cursor-pointer opacity-0"
+                />
+                {t(`adjust.${r}`)}
               </label>
             ))}
           </div>
-          {errors.direction && (
-            <p id="direction-error" className="text-sm text-destructive">
-              {err("direction")}
+          {errors.reason && (
+            <p id="reason-error" className="text-sm text-destructive">
+              {err("reason")}
             </p>
           )}
         </fieldset>
@@ -145,7 +174,10 @@ export function AdjustStockForm({
       <FormField
         name="qty"
         label={t("adjust.qty")}
+        dir="ltr"
         inputMode="decimal"
+        enterKeyHint="done"
+        className="h-12 text-lg"
         autoComplete="off"
         maxLength={20}
         error={err("qty")}
@@ -158,8 +190,12 @@ export function AdjustStockForm({
         error={err("note")}
       />
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={pending}>
+      <div className="flex flex-col gap-2">
+        <Button
+          type="submit"
+          disabled={pending}
+          className="h-12 w-full text-base"
+        >
           {t("adjust.save")}
         </Button>
         {/* Always mounted, so screen readers announce the text when it

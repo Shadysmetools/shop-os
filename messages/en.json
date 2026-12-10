@@ -414,9 +414,9 @@
       "reason": "Reason",
       "reasonPick": "Choose a reason",
       "opening": "Opening stock",
-      "count": "Stock count (fix the number)",
-      "damaged": "Damaged (takes stock out)",
-      "lost": "Lost (takes stock out)",
+      "count": "Stock count",
+      "damaged": "Damaged",
+      "lost": "Lost",
       "direction": "Add or remove",
       "add": "Add",
       "remove": "Remove",
@@ -435,7 +435,8 @@
       "openingExists": "This product already has stock. Use a stock count instead.",
       "notFound": "This product isn't in your shop",
       "notAllowed": "Only the owner or a manager can change stock.",
-      "generic": "Something went wrong. Nothing was saved. Try again."
+      "generic": "Something went wrong. Nothing was saved. Try again.",
+      "reasonDirection": "That reason doesn't go with this choice. Pick one of the reasons shown."
     },
     "someone": "Someone in the shop"
   },
