@@ -62,6 +62,8 @@ test("owner adds a category, uses it on a product, and filters by it", async ({
 
   // Use it on a new product, then filter the list by it.
   await page.goto("/app/products/new");
+  // T-UX-4: the English name and the category are under "More details".
+  await page.getByText("More details").click();
   await page
     .getByLabel("Name in English", { exact: true })
     .fill("Fast charger 20W");
@@ -71,6 +73,7 @@ test("owner adds a category, uses it on a product, and filters by it", async ({
   await expect(page).toHaveURL(/\/app\/products$/);
 
   await page.getByRole("link", { name: "Add product" }).click();
+  await page.getByText("More details").click();
   await page.getByLabel("Name in English", { exact: true }).fill("USB-C cable");
   await page.getByRole("button", { name: "Save product" }).click();
   await expect(page).toHaveURL(/\/app\/products$/);

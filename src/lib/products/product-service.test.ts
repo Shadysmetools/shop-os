@@ -262,3 +262,29 @@ describe("looksLikeBarcode", () => {
     expect(looksLikeBarcode(text)).toBe(expected);
   });
 });
+
+describe("ProductService.add with an opening quantity (T-UX-4)", () => {
+  it("passes it to the repository, saved with the product", async () => {
+    const repo = new FakeProductRepository();
+    const result = await new ProductService(repo).add(shop, good, 7);
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    expect(repo.openingStockOf(result.product.id)).toBe(7);
+  });
+
+  it("a refused opening quantity shows on its own field", async () => {
+    expect(await service.add(shop, good, 2.5)).toEqual({
+      ok: false,
+      errors: { openingStock: "openingWholeUnits" },
+    });
+    expect(
+      await service.add(shop, { ...good, sku: null, barcode: null }, -1),
+    ).toEqual({ ok: false, errors: { openingStock: "openingInvalid" } });
+  });
+
+  it("every opening error has a message in Arabic and English", () => {
+    for (const key of ["openingInvalid", "openingWholeUnits"]) {
+      expect(ar.Products.errors).toHaveProperty(key);
+      expect(en.Products.errors).toHaveProperty(key);
+    }
+  });
+});

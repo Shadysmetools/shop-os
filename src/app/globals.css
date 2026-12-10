@@ -174,4 +174,38 @@
     --font-app: var(--font-cairo);
     font-family: var(--font-app);
   }
+
+  /* T-UX-4: the phone tab bar's height (TabBar), for things that sit just
+     above it, like the sticky Save bar. 0 from md up (no tab bar there). */
+  :root {
+    --tabbar-h: 3.5rem;
+  }
+  @media (min-width: 48rem) {
+    :root {
+      --tabbar-h: 0rem;
+    }
+  }
+  /* While typing in the page (the phone keyboard is open), the tab bar
+     steps aside, so the Save bar sits right above the keyboard. Pure CSS:
+     works before the page's JavaScript is ready. */
+  /* Leaving a field (tapping Save) puts things back only after 0.3 s:
+     otherwise the Save bar would jump down in the middle of the tap and
+     the tap would miss it. Entering a field moves things at once (the
+     transition of the state we go TO applies). */
+  [data-tabbar] {
+    transition: visibility 0s 0.3s;
+  }
+  [data-savebar] {
+    transition: bottom 0s 0.3s;
+  }
+  :root:has(main :is(input, textarea):focus) {
+    --tabbar-h: 0rem;
+  }
+  :root:has(main :is(input, textarea):focus) [data-tabbar] {
+    visibility: hidden;
+    transition-delay: 0s;
+  }
+  :root:has(main :is(input, textarea):focus) [data-savebar] {
+    transition-delay: 0s;
+  }
 }

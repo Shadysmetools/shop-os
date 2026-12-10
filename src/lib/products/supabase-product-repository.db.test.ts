@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
   asAdmin,
+  asUser,
   createUser,
   deleteUser,
   type TestUser,
@@ -69,6 +70,14 @@ productRepositoryContract("supabase", () => ({
   shopId: shopA,
   categoryId: categoryA,
   otherShop: { repo: repoFor(mona), shopId: shopB, categoryId: categoryB },
+  onHand: async (productId) =>
+    Number(
+      (
+        await asUser(ahmed, "POST", "rpc/stock_on_hand", {
+          p_product_id: productId,
+        })
+      ).body,
+    ),
 }));
 
 // T-INV-8: a cashier still lists and opens products with their prices, but

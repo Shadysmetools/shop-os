@@ -46,7 +46,21 @@ export function readProductForm(formData: FormData, decimals: number) {
   if (minStock === null) errors.minStock = "minStockInvalid";
   else input.minStock = minStock;
 
-  return { input, errors };
+  // T-UX-4: only the add form has it. Same rules as adjust_stock: 0 or
+  // more, and whole numbers for pieces and boxes.
+  let openingStock = 0;
+  if (formData.has("openingStock")) {
+    const opening = parseQuantity(text("openingStock"));
+    if (opening === null) errors.openingStock = "openingInvalid";
+    else if (
+      (input.unit === "piece" || input.unit === "box") &&
+      !Number.isInteger(opening)
+    )
+      errors.openingStock = "openingWholeUnits";
+    else openingStock = opening;
+  }
+
+  return { input, errors, openingStock };
 }
 
 /**
@@ -60,7 +74,11 @@ export async function saveProduct(
   decimals: number,
   id?: string,
 ): Promise<ProductServiceResult> {
-  const { input, errors } = readProductForm(formData, decimals);
+  const { input, errors, openingStock } = readProductForm(formData, decimals);
+  // Editing never changes stock (that's "Adjust stock"): ignore it there.
+  if (id) delete errors.openingStock;
   if (Object.keys(errors).length) return { ok: false, errors };
-  return id ? service.edit(shopId, id, input) : service.add(shopId, input);
+  return id
+    ? service.edit(shopId, id, input)
+    : service.add(shopId, input, openingStock);
 }

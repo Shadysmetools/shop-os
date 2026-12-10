@@ -104,6 +104,13 @@ function toError(error: PostgrestError): ProductError {
     text.includes("products_shop_id_category_id_fkey")
   )
     return "categoryNotFound";
+  // The opening quantity, refused by adjust_stock inside create_product.
+  if (
+    error.message === "stock_qty_invalid" ||
+    error.message === "stock_below_zero"
+  )
+    return "openingInvalid";
+  if (error.message === "stock_whole_units_only") return "openingWholeUnits";
   throw error;
 }
 
@@ -199,15 +206,22 @@ export class SupabaseProductRepository implements ProductRepository {
     return data ? toProduct(data as Row) : null;
   }
 
-  async create(shopId: string, input: ProductInput): Promise<ProductResult> {
-    const { data, error } = await this.supabase
-      .from("products")
-      .insert({ shop_id: shopId, ...toRow(input) })
-      .select("id")
-      .single();
+  // T-UX-4: one database call (create_product): the product, its cost and
+  // the opening stock line together, or nothing.
+  async create(
+    shopId: string,
+    input: ProductInput,
+    openingStock = 0,
+  ): Promise<ProductResult> {
+    const { data, error } = await this.supabase.rpc("create_product", {
+      p_shop_id: shopId,
+      p_product: toRow(input),
+      p_cost: input.costPrice,
+      p_opening: openingStock,
+    });
     if (error) return { ok: false, error: toError(error) };
-    // A database trigger already made the cost row (0): set the real value.
-    return this.saveCost(shopId, (data as { id: string }).id, input.costPrice);
+    const product = await this.get(shopId, data as string);
+    return product ? { ok: true, product } : { ok: false, error: "notFound" };
   }
 
   update(shopId: string, id: string, changes: ProductChanges) {

@@ -48,7 +48,10 @@ export type ProductError =
   | "skuTaken" // another product in this shop has this SKU
   | "barcodeTaken" // another product in this shop has this barcode
   | "categoryNotFound" // no such category in this shop
-  | "notFound"; // no such product in this shop (or not allowed to change it)
+  | "notFound" // no such product in this shop (or not allowed to change it)
+  // T-UX-4, the opening quantity of a new product (then nothing is saved):
+  | "openingInvalid" // negative, or more than 3 decimals
+  | "openingWholeUnits"; // a piece or a box can't be 2.5
 
 /** What the products list asks for (T-INV-2). Pages start at 1. */
 export type ProductSearch = {
@@ -79,7 +82,15 @@ export interface ProductRepository {
   findByBarcode(shopId: string, barcode: string): Promise<Product | null>;
   /** One product of the shop (archived too), or null. */
   get(shopId: string, id: string): Promise<Product | null>;
-  create(shopId: string, input: ProductInput): Promise<ProductResult>;
+  /**
+   * A new product. T-UX-4: openingStock > 0 also adds its "opening" stock
+   * line, in the same transaction: if that is refused, nothing is saved.
+   */
+  create(
+    shopId: string,
+    input: ProductInput,
+    openingStock?: number,
+  ): Promise<ProductResult>;
   update(
     shopId: string,
     id: string,

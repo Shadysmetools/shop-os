@@ -11,6 +11,7 @@ import {
   type SubmitEvent,
 } from "react";
 
+import { SaveBar } from "@/components/app/save-bar";
 import { FormField } from "@/components/auth/form-field";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -37,6 +38,10 @@ const selectClass =
 // first (same rules as the Server Action), then by the action, then by the
 // database. The margin and the "below cost" warning update as you type;
 // the warning never blocks saving (issue #16).
+// T-UX-4: adding shows 3 fields (name, sale price, the quantity you have
+// now); everything else is under "More details" (a native <details>:
+// works before the page is ready). Editing shows every field and no
+// quantity (stock changes go through "Adjust stock").
 export function ProductForm({
   product,
   categories,
@@ -63,12 +68,19 @@ export function ProductForm({
   const errors = clientErrors ?? (pending ? {} : (state.errors ?? {}));
 
   // Errors found: move to the first wrong field, so on a phone you see it.
+  // A wrong field inside a closed "More details" opens it first.
   const form = useRef<HTMLFormElement>(null);
+  const details = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
-    form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    const wrong = form.current?.querySelector<HTMLElement>(
+      '[aria-invalid="true"]',
+    );
+    if (wrong && details.current?.contains(wrong)) details.current.open = true;
+    wrong?.focus();
   }, [clientErrors, state]);
   const err = (field: string) =>
     errors[field] ? t(`errors.${errors[field]}`) : undefined;
+  const isNew = !product;
 
   const money = (piastres?: number | null) =>
     piastres === undefined || piastres === null
@@ -117,113 +129,144 @@ export function ProductForm({
 
       <FormField
         name="nameAr"
-        label={t("form.nameAr")}
-        dir="rtl"
+        label={t("form.name")}
+        // No dir: it follows the page (right-to-left in Arabic).
         maxLength={200}
         defaultValue={product?.nameAr ?? ""}
         error={err("nameAr")}
         hint={t("form.nameHint")}
       />
       <FormField
-        name="nameEn"
-        label={t("form.nameEn")}
+        name="salePrice"
+        label={t("form.salePrice")}
         dir="ltr"
-        maxLength={200}
-        defaultValue={product?.nameEn ?? ""}
-        error={err("nameEn")}
+        inputMode="decimal"
+        value={price}
+        onChange={(e) => setPrice(e.target.value)}
+        error={err("salePrice")}
       />
-      <FormField
-        name="sku"
-        label={t("form.sku")}
-        dir="ltr"
-        autoComplete="off"
-        maxLength={50}
-        defaultValue={product?.sku ?? ""}
-        error={err("sku")}
-      />
-      <FormField
-        name="barcode"
-        label={t("form.barcode")}
-        dir="ltr"
-        autoComplete="off"
-        maxLength={50}
-        defaultValue={product?.barcode ?? initialBarcode ?? ""}
-        error={err("barcode")}
-        hint={t("form.barcodeHint")}
-        // A scanner ends with Enter: don't let it submit the whole form.
-        onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
-      />
-
-      <div className="flex flex-wrap gap-4">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="categoryId">{t("form.category")}</Label>
-          <select
-            id="categoryId"
-            name="categoryId"
-            defaultValue={product?.categoryId ?? ""}
-            aria-invalid={errors.categoryId ? true : undefined}
-            aria-describedby={
-              errors.categoryId ? "categoryId-error" : undefined
-            }
-            className={selectClass}
-          >
-            <option value="">{t("form.noCategory")}</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-          {errors.categoryId && (
-            <p id="categoryId-error" className="text-sm text-destructive">
-              {err("categoryId")}
-            </p>
-          )}
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="unit">{t("form.unit")}</Label>
-          <select
-            id="unit"
-            name="unit"
-            defaultValue={product?.unit ?? "piece"}
-            aria-invalid={errors.unit ? true : undefined}
-            aria-describedby={errors.unit ? "unit-error" : undefined}
-            className={selectClass}
-          >
-            {units.map((unit) => (
-              <option key={unit} value={unit}>
-                {t(`form.units.${unit}`)}
-              </option>
-            ))}
-          </select>
-          {errors.unit && (
-            <p id="unit-error" className="text-sm text-destructive">
-              {err("unit")}
-            </p>
-          )}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      {isNew && (
         <FormField
-          name="costPrice"
-          label={t("form.costPrice")}
+          name="openingStock"
+          label={t("form.openingStock")}
           dir="ltr"
           inputMode="decimal"
-          value={cost}
-          onChange={(e) => setCost(e.target.value)}
-          error={err("costPrice")}
+          enterKeyHint="done"
+          autoComplete="off"
+          maxLength={20}
+          error={err("openingStock")}
+          hint={t("form.openingStockHint")}
         />
-        <FormField
-          name="salePrice"
-          label={t("form.salePrice")}
-          dir="ltr"
-          inputMode="decimal"
-          value={price}
-          onChange={(e) => setPrice(e.target.value)}
-          error={err("salePrice")}
-        />
-      </div>
+      )}
+
+      {/* Open when editing, or when a scanned barcode was passed in. */}
+      <details
+        ref={details}
+        open={!isNew || Boolean(initialBarcode)}
+        className="group rounded-lg border"
+      >
+        <summary className="flex min-h-12 cursor-pointer items-center px-4 font-medium">
+          {t("form.moreDetails")}
+        </summary>
+        <div className="flex flex-col gap-4 border-t p-4">
+          <FormField
+            name="nameEn"
+            label={t("form.nameEn")}
+            dir="ltr"
+            maxLength={200}
+            defaultValue={product?.nameEn ?? ""}
+            error={err("nameEn")}
+          />
+          <FormField
+            name="sku"
+            label={t("form.sku")}
+            dir="ltr"
+            autoComplete="off"
+            maxLength={50}
+            defaultValue={product?.sku ?? ""}
+            error={err("sku")}
+          />
+          <FormField
+            name="barcode"
+            label={t("form.barcode")}
+            dir="ltr"
+            autoComplete="off"
+            maxLength={50}
+            defaultValue={product?.barcode ?? initialBarcode ?? ""}
+            error={err("barcode")}
+            hint={t("form.barcodeHint")}
+            // A scanner ends with Enter: don't let it submit the whole form.
+            onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+          />
+          <div className="flex flex-wrap gap-4">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="categoryId">{t("form.category")}</Label>
+              <select
+                id="categoryId"
+                name="categoryId"
+                defaultValue={product?.categoryId ?? ""}
+                aria-invalid={errors.categoryId ? true : undefined}
+                aria-describedby={
+                  errors.categoryId ? "categoryId-error" : undefined
+                }
+                className={selectClass}
+              >
+                <option value="">{t("form.noCategory")}</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              {errors.categoryId && (
+                <p id="categoryId-error" className="text-sm text-destructive">
+                  {err("categoryId")}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="unit">{t("form.unit")}</Label>
+              <select
+                id="unit"
+                name="unit"
+                defaultValue={product?.unit ?? "piece"}
+                aria-invalid={errors.unit ? true : undefined}
+                aria-describedby={errors.unit ? "unit-error" : undefined}
+                className={selectClass}
+              >
+                {units.map((unit) => (
+                  <option key={unit} value={unit}>
+                    {t(`form.units.${unit}`)}
+                  </option>
+                ))}
+              </select>
+              {errors.unit && (
+                <p id="unit-error" className="text-sm text-destructive">
+                  {err("unit")}
+                </p>
+              )}
+            </div>
+          </div>
+          <FormField
+            name="costPrice"
+            label={t("form.costPrice")}
+            dir="ltr"
+            inputMode="decimal"
+            value={cost}
+            onChange={(e) => setCost(e.target.value)}
+            error={err("costPrice")}
+          />
+          <FormField
+            name="minStock"
+            label={t("form.minStock")}
+            dir="ltr"
+            inputMode="decimal"
+            defaultValue={product ? String(product.minStock) : ""}
+            error={err("minStock")}
+            hint={t("form.minStockHint")}
+          />
+        </div>
+      </details>
       <div className="flex flex-col gap-1 text-sm">
         {margin !== null && (
           <p>
@@ -246,32 +289,29 @@ export function ProductForm({
         </div>
       </div>
 
-      <FormField
-        name="minStock"
-        label={t("form.minStock")}
-        dir="ltr"
-        inputMode="decimal"
-        defaultValue={product ? String(product.minStock) : ""}
-        error={err("minStock")}
-        hint={t("form.minStockHint")}
-      />
-
       {state.formError && !clientErrors && !pending && (
         <p role="alert" className="text-sm text-destructive">
           {t(`errors.${state.formError}`)}
         </p>
       )}
-      <div className="flex gap-2">
-        <Button type="submit" disabled={pending}>
+      <SaveBar>
+        <Button
+          type="submit"
+          disabled={pending}
+          className="h-12 flex-1 md:h-10 md:flex-none"
+        >
           {t("form.save")}
         </Button>
         <Link
           href="/app/products"
-          className={buttonVariants({ variant: "outline" })}
+          className={buttonVariants({
+            variant: "outline",
+            className: "h-12 md:h-10",
+          })}
         >
           {t("form.cancel")}
         </Link>
-      </div>
+      </SaveBar>
     </form>
   );
 }

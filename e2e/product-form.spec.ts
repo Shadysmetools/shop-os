@@ -52,12 +52,14 @@ test("owner adds a product, sees SKU taken and the below-cost warning, then edit
   await expect(
     page.getByText("Enter the product name in Arabic or English"),
   ).toBeVisible();
-  await expect(page.getByLabel("Name in Arabic")).toBeFocused();
+  await expect(page.getByLabel("Product name")).toBeFocused();
 
   const fill = async (fields: Record<string, string>) => {
     for (const [label, value] of Object.entries(fields))
       await page.getByLabel(label, { exact: true }).fill(value);
   };
+  // T-UX-4: the English name, SKU and cost are under "More details".
+  await page.getByText("More details").click();
   await fill({
     "Name in English": "iPhone 15 case black",
     SKU: "CASE-IP15-BLK",
@@ -77,6 +79,7 @@ test("owner adds a product, sees SKU taken and the below-cost warning, then edit
 
   // Same SKU again: "SKU already used", and what I typed is still there.
   await page.getByRole("link", { name: "Add product" }).click();
+  await page.getByText("More details").click();
   await fill({ "Name in English": "Another case", SKU: "CASE-IP15-BLK" });
   await page.getByRole("button", { name: "Save product" }).click();
   await expect(page.getByText("SKU already used")).toBeVisible();
@@ -141,7 +144,13 @@ test("the form is right-to-left in Arabic; a cashier can't add or edit", async (
   await page.goto("/app/products/new");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByRole("heading", { name: "إضافة منتج" })).toBeVisible();
-  await expect(page.getByLabel("الاسم بالعربي")).toHaveAttribute("dir", "rtl");
+  // The name box follows the page: right-to-left in Arabic.
+  expect(
+    await page
+      .getByLabel("اسم المنتج")
+      .evaluate((el) => getComputedStyle(el).direction),
+  ).toBe("rtl");
+  await page.getByText("تفاصيل أكتر").click();
   // A negative margin keeps its minus on the left in Arabic ("-25%").
   await page.getByLabel("سعر التكلفة").fill("200");
   await page.getByLabel("سعر البيع").fill("١٦٠");

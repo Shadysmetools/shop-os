@@ -11,6 +11,8 @@ export type ContractSetup = {
   shopId: string;
   categoryId: string; // a category of shopId
   otherShop: { repo: ProductRepository; shopId: string; categoryId: string };
+  /** On hand of a product of shopId (T-UX-4: the opening quantity). */
+  onHand: (productId: string) => Promise<number>;
 };
 
 export function productRepositoryContract(
@@ -51,6 +53,53 @@ export function productRepositoryContract(
       });
       expect(await repo.get(shopId, created.product.id)).toEqual(
         created.product,
+      );
+    });
+
+    describe("create with an opening quantity (T-UX-4)", () => {
+      it("the opening quantity is the product's stock, in the same step", async () => {
+        const { repo, shopId, onHand } = setup();
+        const created = await repo.create(shopId, input(), 12);
+        if (!created.ok) throw new Error(created.error);
+        expect(await onHand(created.product.id)).toBe(12);
+      });
+
+      it("kg can have up to 3 decimals", async () => {
+        const { repo, shopId, onHand } = setup();
+        const created = await repo.create(shopId, input({ unit: "kg" }), 2.5);
+        if (!created.ok) throw new Error(created.error);
+        expect(await onHand(created.product.id)).toBe(2.5);
+      });
+
+      it("0 or nothing: no stock line, on hand 0", async () => {
+        const { repo, shopId, onHand } = setup();
+        for (const opening of [0, undefined]) {
+          const created = await repo.create(shopId, input(), opening);
+          if (!created.ok) throw new Error(created.error);
+          expect(await onHand(created.product.id)).toBe(0);
+        }
+      });
+
+      it.each([
+        [2.5, "piece", "openingWholeUnits"],
+        [-3, "piece", "openingInvalid"],
+        [1.2345, "kg", "openingInvalid"],
+      ] as const)(
+        "a refused opening quantity (%s %s) creates nothing at all",
+        async (opening, unit, error) => {
+          const { repo, shopId } = setup();
+          const sku = `OPEN-${run()}`;
+          expect(
+            await repo.create(shopId, input({ sku, unit }), opening),
+          ).toEqual({ ok: false, error });
+          // Not half-saved: the product isn't there either.
+          const found = await repo.search(shopId, {
+            query: sku,
+            page: 1,
+            pageSize: 10,
+          });
+          expect(found.items).toEqual([]);
+        },
       );
     });
 

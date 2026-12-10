@@ -217,3 +217,62 @@ describe("saveProduct when editing (review follow-ups)", () => {
     }
   });
 });
+
+describe("the opening quantity (T-UX-4)", () => {
+  const added = async (fields: Record<string, string>, id?: string) => {
+    const repo = new FakeProductRepository();
+    const service = new ProductService(repo);
+    let editId = id;
+    if (id === "existing") {
+      const made = await service.add(shop, {
+        nameEn: "Old",
+        unit: "piece",
+        costPrice: 0,
+        salePrice: 100,
+      });
+      if (!made.ok) throw new Error("setup");
+      editId = made.product.id;
+    }
+    const result = await saveProduct(service, shop, form(fields), 2, editId);
+    return { repo, result };
+  };
+
+  it("is read like other quantities (Arabic digits, decimal comma) and saved with the product", async () => {
+    const { repo, result } = await added({ openingStock: "١٢" });
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    expect(repo.openingStockOf(result.product.id)).toBe(12);
+
+    const kg = await added({ unit: "kg", openingStock: "2,5" });
+    if (!kg.result.ok) throw new Error(JSON.stringify(kg.result.errors));
+    expect(kg.repo.openingStockOf(kg.result.product.id)).toBe(2.5);
+  });
+
+  it("empty means 0: no stock line", async () => {
+    const { repo, result } = await added({ openingStock: "" });
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    expect(repo.openingStockOf(result.product.id)).toBe(0);
+  });
+
+  it("not a number: an error on its field, nothing saved", async () => {
+    const { result } = await added({ openingStock: "abc" });
+    expect(result).toEqual({
+      ok: false,
+      errors: { openingStock: "openingInvalid" },
+    });
+  });
+
+  it("checked in the browser too: 2.5 pieces", () => {
+    expect(readProductForm(form({ openingStock: "2.5" }), 2).errors).toEqual({
+      openingStock: "openingWholeUnits",
+    });
+    expect(
+      readProductForm(form({ unit: "kg", openingStock: "2.5" }), 2).errors,
+    ).toEqual({});
+  });
+
+  it("editing ignores it (stock changes go through Adjust stock)", async () => {
+    const { repo, result } = await added({ openingStock: "9" }, "existing");
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    expect(repo.openingStockOf(result.product.id)).toBe(0);
+  });
+});
