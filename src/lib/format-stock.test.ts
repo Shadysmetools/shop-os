@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDateTime, formatQty } from "./format-stock";
+import { formatDate, formatDateTime, formatQty } from "./format-stock";
 
 // Intl may put an invisible left-to-right mark (U+200E) before a sign, and
 // may write the minus as U+2212. Remove/normalise them to compare.
@@ -43,5 +43,19 @@ describe("formatDateTime", () => {
     const text = formatDateTime("2026-12-08T12:05:00Z", "ar");
     expect(text).toMatch(/(^|\D)2:05/);
     expect(text).not.toContain("12:05");
+  });
+});
+
+describe("formatDate", () => {
+  // 23:30 UTC on 9 Dec is already 10 Dec in Cairo.
+  it("the day in Cairo, no time", () => {
+    const text = formatDate("2026-12-09T23:30:00Z", "en");
+    expect(text).toMatch(/(^|\D)10(\D|$)/);
+    expect(text).toContain("Dec");
+    expect(text).not.toMatch(/\d:\d\d/);
+  });
+
+  it("Arabic keeps Western digits", () => {
+    expect(formatDate("2026-12-09T23:30:00Z", "ar")).toMatch(/10/);
   });
 });

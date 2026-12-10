@@ -89,6 +89,10 @@
       "title": "Not allowed",
       "body": "Your role can't open this page. Ask the shop owner if you need it.",
       "back": "Back to the dashboard"
+    },
+    "noShopPage": {
+      "title": "You're not in a shop right now",
+      "body": "If the shop owner removed you, you can't see its products or sales any more. Got an invite? Open the link in the email. Otherwise, ask the owner to invite you again."
     }
   },
   "Dashboard": {
@@ -124,6 +128,24 @@
       "notAllowed": "Only the shop owner can invite staff.",
       "emailFailed": "The email couldn't be sent. Try again in a minute.",
       "generic": "Something went wrong. Please try again."
+    },
+    "members": {
+      "title": "Members",
+      "you": "you",
+      "joined": "Joined {date}",
+      "saveRole": "Save role",
+      "saved": "Role saved. It applies on their next page.",
+      "remove": "Remove",
+      "confirm": "Remove {name}? They lose access right away.",
+      "confirmYes": "Yes, remove",
+      "keep": "Keep",
+      "errors": {
+        "notAllowed": "Only the shop owner can change staff.",
+        "notFound": "This person isn't in your shop any more. Refresh the page.",
+        "lastOwner": "The shop needs at least one owner, so you can't do this.",
+        "generic": "Something went wrong. Try again."
+      },
+      "worksAs": "Works as"
     }
   },
   "Invite": {

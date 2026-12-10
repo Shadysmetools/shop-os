@@ -28,3 +28,11 @@ export function formatDateTime(iso: string, locale: "ar" | "en"): string {
     timeZone: "Africa/Cairo",
   }).format(new Date(iso));
 }
+
+/** "10 Dec 2026": the day only, in Cairo time (like formatDateTime). */
+export function formatDate(iso: string, locale: "ar" | "en"): string {
+  return new Intl.DateTimeFormat(numberLocale(locale), {
+    dateStyle: "medium",
+    timeZone: "Africa/Cairo",
+  }).format(new Date(iso));
+}

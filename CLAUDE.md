@@ -61,11 +61,13 @@ src/lib/verify-email/ T-ACC-12: the 6-digit code check, error keys, the http-onl
 src/lib/verify-email-actions.ts  Server Actions: check the code, send a new one
 src/lib/signup-guard.ts  T-ACC-13: a repeat sign-up with another password blanks the old one (DB wipe_unconfirmed_password, secret key); after a sign-up confirmation, an unvouched or missing password -> choose one (own session, my_password_is_set)
 src/lib/proxy-route.ts  Where the proxy sends people (logged out -> /login, waiting for the code -> /verify-email, in -> /app)
-src/components/app/   /app menu (filtered by can()) and the Not allowed view
+src/components/app/   /app menu (filtered by can()), the Not allowed view, and NoShop (no shop any more: the layout shows it on every /app page)
 src/components/settings/  Shop settings form (T-ACC-7)
 src/lib/settings-actions.ts  Server Action: save settings + upload the logo to Storage (<shop_id>/logo)
 src/lib/format-money.ts  formatMoney(minorUnits, currency, locale): DISPLAY only, Western digits; math stays in pricing.ts
-src/components/staff/ Invite form and accept-invite button (T-ACC-6)
+src/components/staff/ Invite form and accept-invite button (T-ACC-6), member row: change role, remove with a confirm step (T-ACC-14)
+src/lib/members/      T-ACC-14: MemberRepository (list via shop_member_list, owner only; change role and remove through RLS + the keep_one_owner trigger), fake, contract tests
+src/lib/member-actions.ts  Server Actions: change a member's role (manager/cashier only), remove a member
 src/lib/invites.ts    Invite tokens: random token in the email link, only its SHA-256 hash in the DB
 src/lib/invite-actions.ts  Server Actions: send, cancel, accept an invite
 src/app/auth/confirm/ Email links land here: verifyOtp logs the person in on their own device, then safeNext()

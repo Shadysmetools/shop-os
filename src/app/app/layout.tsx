@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 
 import { AppNav } from "@/components/app/app-nav";
 import { Container } from "@/components/app/container";
+import { NoShop } from "@/components/app/no-shop";
 import { ShopLogo } from "@/components/app/shop-logo";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { Button } from "@/components/ui/button";
@@ -50,9 +51,15 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
           </div>
         </Container>
       </header>
-      <AppNav role={membership?.role} lowStockCount={lowStockCount} />
+      {/* No shop (an owner removed you, T-ACC-14): no menu, and the same
+          friendly page on every /app address instead of empty pages. */}
+      {membership && (
+        <AppNav role={membership.role} lowStockCount={lowStockCount} />
+      )}
       <Container className="flex flex-1 flex-col py-4 sm:py-6">
-        <main className="flex flex-1 flex-col">{children}</main>
+        <main className="flex flex-1 flex-col">
+          {membership ? children : <NoShop />}
+        </main>
       </Container>
     </>
   );

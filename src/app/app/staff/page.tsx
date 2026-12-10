@@ -1,22 +1,32 @@
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 
 import { NotAllowed } from "@/components/app/not-allowed";
 import { InviteForm } from "@/components/staff/invite-form";
+import { MemberRow } from "@/components/staff/member-row";
 import { Button } from "@/components/ui/button";
-import { requireUser, userCan } from "@/lib/auth";
+import { getMyMembership, requireUser } from "@/lib/auth";
+import { formatDate } from "@/lib/format-stock";
 import { cancelInviteAction } from "@/lib/invite-actions";
+import { SupabaseMemberRepository } from "@/lib/members/supabase-member-repository";
+import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 
-// Staff page: invite staff by email and cancel pending invites (T-ACC-6).
-// Owner only (PRD 01 Roles: "Invite and remove staff"). The members list
-// comes later.
+// Staff page (owner only, PRD 01 Roles: "Invite and remove staff"):
+// the members list with change role and remove (T-ACC-14), then invite
+// staff by email and cancel pending invites (T-ACC-6).
 export default async function StaffPage() {
   await requireUser();
-  if (!(await userCan("staff.manage"))) return <NotAllowed />;
+  const membership = await getMyMembership();
+  if (!membership || !can(membership.role, "staff.manage"))
+    return <NotAllowed />;
   const t = await getTranslations("Staff");
+  const locale = (await getLocale()) as "ar" | "en";
 
   // Read through RLS: an owner only ever gets their own shop's invites.
   const supabase = await createClient();
+  const members = await new SupabaseMemberRepository(supabase).list(
+    membership.shop.id,
+  );
   const { data: invites } = await supabase
     .from("invites")
     .select("id, email, role")
@@ -26,8 +36,29 @@ export default async function StaffPage() {
 
   return (
     <div className="flex max-w-md flex-col gap-8">
-      <section className="flex flex-col gap-4">
+      <section className="flex flex-col gap-3">
         <h1 className="text-2xl font-bold">{t("title")}</h1>
+        <h2 id="members-title" className="font-semibold">
+          {t("members.title")}
+        </h2>
+        <ul aria-labelledby="members-title" className="flex flex-col gap-2">
+          {members.map((m) => (
+            <MemberRow
+              key={m.id}
+              member={{
+                id: m.id,
+                name: m.name,
+                email: m.email,
+                role: m.role,
+                joined: formatDate(m.joinedAt.toISOString(), locale),
+                isMe: m.isMe,
+              }}
+            />
+          ))}
+        </ul>
+      </section>
+
+      <section className="flex flex-col gap-4">
         <h2 className="font-semibold">{t("inviteTitle")}</h2>
         <InviteForm />
       </section>

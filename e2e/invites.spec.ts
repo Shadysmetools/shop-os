@@ -63,9 +63,19 @@ test("owner invites a cashier by email; the cashier joins the shop", async ({
   await cashier.reload();
   await expect(cashier.getByText("already been used")).toBeVisible();
 
-  // Owner: the invite is no longer pending.
+  // Owner: the invite is no longer pending, and she appears in the members
+  // list as cashier (PRD 01 scenario, T-ACC-14).
   await owner.reload();
-  await expect(owner.getByText(cashierEmail)).toHaveCount(0);
+  await expect(
+    owner
+      .getByRole("list", { name: "Pending invites" })
+      .getByText(cashierEmail),
+  ).toHaveCount(0);
+  const member = owner
+    .getByRole("list", { name: "Members" })
+    .getByRole("listitem")
+    .filter({ hasText: cashierEmail });
+  await expect(member.getByLabel("Works as")).toHaveValue("cashier");
 });
 
 test("an owner can cancel a pending invite", async ({ page }) => {

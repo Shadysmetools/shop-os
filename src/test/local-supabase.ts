@@ -34,12 +34,20 @@ function headers(key: string, token?: string, extra: HeadersInit = {}) {
 }
 
 /** Creates a confirmed user with a random password and signs them in. */
-export async function createUser(email: string): Promise<TestUser> {
+export async function createUser(
+  email: string,
+  fullName?: string,
+): Promise<TestUser> {
   const password = crypto.randomUUID();
   const created = await call("/auth/v1/admin/users", {
     method: "POST",
     headers: headers(secretKey),
-    body: JSON.stringify({ email, password, email_confirm: true }),
+    body: JSON.stringify({
+      email,
+      password,
+      email_confirm: true,
+      ...(fullName ? { user_metadata: { full_name: fullName } } : {}),
+    }),
   });
   if (created.status !== 200)
     throw new Error(`createUser: ${JSON.stringify(created)}`);
