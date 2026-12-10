@@ -288,3 +288,16 @@ describe("ProductService.add with an opening quantity (T-UX-4)", () => {
     }
   });
 });
+
+describe("the fake agrees with the database on 3 decimals (T-UX-4)", () => {
+  it("1.005 kg is a valid opening quantity", async () => {
+    const repo = new FakeProductRepository();
+    const result = await new ProductService(repo).add(
+      shop,
+      { ...good, unit: "kg" },
+      1.005,
+    );
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    expect(repo.openingStockOf(result.product.id)).toBe(1.005);
+  });
+});

@@ -80,6 +80,8 @@ test("English: More details, the below-cost warning, and a refused opening saves
   await page.getByLabel("Product name").fill(`Cable ${id}`);
   await page.getByLabel("Sale price").fill("100");
   await page.getByLabel("Quantity you have now").fill("2.5");
+  // No cost typed yet: no "Margin: 100%" (it would be wrong).
+  await expect(page.getByText(/Margin/)).toHaveCount(0);
 
   await page.getByText("More details").click();
   await expect(page.getByLabel("Cost price")).toBeVisible();
@@ -96,6 +98,11 @@ test("English: More details, the below-cost warning, and a refused opening saves
     page.getByText("Pieces and boxes are whole numbers"),
   ).toBeVisible();
   await expect(page.getByLabel("Quantity you have now")).toBeFocused();
+  // The unit is the way out (sold by kg?): More details opens to show it.
+  await page.getByText("More details").click(); // close it
+  await expect(page.getByLabel("Unit")).toBeHidden();
+  await page.getByRole("button", { name: "Save product" }).click();
+  await expect(page.getByLabel("Unit")).toBeVisible();
   expect(
     rowsOf(
       await asAdmin(
@@ -181,4 +188,31 @@ test("edit: every field shows, no opening quantity", async ({ browser }) => {
   await expect(page.getByLabel("Cost price")).toBeVisible();
   await expect(page.getByLabel("SKU")).toBeVisible();
   await expect(page.getByLabel("Quantity you have now")).toHaveCount(0);
+});
+
+test("phone: the keyboard resizes the page, so the Save bar stays above it", async ({
+  browser,
+}) => {
+  const { page } = await ownerOnPhone(browser, "en");
+  await page.goto("/app/products/new");
+  // Android Chrome: without this the keyboard covers the bottom bars.
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
+    "content",
+    /interactive-widget=resizes-content/,
+  );
+});
+
+test("phone: tapping a radio button (no keyboard) keeps the tab bar", async ({
+  browser,
+}) => {
+  const { page, shopId } = await ownerOnPhone(browser, "en");
+  const [product] = rowsOf(
+    await asAdmin("POST", "products", { shop_id: shopId, name_en: "Radio" }),
+  );
+  await page.goto(`/app/products/${product.id}`);
+  const nav = page.getByRole("navigation", { name: "Main menu" });
+  await page.getByLabel("Reason").selectOption("count");
+  await page.getByRole("radio").first().check();
+  await expect(page.getByRole("radio").first()).toBeFocused();
+  await expect(nav).toBeVisible();
 });

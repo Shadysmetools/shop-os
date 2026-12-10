@@ -51,7 +51,9 @@ export function readProductForm(formData: FormData, decimals: number) {
   let openingStock = 0;
   if (formData.has("openingStock")) {
     const opening = parseQuantity(text("openingStock"));
-    if (opening === null) errors.openingStock = "openingInvalid";
+    // Same cap as min stock: the ledger is numeric(12, 3).
+    if (opening === null || opening > 999_999_999)
+      errors.openingStock = "openingInvalid";
     else if (
       (input.unit === "piece" || input.unit === "box") &&
       !Number.isInteger(opening)

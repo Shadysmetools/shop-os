@@ -75,7 +75,15 @@ export function ProductForm({
     const wrong = form.current?.querySelector<HTMLElement>(
       '[aria-invalid="true"]',
     );
-    if (wrong && details.current?.contains(wrong)) details.current.open = true;
+    // "Whole numbers only" for the opening quantity: the way out may be the
+    // unit (sold by kg?), which is in there too.
+    const unitProblem =
+      (clientErrors ?? state.errors)?.openingStock === "openingWholeUnits";
+    if (
+      details.current &&
+      (unitProblem || details.current.contains(wrong ?? null))
+    )
+      details.current.open = true;
     wrong?.focus();
   }, [clientErrors, state]);
   const err = (field: string) =>
@@ -90,8 +98,10 @@ export function ProductForm({
   const [price, setPrice] = useState(money(product?.salePrice));
   const costMinor = parseMoney(cost, decimals);
   const priceMinor = parseMoney(price, decimals);
+  // No cost typed: no margin (an empty cost counts as 0, and "Margin:
+  // 100%" would be wrong for nearly every product).
   const margin =
-    costMinor !== null && priceMinor !== null
+    cost.trim() !== "" && costMinor !== null && priceMinor !== null
       ? marginPercent(costMinor, priceMinor)
       : null;
   const belowCost =
@@ -165,8 +175,15 @@ export function ProductForm({
         open={!isNew || Boolean(initialBarcode)}
         className="group rounded-lg border"
       >
-        <summary className="flex min-h-12 cursor-pointer items-center px-4 font-medium">
+        <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-2 px-4 font-medium">
           {t("form.moreDetails")}
+          {/* The arrow: flex hides the browser's own marker. */}
+          <span
+            aria-hidden="true"
+            className="text-muted-foreground transition-transform group-open:rotate-180"
+          >
+            ▾
+          </span>
         </summary>
         <div className="flex flex-col gap-4 border-t p-4">
           <FormField

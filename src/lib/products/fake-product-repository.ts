@@ -93,7 +93,8 @@ export class FakeProductRepository implements ProductRepository {
     if (
       !Number.isFinite(openingStock) ||
       openingStock < 0 ||
-      Math.round(openingStock * 1000) !== openingStock * 1000
+      // Same tolerance as zod: 1.005 * 1000 is 1004.9999999999999 in JS.
+      Math.abs(openingStock * 1000 - Math.round(openingStock * 1000)) > 1e-6
     )
       return { ok: false, error: "openingInvalid" };
     if (

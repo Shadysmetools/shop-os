@@ -276,3 +276,14 @@ describe("the opening quantity (T-UX-4)", () => {
     expect(repo.openingStockOf(result.product.id)).toBe(0);
   });
 });
+
+describe("the opening quantity, review fixes (T-UX-4)", () => {
+  it("too big for the ledger: its own field error, not a general one", () => {
+    expect(
+      readProductForm(form({ openingStock: "1000000000" }), 2).errors,
+    ).toEqual({ openingStock: "openingInvalid" });
+    expect(
+      readProductForm(form({ openingStock: "999999999" }), 2).errors,
+    ).toEqual({});
+  });
+});

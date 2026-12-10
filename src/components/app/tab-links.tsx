@@ -28,7 +28,8 @@ export function TabLinks({ links }: { links: TabLink[] }) {
               aria-current={active ? "page" : undefined}
               aria-label={l.ariaLabel}
               className={cn(
-                "flex min-h-14 items-center justify-center gap-1 border-t-2 px-1 text-sm",
+                // One line: the bar's height is --tabbar-h in globals.css.
+                "flex min-h-14 items-center justify-center gap-1 border-t-2 px-1 text-sm whitespace-nowrap",
                 active
                   ? "border-primary font-semibold text-primary"
                   : "border-transparent text-muted-foreground",
