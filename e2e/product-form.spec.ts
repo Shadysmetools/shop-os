@@ -91,7 +91,7 @@ test("owner adds a product, sees SKU taken and the below-cost warning, then edit
   ).toBeVisible();
   await page.getByRole("button", { name: "Save product" }).click();
   await expect(page).toHaveURL(/\/app\/products$/);
-  await expect(page.getByRole("cell", { name: /Another case/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Another case/ })).toBeVisible();
 
   // Edit: the name opens the product page (T-INV-3), "Edit product" the
   // form, filled in.
