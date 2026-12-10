@@ -54,6 +54,15 @@ describe("saveProductAction", () => {
     expect(saveProduct).not.toHaveBeenCalled();
   });
 
+  it("a page opened for another shop (switched in another tab): refused", async () => {
+    const data = new FormData();
+    data.set("shopId", "shop-b");
+    expect(await saveProductAction({}, data)).toEqual({
+      formError: "shopChanged",
+    });
+    expect(saveProduct).not.toHaveBeenCalled();
+  });
+
   it("passes the shop, the currency's decimals and the hidden id", async () => {
     saveProduct.mockResolvedValue({ ok: true, product: { id: "p-1" } });
     const data = new FormData();
@@ -122,6 +131,15 @@ describe("addCategoryAction", () => {
       formError: "notAllowed",
     });
     expect(createClient).not.toHaveBeenCalled();
+    expect(addCategory).not.toHaveBeenCalled();
+  });
+
+  it("a page opened for another shop: refused", async () => {
+    const data = new FormData();
+    data.set("shopId", "shop-b");
+    expect(await addCategoryAction({}, data)).toEqual({
+      formError: "shopChanged",
+    });
     expect(addCategory).not.toHaveBeenCalled();
   });
 

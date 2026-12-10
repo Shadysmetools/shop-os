@@ -42,7 +42,7 @@ export default async function SettingsPage() {
         {t("samplePrice", { price: formatMoney(1250, shop.currency, locale) })}
       </p>
 
-      <SettingsForm shop={shop} />
+      <SettingsForm shop={shop} shopId={membership.shop.id} />
     </div>
   );
 }

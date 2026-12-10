@@ -41,10 +41,12 @@ export function ProductForm({
   product,
   categories,
   decimals,
+  shopId,
 }: {
   product?: Product; // missing = a new product
   categories: Category[];
   decimals: number; // of the shop's currency: 2 for EGP
+  shopId: string;
 }) {
   const t = useTranslations("Products");
   const [state, formAction, pending] = useActionState<
@@ -106,6 +108,9 @@ export function ProductForm({
       noValidate
       className="flex flex-col gap-4"
     >
+      {/* The shop this page was opened for (T-ACC-15): if the owner
+          switches shop in another tab, saving here is refused. */}
+      <input type="hidden" name="shopId" value={shopId} />
       {product && <input type="hidden" name="id" value={product.id} />}
 
       <FormField

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { getMyMembership } from "@/lib/auth";
 import { can } from "@/lib/permissions";
+import { formIsForAnotherShop } from "@/lib/shop/active-shop";
 import { createClient } from "@/lib/supabase/server";
 import { fieldErrors } from "@/lib/validation/auth";
 import { logoRules, settingsSchema } from "@/lib/validation/settings";
@@ -26,6 +27,9 @@ export async function saveSettingsAction(
   if (!membership || !can(membership.role, "settings.manage")) {
     return { formError: "notAllowed" };
   }
+  // T-ACC-15: the page was opened for another shop (switched in another tab).
+  if (formIsForAnotherShop(formData, membership.shop.id))
+    return { formError: "shopChanged" };
   const shopId = membership.shop.id;
 
   const parsed = settingsSchema.safeParse({

@@ -22,14 +22,16 @@ export default async function StaffPage() {
   const t = await getTranslations("Staff");
   const locale = (await getLocale()) as "ar" | "en";
 
-  // Read through RLS: an owner only ever gets their own shop's invites.
   const supabase = await createClient();
   const members = await new SupabaseMemberRepository(supabase).list(
     membership.shop.id,
   );
+  // Only the OPEN shop's invites: someone who owns two shops may read both
+  // (T-ACC-15).
   const { data: invites } = await supabase
     .from("invites")
     .select("id, email, role")
+    .eq("shop_id", membership.shop.id)
     .is("accepted_at", null)
     .gt("expires_at", new Date().toISOString())
     .order("created_at", { ascending: false });
@@ -60,7 +62,7 @@ export default async function StaffPage() {
 
       <section className="flex flex-col gap-4">
         <h2 className="font-semibold">{t("inviteTitle")}</h2>
-        <InviteForm />
+        <InviteForm shopId={membership.shop.id} />
       </section>
 
       <section className="flex flex-col gap-3">

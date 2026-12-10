@@ -13,7 +13,19 @@ const redirect = vi.hoisted(() =>
   }),
 );
 
+const cookieJar = vi.hoisted(() => ({
+  activeShop: undefined as string | undefined,
+}));
+
 vi.mock("next/navigation", () => ({ redirect }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      name === "active_shop" && cookieJar.activeShop
+        ? { value: cookieJar.activeShop }
+        : undefined,
+  }),
+}));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getUser: async () => ({ data: { user: session.user } }) },
@@ -21,7 +33,8 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-const { getMyMembership, isVerified, requireUser } = await import("./auth");
+const { getMyMembership, getMyMemberships, isVerified, requireUser } =
+  await import("./auth");
 
 const verified = { id: "u1", email_confirmed_at: "2026-12-08T10:00:00Z" };
 const unverified = { id: "u2", email_confirmed_at: null };
@@ -29,7 +42,22 @@ const unverified = { id: "u2", email_confirmed_at: null };
 beforeEach(() => {
   vi.clearAllMocks();
   session.user = null;
+  cookieJar.activeShop = undefined;
 });
+
+// shop_members rows as the database returns them (oldest first).
+const rows = [
+  { role: "owner", shop: { id: "shop-a", name: "A" } },
+  { role: "cashier", shop: { id: "shop-b", name: "B" } },
+];
+function membershipsAre(data: unknown[]) {
+  const query = {
+    select: () => query,
+    eq: () => query,
+    order: async () => ({ data, error: null }),
+  };
+  from.mockReturnValue(query);
+}
 
 describe("isVerified", () => {
   it("true only with a confirmation time", () => {
@@ -60,5 +88,37 @@ describe("getMyMembership", () => {
     session.user = unverified;
     await expect(getMyMembership()).resolves.toBeNull();
     expect(from).not.toHaveBeenCalled();
+  });
+});
+
+// T-ACC-15: someone in two shops opens the one in the active_shop cookie.
+// (React cache() only remembers inside a server request, so in these tests
+// every call asks again and each test's setup applies.)
+describe("getMyMembership with two shops", () => {
+  it("the cookie's shop, if I'm in it", async () => {
+    session.user = verified;
+    membershipsAre(rows);
+    cookieJar.activeShop = "shop-b";
+    expect(await getMyMembership()).toEqual(rows[1]);
+    expect(await getMyMemberships()).toEqual(rows);
+  });
+
+  it("no choice yet: no shop (the app asks)", async () => {
+    session.user = verified;
+    membershipsAre(rows);
+    expect(await getMyMembership()).toBeNull();
+  });
+
+  it("a cookie for a shop I'm no longer in: no shop (the app asks)", async () => {
+    session.user = verified;
+    membershipsAre(rows);
+    cookieJar.activeShop = "shop-gone";
+    expect(await getMyMembership()).toBeNull();
+  });
+
+  it("one shop: that one, no cookie needed", async () => {
+    session.user = verified;
+    membershipsAre([rows[0]]);
+    expect(await getMyMembership()).toEqual(rows[0]);
   });
 });

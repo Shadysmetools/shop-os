@@ -15,6 +15,16 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient }));
 vi.mock("@/lib/stock/stock-form", () => ({ changeStock }));
+// T-ACC-15: the product must be in the OPEN shop (someone in two shops may
+// read both through RLS).
+const productInShop = vi.hoisted(() =>
+  vi.fn(async () => ({ id: "p" }) as unknown),
+);
+vi.mock("@/lib/products/supabase-product-repository", () => ({
+  SupabaseProductRepository: vi.fn(function () {
+    return { get: productInShop };
+  }),
+}));
 vi.mock("next/cache", () => ({ revalidatePath }));
 // T-INV-4: the event bus is replaced; we only check what is published.
 const publish = vi.hoisted(() => vi.fn(async () => []));
@@ -55,6 +65,15 @@ describe("adjustStockAction", () => {
     expect(await adjustStockAction({}, formFor("../../etc"))).toEqual({
       formError: "notFound",
     });
+    expect(changeStock).not.toHaveBeenCalled();
+  });
+
+  it("a product of another of my shops: not found, nothing changed", async () => {
+    productInShop.mockResolvedValueOnce(null);
+    expect(await adjustStockAction({}, formFor(productId))).toEqual({
+      formError: "notFound",
+    });
+    expect(productInShop).toHaveBeenCalledWith("shop-a", productId);
     expect(changeStock).not.toHaveBeenCalled();
   });
 

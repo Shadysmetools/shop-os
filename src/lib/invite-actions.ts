@@ -14,6 +14,7 @@ import {
   newInviteToken,
 } from "@/lib/invites";
 import { can } from "@/lib/permissions";
+import { setActiveShop, formIsForAnotherShop } from "@/lib/shop/active-shop";
 import { createClient, supabaseEnv } from "@/lib/supabase/server";
 import { fieldErrors } from "@/lib/validation/auth";
 
@@ -35,6 +36,9 @@ export async function createInviteAction(
   if (!membership || !can(membership.role, "staff.manage")) {
     return { formError: "notAllowed" };
   }
+  // T-ACC-15: the page was opened for another shop (switched in another tab).
+  if (formIsForAnotherShop(formData, membership.shop.id))
+    return { formError: "shopChanged" };
 
   const parsed = inviteSchema.safeParse({
     email: String(formData.get("email") ?? ""),
@@ -88,9 +92,16 @@ export async function cancelInviteAction(formData: FormData) {
     id: String(formData.get("id") ?? ""),
   });
   if (!parsed.success) return;
+  const membership = await getMyMembership();
+  if (!membership || !can(membership.role, "staff.manage")) return;
   const supabase = await createClient();
-  // RLS lets only an owner of the invite's shop delete it.
-  await supabase.from("invites").delete().eq("id", parsed.data.id);
+  // RLS lets only an owner of the invite's shop delete it. Someone who owns
+  // two shops could delete either, so also: only in the OPEN shop (T-ACC-15).
+  await supabase
+    .from("invites")
+    .delete()
+    .eq("id", parsed.data.id)
+    .eq("shop_id", membership.shop.id);
   revalidatePath("/app/staff");
 }
 
@@ -115,12 +126,15 @@ export async function acceptInviteAction(
   // Not a token we could have made: no invite can match it.
   if (!parsed.success) return { error: "notFound" };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("accept_invite", {
+  const { data: shopId, error } = await supabase.rpc("accept_invite", {
     p_token: parsed.data.token,
   });
   if (error) {
     const match = acceptErrors.find(([pattern]) => pattern.test(error.message));
     return { error: match?.[1] ?? "generic" };
   }
+  // T-ACC-15: open the shop just joined (someone may already have a shop
+  // of their own; without this they'd land on "Choose a shop").
+  if (typeof shopId === "string") await setActiveShop(shopId);
   redirect("/app");
 }
