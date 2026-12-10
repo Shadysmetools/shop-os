@@ -64,6 +64,13 @@ export class FakeProductRepository implements ProductRepository {
     };
   }
 
+  async findByBarcode(shopId: string, barcode: string) {
+    const product = this.products.find(
+      (p) => p.shopId === shopId && p.barcode === barcode,
+    );
+    return product ? copy(product) : null;
+  }
+
   async get(shopId: string, id: string) {
     const product = this.find(shopId, id);
     return product ? copy(product) : null;

@@ -277,7 +277,9 @@
       "emptyBodyViewer": "The shop owner or a manager adds products here.",
       "quantity": "In stock",
       "lowBadge": "Running low",
-      "importCsv": "Import from CSV"
+      "importCsv": "Import from CSV",
+      "noBarcode": "No product has the barcode {barcode}.",
+      "createWithBarcode": "Create product with this barcode"
     },
     "form": {
       "addTitle": "Add product",

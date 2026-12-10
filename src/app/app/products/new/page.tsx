@@ -5,11 +5,16 @@ import { ProductForm } from "@/components/products/product-form";
 import { getMyMembership, requireUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { moneyDecimals } from "@/lib/pricing";
+import { looksLikeBarcode } from "@/lib/products/product-service";
 import { SupabaseCategoryRepository } from "@/lib/products/supabase-category-repository";
 import { createClient } from "@/lib/supabase/server";
 
 // Add a product (T-INV-2). Owners and managers only (PRD 01 Roles).
-export default async function NewProductPage() {
+// T-INV-7: ?barcode= (from "Create product with this barcode") fills in
+// the barcode. Anything that isn't a barcode is ignored.
+export default async function NewProductPage({
+  searchParams,
+}: PageProps<"/app/products/new">) {
   await requireUser();
   const membership = await getMyMembership();
   if (!membership || !can(membership.role, "products.manage"))
@@ -20,6 +25,12 @@ export default async function NewProductPage() {
     await createClient(),
   ).list(membership.shop.id);
 
+  const { barcode } = await searchParams;
+  const initialBarcode =
+    typeof barcode === "string" && looksLikeBarcode(barcode)
+      ? barcode.trim()
+      : undefined;
+
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
       <h1 className="text-2xl font-bold">{t("addTitle")}</h1>
@@ -27,6 +38,7 @@ export default async function NewProductPage() {
         categories={categories}
         decimals={moneyDecimals(membership.shop.currency)}
         shopId={membership.shop.id}
+        initialBarcode={initialBarcode}
       />
     </div>
   );

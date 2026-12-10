@@ -72,6 +72,11 @@ export interface ProductRepository {
   ): Promise<Product[]>;
   /** Active products that match, newest first, one page at a time. */
   search(shopId: string, search: ProductSearch): Promise<ProductPage>;
+  /**
+   * The shop's product with exactly this barcode (archived too), or null.
+   * T-INV-7: a scan opens it. Uses the (shop_id, barcode) unique index.
+   */
+  findByBarcode(shopId: string, barcode: string): Promise<Product | null>;
   /** One product of the shop (archived too), or null. */
   get(shopId: string, id: string): Promise<Product | null>;
   create(shopId: string, input: ProductInput): Promise<ProductResult>;
