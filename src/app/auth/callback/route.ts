@@ -1,7 +1,7 @@
+import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { callbackErrorKey, oauthFrom, passwordUnproven } from "@/lib/oauth";
-import { afterSignUpConfirmed } from "@/lib/signup-guard";
 import { createClient } from "@/lib/supabase/server";
 
 // T-ACC-9 (#76): Google (via Supabase) sends the browser back here.
@@ -30,8 +30,30 @@ export async function GET(request: NextRequest) {
 
   // Pre-account takeover (oauth.ts): an account whose email was never
   // confirmed before this Google link may have someone else's password.
-  // Replace it with a random one (T-ACC-13's guard, with my own session).
-  if (passwordUnproven(data.user)) await afterSignUpConfirmed(supabase, false);
+  // Supabase itself removes it when it links (GoTrue drops unconfirmed
+  // identities); this is a backstop in case that ever changes. Fails
+  // closed: if the password can't be replaced, I'm logged out again.
+  if (passwordUnproven(data.user)) {
+    let replaced = false;
+    try {
+      const { error: replaceError } = await supabase.auth.updateUser({
+        // 48 random bytes -> 64 characters; nobody ever sees it.
+        password: randomBytes(48).toString("base64url"),
+      });
+      if (replaceError)
+        console.error("oauth: password replace failed", replaceError.code);
+      else replaced = true;
+    } catch (e) {
+      console.error(
+        "oauth: password replace failed",
+        e instanceof Error ? e.name : "?",
+      );
+    }
+    if (!replaced) {
+      await supabase.auth.signOut().catch(() => undefined);
+      return back("oauthFailed");
+    }
+  }
 
   // Any shop? RLS: I only see my own memberships.
   const { count, error: countError } = await supabase

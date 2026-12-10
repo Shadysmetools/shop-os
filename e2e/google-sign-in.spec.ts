@@ -75,11 +75,9 @@ test("cancel on Google's screen: back on sign up with a clear message", async ({
   await expect(page).toHaveURL(/\/signup\?oauth=oauthCancelled$/);
   // (Next adds its own hidden role="alert" page announcer: pick ours.)
   await expect(
-    page
-      .getByRole("alert")
-      .filter({
-        hasText: "Google sign-in was cancelled. Try again, or use your email.",
-      }),
+    page.getByRole("alert").filter({
+      hasText: "Google sign-in was cancelled. Try again, or use your email.",
+    }),
   ).toBeVisible();
 });
 
@@ -91,11 +89,9 @@ test("a bad or used code: back on log in with a message", async ({
   await page.goto("/auth/callback?from=login&code=not-a-real-code");
   await expect(page).toHaveURL(/\/login\?oauth=oauthFailed$/);
   await expect(
-    page
-      .getByRole("alert")
-      .filter({
-        hasText: "Signing in with Google didn't work. Please try again.",
-      }),
+    page.getByRole("alert").filter({
+      hasText: "Signing in with Google didn't work. Please try again.",
+    }),
   ).toBeVisible();
 });
 
@@ -129,6 +125,29 @@ test("/welcome: a first sign-in without a shop names it once, then opens it", as
   // Only once: with a shop, /welcome just opens the app.
   await page.goto("/welcome");
   await expect(page).toHaveURL(/\/app$/);
+});
+
+test("/welcome: someone invited to another shop is told not to create one, and can log out", async ({
+  page,
+  context,
+}) => {
+  await useEnglish(context);
+  const email = `invited-${id()}@example.com`;
+  await signUp(email, {}, password);
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/app$/);
+
+  await page.goto("/welcome");
+  await expect(
+    page.getByText(
+      "Invited to work in someone else's shop? Don't create one: open the invite link in your email.",
+    ),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
 });
 
 test("/welcome when logged out: log in first", async ({ page }) => {

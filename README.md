@@ -208,7 +208,7 @@ The SMTP password lives **only** in Supabase's settings: never in the repo, `.en
 
 1. **Google Cloud console:** APIs & Services → Credentials → Create OAuth client ID → *Web application*. Under **Authorized redirect URIs**, add the **Callback URL** that Supabase shows in step 2 (it ends in `/auth/v1/callback`). On the OAuth consent screen, use the app name Shop OS and the scopes `email`, `profile` and `openid` only.
 2. **Supabase:** Authentication → Sign In / Providers → **Google** → enable, then paste the Client ID and Client Secret.
-3. **Supabase:** Authentication → URL Configuration → **Redirect URLs**: add `https://<this environment's site>/auth/callback`. Add `https://*-<team>.vercel.app/auth/callback` too if you want Google sign-in on PR previews.
+3. **Supabase:** Authentication → URL Configuration → **Redirect URLs**: add `https://<this environment's site>/auth/callback**`. Add `https://*-<team>.vercel.app/auth/callback**` too if you want Google sign-in on PR previews. Keep the `**` at the end: the app adds `?from=login` or `?from=signup`, and without `**` Supabase rejects that address and sends the person to the Site URL instead, where the sign-in silently fails.
 4. Test: on the site, press "Continue with Google", pick an account, and you should land on `/welcome` (new account) or `/app`.
 
 The Client Secret lives **only** in Supabase: never in the repo, `.env` files, chat or screenshots.

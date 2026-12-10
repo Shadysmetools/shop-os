@@ -435,6 +435,7 @@
   },
   "Welcome": {
     "title": "Name your shop",
-    "subtitle": "One last step: what's your shop called? You can change it later in Settings."
+    "subtitle": "One last step: what's your shop called? You can change it later in Settings.",
+    "invited": "Invited to work in someone else's shop? Don't create one: open the invite link in your email."
   }
 }

@@ -6,17 +6,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // and a bad code in a real browser.
 const exchange = vi.hoisted(() => vi.fn());
 const memberCount = vi.hoisted(() => ({ count: 0, error: null as unknown }));
-const guard = vi.hoisted(() => vi.fn());
+const updateUser = vi.hoisted(() => vi.fn());
+const signOut = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
-    auth: { exchangeCodeForSession: exchange },
+    auth: { exchangeCodeForSession: exchange, updateUser, signOut },
     from: () => ({
       select: () => ({ eq: async () => memberCount }),
     }),
   }),
 }));
-vi.mock("@/lib/signup-guard", () => ({ afterSignUpConfirmed: guard }));
 
 const { GET } = await import("./route");
 
@@ -41,6 +41,8 @@ beforeEach(() => {
   memberCount.count = 0;
   memberCount.error = null;
   exchange.mockResolvedValue({ data: { user: googleUser }, error: null });
+  updateUser.mockResolvedValue({ error: null });
+  signOut.mockResolvedValue({ error: null });
 });
 
 describe("/auth/callback", () => {
@@ -61,10 +63,10 @@ describe("/auth/callback", () => {
 
   it("a Google-only account: no password to guard", async () => {
     await call("code=abc");
-    expect(guard).not.toHaveBeenCalled();
+    expect(updateUser).not.toHaveBeenCalled();
   });
 
-  it("linked to an email account that was never confirmed before: its password is replaced", async () => {
+  const linkedToUnconfirmed = () =>
     exchange.mockResolvedValue({
       data: {
         user: {
@@ -77,9 +79,30 @@ describe("/auth/callback", () => {
       },
       error: null,
     });
+
+  it("linked to an email account that was never confirmed before: its password is replaced", async () => {
+    linkedToUnconfirmed();
     memberCount.count = 1;
     expect(await call("code=abc")).toBe("/app");
-    expect(guard).toHaveBeenCalledWith(expect.anything(), false);
+    const { password } = updateUser.mock.calls[0][0];
+    expect(password).toMatch(/^[A-Za-z0-9_-]{64}$/);
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it("the replace fails: not let in (logged out, back with a message)", async () => {
+    linkedToUnconfirmed();
+    updateUser.mockResolvedValue({ error: { code: "500" } });
+    expect(await call("code=abc&from=signup")).toBe(
+      "/signup?oauth=oauthFailed",
+    );
+    expect(signOut).toHaveBeenCalled();
+  });
+
+  it("the replace throws (network): not let in either", async () => {
+    linkedToUnconfirmed();
+    updateUser.mockRejectedValue(new Error("offline"));
+    expect(await call("code=abc&from=login")).toBe("/login?oauth=oauthFailed");
+    expect(signOut).toHaveBeenCalled();
   });
 
   it("a bad or used code: back where I came from, with a message", async () => {

@@ -34,7 +34,11 @@ const JUST_LINKED_MS = 10 * 60 * 1000;
  * Pre-account takeover (like T-ACC-13): someone signs up with MY email and
  * a password of theirs, and never confirms. When I later continue with
  * Google, Supabase links Google to that account (same email) and marks the
- * email confirmed. Their password would still work.
+ * email confirmed. Supabase (GoTrue) already removes the unconfirmed
+ * password and email identity when it links, so normally this finds no
+ * "email" identity and returns false. It is a BACKSTOP in case that
+ * behaviour changes: if a password whose email was never confirmed
+ * survives a link, the callback replaces it.
  *
  * true = right after the FIRST link of a provider, the account has a
  * password (an "email" identity) whose email was not confirmed before that

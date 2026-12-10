@@ -344,8 +344,7 @@ client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
 redirect_uri = ""
 url = ""
-# Required for local sign in with Google auth.
-skip_nonce_check = true
+skip_nonce_check = false
 email_optional = false
 
 [auth.external.apple]
