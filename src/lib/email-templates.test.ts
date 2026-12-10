@@ -57,3 +57,43 @@ describe("confirmation email (T-ACC-12)", () => {
     expect(html).not.toContain("&next=/app");
   });
 });
+
+// T-ACC-16: a real invite email, "{owner} invited you to {shop} as {role}",
+// in Arabic and English. Supabase fills it from the invitee's account
+// details, which the app and invite_email() set before sending.
+const inviteLine = [
+  "{{ .Data.invite_by }}",
+  "{{ .Data.invite_shop }}",
+  "{{ .Data.invite_role_ar }}",
+  "{{ .Data.invite_role_en }}",
+];
+
+describe("invite emails (T-ACC-16)", () => {
+  it("the magic link (someone with an account) says who invited them, where, as what", () => {
+    const html = readFileSync(templates.magic_link[0], "utf8");
+    for (const part of inviteLine) expect(html).toContain(part);
+  });
+
+  // Review fix: anyone can sign up with any account details through
+  // Supabase's public API, so the sign-up email must never print them. A
+  // brand-new invitee gets neutral words; the invite page shows the real
+  // shop and role (from the database).
+  const html = readFileSync(templates.confirmation[0], "utf8");
+  const [, inviteBranch = "", rest = ""] = html.split(
+    /\{\{ if and \.Data\.invite_shop \(not \.Data\.shop_name\) \}\}|\{\{ else \}\}/,
+  );
+
+  it("the sign-up email to a brand-new invitee: an invite, but no account-supplied text", () => {
+    expect(inviteBranch).toMatch(/been invited to a shop on Shop OS/);
+    expect(inviteBranch).not.toContain(".Data.");
+    expect(inviteBranch).toContain("&type=signup&next={{ .RedirectTo }}");
+  });
+
+  // Someone invited once who later signs up as an owner: Supabase keeps the
+  // old account details, so they may get the invite version. Both versions
+  // carry the code.
+  it("both versions carry the 6-digit code", () => {
+    expect(inviteBranch).toContain("{{ .Token }}");
+    expect(rest).toContain("{{ .Token }}");
+  });
+});

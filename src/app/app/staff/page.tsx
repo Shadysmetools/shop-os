@@ -1,6 +1,7 @@
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { NotAllowed } from "@/components/app/not-allowed";
+import { ResendInviteForm } from "@/components/staff/resend-invite-form";
 import { InviteForm } from "@/components/staff/invite-form";
 import { MemberRow } from "@/components/staff/member-row";
 import { Button } from "@/components/ui/button";
@@ -30,10 +31,9 @@ export default async function StaffPage() {
   // (T-ACC-15).
   const { data: invites } = await supabase
     .from("invites")
-    .select("id, email, role")
+    .select("id, email, role, expires_at")
     .eq("shop_id", membership.shop.id)
     .is("accepted_at", null)
-    .gt("expires_at", new Date().toISOString())
     .order("created_at", { ascending: false });
 
   return (
@@ -82,14 +82,30 @@ export default async function StaffPage() {
                   </span>
                   <span className="text-sm text-muted-foreground">
                     {t(`roles.${invite.role}`)}
+                    {hasExpired(invite.expires_at) && (
+                      <>
+                        {" · "}
+                        <span className="font-semibold text-destructive">
+                          {t("expired")}
+                        </span>
+                      </>
+                    )}
                   </span>
                 </div>
-                <form action={cancelInviteAction}>
-                  <input type="hidden" name="id" value={invite.id} />
-                  <Button type="submit" variant="outline" size="sm">
-                    {t("cancel")}
-                  </Button>
-                </form>
+                <div className="flex shrink-0 items-start gap-2">
+                  {hasExpired(invite.expires_at) && (
+                    <ResendInviteForm
+                      id={invite.id}
+                      shopId={membership.shop.id}
+                    />
+                  )}
+                  <form action={cancelInviteAction}>
+                    <input type="hidden" name="id" value={invite.id} />
+                    <Button type="submit" variant="outline" size="sm">
+                      {t("cancel")}
+                    </Button>
+                  </form>
+                </div>
               </li>
             ))}
           </ul>
@@ -99,4 +115,9 @@ export default async function StaffPage() {
       </section>
     </div>
   );
+}
+
+// Expired invites stay in the list, marked, with "Send again" (T-ACC-16).
+function hasExpired(expiresAt: string) {
+  return new Date(expiresAt).getTime() < Date.now();
 }

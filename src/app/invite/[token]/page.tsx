@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { AcceptInviteForm } from "@/components/staff/accept-invite-form";
+import { FreshLinkForm } from "@/components/staff/fresh-link-form";
 import { getUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
@@ -11,21 +12,31 @@ import { createClient } from "@/lib/supabase/server";
 // Every real check happens in public.accept_invite, in one transaction.
 export default async function InvitePage({
   params,
+  searchParams,
 }: PageProps<"/invite/[token]">) {
   const { token } = await params;
+  // Came from /auth/confirm: the email's login link was too old (T-ACC-16).
+  const linkExpired = (await searchParams).link === "expired";
   const t = await getTranslations("Invite");
   const tRoles = await getTranslations("Staff.roles");
   const user = await getUser();
 
   let content;
   if (!user) {
+    // Not logged in: the invite can email a fresh link (T-ACC-16).
     content = (
-      <p>
-        {t("logInFirst")}{" "}
-        <Link href="/login" className="underline underline-offset-4">
-          {t("logIn")}
-        </Link>
-      </p>
+      <>
+        <p role={linkExpired ? "alert" : undefined}>
+          {t(linkExpired ? "linkExpired" : "freshLinkIntro")}
+        </p>
+        <FreshLinkForm token={token} />
+        <p className="text-sm text-muted-foreground">
+          {t("logInFirst")}{" "}
+          <Link href="/login" className="underline underline-offset-4">
+            {t("logIn")}
+          </Link>
+        </p>
+      </>
     );
   } else {
     const supabase = await createClient();

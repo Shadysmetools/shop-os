@@ -1,6 +1,5 @@
 "use server";
 
-import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -13,9 +12,10 @@ import {
   inviteSchema,
   newInviteToken,
 } from "@/lib/invites";
+import { sendInviteEmail } from "@/lib/invite-email";
 import { can } from "@/lib/permissions";
 import { setActiveShop, formIsForAnotherShop } from "@/lib/shop/active-shop";
-import { createClient, supabaseEnv } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/server";
 import { fieldErrors } from "@/lib/validation/auth";
 
 // Server Actions for staff invites (T-ACC-6). Writes go through the owner's
@@ -49,42 +49,117 @@ export async function createInviteAction(
   const origin = (await headers()).get("origin");
   if (!origin) return { formError: "generic" };
 
+  const result = await inviteAndEmail(
+    await createClient(),
+    membership.shop.id,
+    parsed.data.email,
+    parsed.data.role,
+    origin,
+  );
+  if ("formError" in result) return result;
+  revalidatePath("/app/staff");
+  return { sent: parsed.data.email };
+}
+
+// Make an invite and send its email. The database refuses the 21st invite
+// of the day for a shop (T-ACC-16). If no email went out, the invite is
+// removed again: nobody could open it.
+async function inviteAndEmail(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  shopId: string,
+  email: string,
+  role: string,
+  origin: string,
+): Promise<{ ok: true } | { formError: string }> {
   const token = newInviteToken();
-  const supabase = await createClient();
   const { data: invite, error } = await supabase
     .from("invites")
     .insert({
-      shop_id: membership.shop.id,
-      email: parsed.data.email,
-      role: parsed.data.role,
+      shop_id: shopId,
+      email,
+      role,
       token_hash: hashInviteToken(token),
     })
     .select("id")
     .single();
+  if (error && /daily invite limit/i.test(error.message))
+    return { formError: "dailyLimit" };
   if (error || !invite) return { formError: "generic" };
 
-  // Email: Supabase Auth's magic link. It logs the invitee in (creating the
-  // account if needed) and then opens /invite/<token>. A separate client with
-  // no cookies, so nothing of the owner's own login is involved.
-  const { url, key } = supabaseEnv();
-  const mailer = createPlainClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { error: mailError } = await mailer.auth.signInWithOtp({
-    email: parsed.data.email,
-    options: {
-      shouldCreateUser: true,
-      emailRedirectTo: `${origin}/invite/${token}`,
-    },
-  });
-  if (mailError) {
-    // No email went out: don't leave an invite nobody can open.
+  if ((await sendInviteEmail(token, origin)) !== "sent") {
     await supabase.from("invites").delete().eq("id", invite.id);
     return { formError: "emailFailed" };
   }
+  return { ok: true };
+}
 
+export type ResendState = { formError?: string; resent?: string };
+
+// "Send again" on an expired invite (T-ACC-16): a new invite for the same
+// email and role (new link, 7 more days; counts toward the daily limit),
+// then the old one is removed.
+export async function resendInviteAction(
+  _prev: ResendState,
+  formData: FormData,
+): Promise<ResendState> {
+  const membership = await getMyMembership();
+  if (!membership || !can(membership.role, "staff.manage")) {
+    return { formError: "notAllowed" };
+  }
+  if (formIsForAnotherShop(formData, membership.shop.id))
+    return { formError: "shopChanged" };
+  const parsed = cancelInviteSchema.safeParse({
+    id: String(formData.get("id") ?? ""),
+  });
+  if (!parsed.success) return { formError: "notFound" };
+  const origin = (await headers()).get("origin");
+  if (!origin) return { formError: "generic" };
+
+  const supabase = await createClient();
+  const { data: old } = await supabase
+    .from("invites")
+    .select("email, role")
+    .eq("id", parsed.data.id)
+    .eq("shop_id", membership.shop.id)
+    .is("accepted_at", null)
+    .maybeSingle();
+  if (!old) return { formError: "notFound" };
+
+  const result = await inviteAndEmail(
+    supabase,
+    membership.shop.id,
+    old.email,
+    old.role,
+    origin,
+  );
+  if ("formError" in result) return result;
+  await supabase
+    .from("invites")
+    .delete()
+    .eq("id", parsed.data.id)
+    .eq("shop_id", membership.shop.id);
   revalidatePath("/app/staff");
-  return { sent: parsed.data.email };
+  return { resent: old.email };
+}
+
+export type FreshLinkState = { sent?: boolean; error?: string };
+
+// The invite email's login link lasts 10 minutes, the invite 7 days. Opened
+// too late, the link lands on the invite page, which offers a fresh email
+// (T-ACC-16). Holding the invite link is enough: the email only ever goes
+// to the invited address, and only while the invite is still valid.
+export async function sendFreshLinkAction(
+  _prev: FreshLinkState,
+  formData: FormData,
+): Promise<FreshLinkState> {
+  const parsed = acceptInviteSchema.safeParse({
+    token: String(formData.get("token") ?? ""),
+  });
+  if (!parsed.success) return { error: "notFound" };
+  const origin = (await headers()).get("origin");
+  if (!origin) return { error: "generic" };
+  const result = await sendInviteEmail(parsed.data.token, origin);
+  return result === "sent" ? { sent: true } : { error: result };
 }
 
 export async function cancelInviteAction(formData: FormData) {
