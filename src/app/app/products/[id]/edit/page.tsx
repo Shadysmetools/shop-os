@@ -38,6 +38,7 @@ export default async function EditProductPage({
         product={product}
         categories={categories}
         decimals={moneyDecimals(membership.shop.currency)}
+        shopId={membership.shop.id}
       />
     </div>
   );

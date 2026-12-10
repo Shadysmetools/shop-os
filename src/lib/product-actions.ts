@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { getMyMembership } from "@/lib/auth";
 import { requestEvents } from "@/lib/events/request-events";
 import { can } from "@/lib/permissions";
+import { formIsForAnotherShop } from "@/lib/shop/active-shop";
 import { moneyDecimals } from "@/lib/pricing";
 import { addCategory } from "@/lib/products/category-form";
 import { saveProduct } from "@/lib/products/product-form";
@@ -32,6 +33,9 @@ export async function saveProductAction(
   if (!membership || !can(membership.role, "products.manage")) {
     return { formError: "notAllowed" };
   }
+  // T-ACC-15: the page was opened for another shop (switched in another tab).
+  if (formIsForAnotherShop(formData, membership.shop.id))
+    return { formError: "shopChanged" };
   // Editing sends the product's id in a hidden field; adding sends none.
   const id = String(formData.get("id") ?? "") || undefined;
 
@@ -92,6 +96,9 @@ export async function addCategoryAction(
   if (!membership || !can(membership.role, "products.manage")) {
     return { formError: "notAllowed" };
   }
+  // T-ACC-15: the page was opened for another shop (switched in another tab).
+  if (formIsForAnotherShop(formData, membership.shop.id))
+    return { formError: "shopChanged" };
 
   let result;
   try {

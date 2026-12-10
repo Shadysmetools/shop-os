@@ -22,7 +22,7 @@ import { categoryNameSchema } from "@/lib/validation/products";
 // "Add category" (T-INV-2). Checked here, again in the Server Action, then
 // by the database. After a success the box is emptied for the next one; after
 // an error ("already have this name") what you typed stays.
-export function CategoryForm() {
+export function CategoryForm({ shopId }: { shopId: string }) {
   const t = useTranslations("Products");
   const [state, formAction, pending] = useActionState<
     CategoryFormState,
@@ -63,6 +63,10 @@ export function CategoryForm() {
       noValidate
       className="flex flex-wrap items-end gap-2"
     >
+      {/* The shop this page was opened for (T-ACC-15): if the owner
+          switches shop in another tab, saving here is refused. */}
+      <input type="hidden" name="shopId" value={shopId} />
+
       <div className="min-w-48 flex-1">
         <FormField
           ref={input}

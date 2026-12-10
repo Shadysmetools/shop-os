@@ -28,7 +28,7 @@ const selectClass =
 // Shop settings form (PRD 01 screen): name, logo, currency, language,
 // phone, address. Checked here, again in the Server Action, and finally by
 // RLS and Storage RLS (owner only, own shop folder only).
-export function SettingsForm({ shop }: { shop: Shop }) {
+export function SettingsForm({ shop, shopId }: { shop: Shop; shopId: string }) {
   const t = useTranslations("Settings");
   const locale = useLocale();
   // "جنيه مصري" / "Egyptian Pound": the browser knows the names, we add the code.
@@ -78,6 +78,9 @@ export function SettingsForm({ shop }: { shop: Shop }) {
       noValidate
       className="flex flex-col gap-4"
     >
+      {/* The shop this page was opened for (T-ACC-15): if the owner
+          switches shop in another tab, saving here is refused. */}
+      <input type="hidden" name="shopId" value={shopId} />
       <FormField
         name="name"
         label={t("name")}

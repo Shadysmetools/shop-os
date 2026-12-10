@@ -51,7 +51,7 @@ src/components/       Our own shared components (e.g. language-switcher.tsx)
 src/i18n/             Languages: config.ts (pickLocale: your cookie, else your shop's language, else ar), request.ts, actions.ts (switch)
 src/lib/              Plain TypeScript logic: repositories, pricing, patterns. Not in pages.
 src/lib/supabase/     Supabase client for server code (publishable key + the user's cookies, RLS applies)
-src/lib/auth.ts       Data Access Layer: getUser, requireUser (use on every /app page; unconfirmed email -> /verify-email), getMyShop
+src/lib/auth.ts       Data Access Layer: getUser, requireUser (use on every /app page; unconfirmed email -> /verify-email), getMyMemberships (all my shops), getMyMembership (the OPEN shop, T-ACC-15: filter every query by its id, RLS alone lets a 2-shop user read both)
 src/lib/auth-actions.ts  Server Actions: sign up, log in, log out, forgot password, set a new password
 src/lib/permissions.ts  Roles: can(role, action), the one map of who may do what (PRD 01 Roles). DB side: private.has_role
 src/lib/validation/   zod schemas, shared by forms and Server Actions; messages are keys in messages/*.json
@@ -61,7 +61,8 @@ src/lib/verify-email/ T-ACC-12: the 6-digit code check, error keys, the http-onl
 src/lib/verify-email-actions.ts  Server Actions: check the code, send a new one
 src/lib/signup-guard.ts  T-ACC-13: a repeat sign-up with another password blanks the old one (DB wipe_unconfirmed_password, secret key); after a sign-up confirmation, an unvouched or missing password -> choose one (own session, my_password_is_set)
 src/lib/proxy-route.ts  Where the proxy sends people (logged out -> /login, waiting for the code -> /verify-email, in -> /app)
-src/components/app/   /app menu (filtered by can()), the Not allowed view, and NoShop (no shop any more: the layout shows it on every /app page)
+src/components/app/   /app menu (filtered by can()), the Not allowed view, NoShop (no shop any more), ChooseShop + ShopSwitcher (2+ shops, T-ACC-15)
+src/lib/shop/active-shop.ts  T-ACC-15: the active_shop cookie and pickMembership (the cookie only chooses among shops I'm in now); src/lib/shop-actions.ts sets it
 src/components/settings/  Shop settings form (T-ACC-7)
 src/lib/settings-actions.ts  Server Action: save settings + upload the logo to Storage (<shop_id>/logo)
 src/lib/format-money.ts  formatMoney(minorUnits, currency, locale): DISPLAY only, Western digits; math stays in pricing.ts

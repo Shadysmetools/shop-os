@@ -12,7 +12,7 @@ import { inviteSchema } from "@/lib/validation/invites";
 
 // Owner's invite form on /app/staff: email + role, checked here and again
 // in the Server Action (and finally by RLS: owners only).
-export function InviteForm() {
+export function InviteForm({ shopId }: { shopId: string }) {
   const t = useTranslations("Staff");
   const [state, formAction, pending] = useActionState<
     InviteFormState,
@@ -44,6 +44,9 @@ export function InviteForm() {
       noValidate
       className="flex flex-col gap-4"
     >
+      {/* The shop this page was opened for (T-ACC-15): if the owner
+          switches shop in another tab, saving here is refused. */}
+      <input type="hidden" name="shopId" value={shopId} />
       <FormField
         name="email"
         type="email"

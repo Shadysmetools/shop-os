@@ -26,6 +26,7 @@ export default async function NewProductPage() {
       <ProductForm
         categories={categories}
         decimals={moneyDecimals(membership.shop.currency)}
+        shopId={membership.shop.id}
       />
     </div>
   );

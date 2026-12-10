@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getMyMembership } from "@/lib/auth";
 import { requestEvents } from "@/lib/events/request-events";
 import { can } from "@/lib/permissions";
+import { SupabaseProductRepository } from "@/lib/products/supabase-product-repository";
 import { changeStock } from "@/lib/stock/stock-form";
 import { SupabaseStockRepository } from "@/lib/stock/supabase-stock-repository";
 import { createClient } from "@/lib/supabase/server";
@@ -36,8 +37,16 @@ export async function adjustStockAction(
 
   let result;
   try {
+    const supabase = await createClient();
+    // T-ACC-15: someone in two shops may read both through RLS, so the
+    // product must be in the shop that is OPEN, not just any of theirs.
+    const product = await new SupabaseProductRepository(supabase).get(
+      membership.shop.id,
+      productId.data,
+    );
+    if (!product) return { formError: "notFound" };
     result = await changeStock(
-      new SupabaseStockRepository(await createClient()),
+      new SupabaseStockRepository(supabase),
       productId.data,
       formData,
     );

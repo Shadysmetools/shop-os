@@ -28,7 +28,7 @@ export default async function CategoriesPage() {
         <p className="text-muted-foreground">{t("intro")}</p>
       </div>
 
-      <CategoryForm />
+      <CategoryForm shopId={membership.shop.id} />
 
       {categories.length ? (
         <ul aria-label={t("title")} className="flex flex-col divide-y border-y">

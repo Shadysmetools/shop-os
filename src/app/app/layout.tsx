@@ -2,11 +2,13 @@ import { getTranslations } from "next-intl/server";
 
 import { AppNav } from "@/components/app/app-nav";
 import { Container } from "@/components/app/container";
+import { ChooseShop } from "@/components/app/choose-shop";
 import { NoShop } from "@/components/app/no-shop";
 import { ShopLogo } from "@/components/app/shop-logo";
+import { ShopSwitcher } from "@/components/app/shop-switcher";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { Button } from "@/components/ui/button";
-import { getMyMembership, requireUser } from "@/lib/auth";
+import { getMyMembership, getMyMemberships, requireUser } from "@/lib/auth";
 import { logOutAction } from "@/lib/auth-actions";
 import { can } from "@/lib/permissions";
 import { SupabaseStockAlertRepository } from "@/lib/stock/supabase-stock-alert-repository";
@@ -18,6 +20,9 @@ import { createClient } from "@/lib/supabase/server";
 // which shop rows come back.
 export default async function AppLayout({ children }: LayoutProps<"/app">) {
   await requireUser();
+  // All my shops, and the OPEN one (T-ACC-15): null with no shop, or with
+  // 2+ shops and no choice yet.
+  const memberships = await getMyMemberships();
   const membership = await getMyMembership();
   const shop = membership?.shop;
   const t = await getTranslations("App");
@@ -37,9 +42,13 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
                 url={await signedLogoUrl(shop.logo_url)}
               />
             )}
-            <p className="truncate font-semibold">
-              {shop?.name ?? t("noShop")}
-            </p>
+            {shop && memberships.length > 1 ? (
+              <ShopSwitcher memberships={memberships} currentId={shop.id} />
+            ) : (
+              <p className="truncate font-semibold">
+                {shop?.name ?? t("noShop")}
+              </p>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <LanguageSwitcher />
@@ -51,14 +60,22 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
           </div>
         </Container>
       </header>
-      {/* No shop (an owner removed you, T-ACC-14): no menu, and the same
-          friendly page on every /app address instead of empty pages. */}
+      {/* No open shop: no menu, and the same page on every /app address
+          instead of empty pages. With 2+ shops: choose one (T-ACC-15);
+          with none: an owner removed you, or your invite isn't accepted
+          yet (T-ACC-14). */}
       {membership && (
         <AppNav role={membership.role} lowStockCount={lowStockCount} />
       )}
       <Container className="flex flex-1 flex-col py-4 sm:py-6">
         <main className="flex flex-1 flex-col">
-          {membership ? children : <NoShop />}
+          {membership ? (
+            children
+          ) : memberships.length > 1 ? (
+            <ChooseShop memberships={memberships} />
+          ) : (
+            <NoShop />
+          )}
         </main>
       </Container>
     </>
