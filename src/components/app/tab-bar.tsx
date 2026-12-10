@@ -33,6 +33,7 @@ export async function TabBar({
 
   return (
     <nav
+      data-tabbar
       aria-label={t("nav.label")}
       className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
     >

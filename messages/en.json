@@ -264,7 +264,9 @@
       "skuInFile": "This SKU is on an earlier row of the file",
       "barcodeInFile": "This barcode is on an earlier row of the file",
       "skuScientific": "Excel changed this SKU to a number like 6.22E+12. In Excel, format the column as Text and type it again",
-      "barcodeScientific": "Excel changed this barcode to a number like 6.22E+12. In Excel, format the column as Text and type it again"
+      "barcodeScientific": "Excel changed this barcode to a number like 6.22E+12. In Excel, format the column as Text and type it again",
+      "openingInvalid": "Enter the quantity you have now, 0 or more",
+      "openingWholeUnits": "Pieces and boxes are whole numbers"
     },
     "list": {
       "title": "Products",
@@ -322,7 +324,11 @@
       "margin": "Margin: <n>{percent}%</n>",
       "belowCost": "The sale price is lower than the cost. You can still save.",
       "save": "Save product",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "name": "Product name",
+      "openingStock": "Quantity you have now",
+      "openingStockHint": "Leave it empty if you have none yet.",
+      "moreDetails": "More details"
     },
     "categories": {
       "title": "Categories",

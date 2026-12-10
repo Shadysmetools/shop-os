@@ -33,6 +33,7 @@ const given = <T extends object>(fields: T) =>
 export class FakeProductRepository implements ProductRepository {
   // Newest first, like the database's list order.
   private products: Product[] = [];
+  private opening = new Map<string, number>(); // product id -> opening stock
   private categories: CategoryRef[];
 
   constructor(options: { categories?: CategoryRef[] } = {}) {
@@ -81,9 +82,26 @@ export class FakeProductRepository implements ProductRepository {
     return product ? copy(product) : null;
   }
 
-  async create(shopId: string, input: ProductInput): Promise<ProductResult> {
+  async create(
+    shopId: string,
+    input: ProductInput,
+    openingStock = 0,
+  ): Promise<ProductResult> {
     const problem = this.check(shopId, input);
     if (problem) return { ok: false, error: problem };
+    // The same rules as the database's adjust_stock (T-UX-4).
+    if (
+      !Number.isFinite(openingStock) ||
+      openingStock < 0 ||
+      // Same tolerance as zod: 1.005 * 1000 is 1004.9999999999999 in JS.
+      Math.abs(openingStock * 1000 - Math.round(openingStock * 1000)) > 1e-6
+    )
+      return { ok: false, error: "openingInvalid" };
+    if (
+      (input.unit === "piece" || input.unit === "box") &&
+      !Number.isInteger(openingStock)
+    )
+      return { ok: false, error: "openingWholeUnits" };
 
     const product: Product = {
       ...input,
@@ -93,7 +111,13 @@ export class FakeProductRepository implements ProductRepository {
       createdAt: new Date().toISOString(),
     };
     this.products.unshift(product);
+    if (openingStock > 0) this.opening.set(product.id, openingStock);
     return { ok: true, product: copy(product) };
+  }
+
+  /** Test helper: the opening quantity a product was created with. */
+  openingStockOf(productId: string) {
+    return this.opening.get(productId) ?? 0;
   }
 
   async update(
