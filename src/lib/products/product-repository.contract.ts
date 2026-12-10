@@ -277,6 +277,41 @@ export function productRepositoryContract(
         expect(arabic.items.map((p) => p.id)).toEqual([ids[1]]);
       });
 
+      it("Arabic is found however it's typed: أ/إ/آ, ى, ة, tashkeel (T-INV-9)", async () => {
+        const { repo, shopId } = setup();
+        const word = run();
+        const made = await repo.create(
+          shopId,
+          input({ nameAr: `شاحن أيفون ${word}`, nameEn: null }),
+        );
+        const other = await repo.create(
+          shopId,
+          input({ nameAr: `عُلْبَة إسورة مستشفى ${word}`, nameEn: null }),
+        );
+        if (!made.ok || !other.ok) throw new Error("not made");
+
+        for (const typed of ["ايفون", "شاحن ايفون", "شاحن أيفون"]) {
+          const found = await repo.search(shopId, {
+            ...page,
+            query: `${typed} ${word}`,
+          });
+          expect(
+            found.items.map((p) => p.id),
+            typed,
+          ).toEqual([made.product.id]);
+        }
+        for (const typed of ["علبه", "اسوره", "مستشفي"]) {
+          const found = await repo.search(shopId, {
+            ...page,
+            query: `${typed}`,
+          });
+          expect(
+            found.items.map((p) => p.id),
+            typed,
+          ).toContain(other.product.id);
+        }
+      });
+
       it("filters by category, and leaves out archived products", async () => {
         const { repo, shopId, categoryId } = setup();
         const word = run();

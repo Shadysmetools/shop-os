@@ -1,5 +1,7 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 
+import { normalizeSearch } from "./normalize-search";
+
 import type {
   Product,
   ProductChanges,
@@ -109,17 +111,13 @@ function toError(error: PostgrestError): ProductError {
 // database would answer with an error (22P02) instead of "no row".
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Search text -> a filter value for PostgREST's or(). The text is matched
-// as plain text: \, % and _ are escaped for ILIKE, then the whole value is
-// double-quoted so commas, brackets and dots can't change the filter.
-// (PostgREST still treats * as "anything"; harmless, it only widens a search
-// inside the user's own shop.)
-function containsFilter(text: string) {
-  const pattern = `%${text.replace(/[\\%_]/g, "\\$&")}%`;
-  const quoted = `"${pattern.replace(/[\\"]/g, "\\$&")}"`;
-  return ["name_ar", "name_en", "sku", "barcode"]
-    .map((column) => `${column}.ilike.${quoted}`)
-    .join(",");
+// Search text -> an ILIKE pattern on products.search_text (T-INV-9: names,
+// SKU and barcode, normalised by the database the same way as
+// normalizeSearch, so "ايفون" finds "أيفون"). \, % and _ are escaped: the
+// text is matched as plain text. (PostgREST still treats * as "anything";
+// harmless, it only widens a search inside the user's own shop.)
+function containsPattern(text: string) {
+  return `%${normalizeSearch(text).replace(/[\\%_]/g, "\\$&")}%`;
 }
 
 export class SupabaseProductRepository implements ProductRepository {
@@ -174,7 +172,7 @@ export class SupabaseProductRepository implements ProductRepository {
       .eq("is_active", true);
     if (search.categoryId) query = query.eq("category_id", search.categoryId);
     const text = search.query?.trim();
-    if (text) query = query.or(containsFilter(text));
+    if (text) query = query.ilike("search_text", containsPattern(text));
     return query;
   }
 

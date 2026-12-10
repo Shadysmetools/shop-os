@@ -7,6 +7,7 @@ import type {
   ProductResult,
   ProductSearch,
 } from "./product-repository";
+import { normalizeSearch } from "./normalize-search";
 
 // T-INV-1: an in-memory ProductRepository for unit tests. Same rules as the
 // database (product-repository.contract.ts checks it): SKU and barcode
@@ -47,15 +48,19 @@ export class FakeProductRepository implements ProductRepository {
   }
 
   async search(shopId: string, search: ProductSearch): Promise<ProductPage> {
-    const query = search.query?.trim().toLowerCase() ?? "";
+    // Like the database's search_text column (T-INV-9): names, SKU and
+    // barcode joined by spaces, normalised, then "contains".
+    const query = normalizeSearch(search.query?.trim() ?? "");
     const matches = this.products.filter(
       (p) =>
         p.shopId === shopId &&
         p.isActive &&
         (!search.categoryId || p.categoryId === search.categoryId) &&
-        [p.nameAr, p.nameEn, p.sku, p.barcode].some((field) =>
-          (field ?? "").toLowerCase().includes(query),
-        ),
+        normalizeSearch(
+          [p.nameAr, p.nameEn, p.sku, p.barcode]
+            .map((field) => field ?? "")
+            .join(" "),
+        ).includes(query),
     );
     const start = (search.page - 1) * search.pageSize;
     return {
