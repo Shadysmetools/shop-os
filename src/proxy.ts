@@ -1,7 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { proxyRedirect } from "@/lib/proxy-route";
 import { supabaseEnv } from "@/lib/supabase/server";
+import {
+  isVerified,
+  PENDING_EMAIL_COOKIE,
+} from "@/lib/verify-email/verify-email";
 
 // Next.js 16 "proxy" (formerly middleware). It runs before the pages below:
 //   1. refreshes the Supabase login cookie when it is about to expire, and
@@ -35,14 +40,13 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const path = request.nextUrl.pathname;
-  if (!user && (path === "/app" || path.startsWith("/app/"))) {
-    return redirectKeepingCookies("/login", request, response);
-  }
-  // Logged in already? Skip the forms.
-  if (user && (path === "/login" || path === "/signup")) {
-    return redirectKeepingCookies("/app", request, response);
-  }
+  // Where to send them (src/lib/proxy-route.ts, T-ACC-12): logged out ->
+  // /login, waiting for the email code -> /verify-email, already in -> /app.
+  const to = proxyRedirect(request.nextUrl.pathname, {
+    user: user && { verified: isVerified(user) },
+    hasPendingEmail: request.cookies.has(PENDING_EMAIL_COOKIE),
+  });
+  if (to) return redirectKeepingCookies(to, request, response);
 
   return response;
 }
@@ -63,6 +67,16 @@ function redirectKeepingCookies(
 }
 
 // Only the pages that need the login. The home page and /api/health skip it.
+// /reset-password needs the login too (T-ACC-8): it is listed so its cookie
+// gets refreshed here, where it can be saved. /verify-email (T-ACC-12):
+// a confirmed user there goes to /app.
 export const config = {
-  matcher: ["/app", "/app/:path*", "/login", "/signup"],
+  matcher: [
+    "/app",
+    "/app/:path*",
+    "/login",
+    "/signup",
+    "/reset-password",
+    "/verify-email",
+  ],
 };

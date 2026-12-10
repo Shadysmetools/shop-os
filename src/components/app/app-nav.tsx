@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
-import Link from "next/link";
 
+import { Container } from "@/components/app/container";
+import { NavLinks, type NavLink } from "@/components/app/nav-links";
 import { can, type Action, type Role } from "@/lib/permissions";
 
 // The /app menu. Each item names the action it needs, and can() decides
@@ -8,25 +9,40 @@ import { can, type Action, type Role } from "@/lib/permissions";
 // again on the server, and the database checks with RLS.
 const items: { href: string; label: string; action?: Action }[] = [
   { href: "/app", label: "dashboard" },
+  { href: "/app/products", label: "products", action: "products.view" },
+  { href: "/app/low-stock", label: "lowStock", action: "products.manage" },
   { href: "/app/staff", label: "staff", action: "staff.manage" },
   { href: "/app/settings", label: "settings", action: "settings.manage" },
 ];
 
-export async function AppNav({ role }: { role: Role | undefined }) {
+// lowStockCount: open low-stock alerts (T-INV-4), shown as a badge on
+// "Low stock". 0 or unknown: no badge.
+export async function AppNav({
+  role,
+  lowStockCount = 0,
+}: {
+  role: Role | undefined;
+  lowStockCount?: number;
+}) {
   const t = await getTranslations("App.nav");
   const visible = items.filter((i) => !i.action || can(role, i.action));
 
+  const links: NavLink[] = visible.map((item) => {
+    const badge = item.label === "lowStock" ? lowStockCount : 0;
+    return {
+      href: item.href,
+      text: t(item.label),
+      // A screen reader hears "Low stock: 2 products", not "Low stock 2".
+      ariaLabel: badge > 0 ? t("lowStockCount", { count: badge }) : undefined,
+      badge,
+    };
+  });
+
   return (
-    <nav aria-label={t("label")} className="flex gap-4 border-b px-4 py-2">
-      {visible.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          className="text-sm text-muted-foreground hover:text-foreground"
-        >
-          {t(item.label)}
-        </Link>
-      ))}
+    <nav aria-label={t("label")} className="border-b bg-card">
+      <Container className="flex gap-1 overflow-x-auto pt-1">
+        <NavLinks links={links} />
+      </Container>
     </nav>
   );
 }

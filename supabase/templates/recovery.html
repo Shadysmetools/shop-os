@@ -1,0 +1,16 @@
+<!-- Supabase Auth "reset password" email (T-ACC-8). The link logs the user
+     in on THIS device (token_hash + /auth/confirm, Supabase's server-side
+     pattern), then opens /reset-password to choose a new password.
+     Local: supabase/config.toml. Hosted: paste into Authentication →
+     Emails → Reset password, for both projects. -->
+<div dir="rtl" lang="ar">
+  <h2>Shop OS</h2>
+  <p>اضغط على الرابط ده عشان تختار كلمة مرور جديدة.</p>
+</div>
+<div dir="ltr" lang="en">
+  <p>Use the link below to choose a new password.</p>
+</div>
+<p>
+  <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password">اختار كلمة مرور جديدة / Choose a new password</a>
+</p>
+<p>لو مش انت اللي طلبت ده، تجاهل الرسالة وكلمة المرور القديمة هتفضل زي ما هي. / If you didn't ask for this, ignore this email: your password stays the same.</p>

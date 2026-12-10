@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -12,7 +13,14 @@ type Props = ComponentProps<typeof Input> & {
 
 // Label + input + error, linked for screen readers: the input points at its
 // error with aria-describedby and is marked aria-invalid when there is one.
-export function FormField({ name, label, error, hint, ...input }: Props) {
+export function FormField({
+  name,
+  label,
+  error,
+  hint,
+  className,
+  ...input
+}: Props) {
   const errorId = `${name}-error`;
   const hintId = `${name}-hint`;
   const describedBy = [error && errorId, hint && hintId]
@@ -27,6 +35,7 @@ export function FormField({ name, label, error, hint, ...input }: Props) {
         name={name}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy || undefined}
+        className={cn("md:h-11", className)}
         {...input}
       />
       {hint && !error && (

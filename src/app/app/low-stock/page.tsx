@@ -1,0 +1,97 @@
+import { getLocale, getTranslations } from "next-intl/server";
+import Link from "next/link";
+
+import { buttonVariants } from "@/components/ui/button";
+import { NotAllowed } from "@/components/app/not-allowed";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { getMyMembership, requireUser } from "@/lib/auth";
+import { formatDateTime, formatQty } from "@/lib/format-stock";
+import { can } from "@/lib/permissions";
+import { SupabaseStockAlertRepository } from "@/lib/stock/supabase-stock-alert-repository";
+import { createClient } from "@/lib/supabase/server";
+
+// T-INV-4 (PRD 02 "Low stock"): products at or under their min stock, oldest
+// first. Owners and managers only, like the stock form. The rows come from
+// the open alerts the LowStockObserver keeps up to date; on hand is today's.
+export default async function LowStockPage() {
+  await requireUser();
+  const membership = await getMyMembership();
+  if (!membership || !can(membership.role, "products.manage"))
+    return <NotAllowed />;
+
+  const t = await getTranslations("LowStock");
+  const tUnits = await getTranslations("Products.form.units");
+  const locale = (await getLocale()) as "ar" | "en";
+  const alerts = await new SupabaseStockAlertRepository(
+    await createClient(),
+  ).listOpen(membership.shop.id);
+
+  if (alerts.length === 0) {
+    return (
+      <div className="flex flex-col items-start gap-2">
+        <h1 className="text-2xl font-bold">{t("title")}</h1>
+        <p className="font-medium">{t("emptyTitle")}</p>
+        <p className="text-muted-foreground">{t("emptyBody")}</p>
+        <Link href="/app/products" className={buttonVariants()}>
+          {t("setMin")}
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-bold">{t("title")}</h1>
+        <p className="text-muted-foreground">{t("intro")}</p>
+      </div>
+      <Table aria-label={t("title")}>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t("product")}</TableHead>
+            <TableHead className="text-end">{t("onHand")}</TableHead>
+            <TableHead className="text-end">{t("minStock")}</TableHead>
+            <TableHead className="hidden sm:table-cell">{t("since")}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {alerts.map((a) => (
+            <TableRow key={a.productId}>
+              <TableCell className="whitespace-normal">
+                <Link
+                  href={`/app/products/${a.productId}`}
+                  className="font-medium underline-offset-4 hover:underline"
+                >
+                  {/* The name in the current language, else the other one. */}
+                  {(locale === "ar"
+                    ? (a.nameAr ?? a.nameEn)
+                    : (a.nameEn ?? a.nameAr)) ?? ""}
+                </Link>
+                {/* On a phone the date column is hidden: show it here. */}
+                <span className="block text-xs text-muted-foreground sm:hidden">
+                  {t("since")} {formatDateTime(a.since.toISOString(), locale)}
+                </span>
+              </TableCell>
+              <TableCell className="text-end font-medium">
+                {formatQty(a.onHand, locale, false)} {tUnits(a.unit)}
+              </TableCell>
+              <TableCell className="text-end">
+                {formatQty(a.minStock, locale, false)}
+              </TableCell>
+              <TableCell className="hidden sm:table-cell">
+                {formatDateTime(a.since.toISOString(), locale)}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}

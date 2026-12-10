@@ -1,4 +1,4 @@
-# Runs on every pull request and every push to main.
+# Runs on every pull request and every push to staging or main.
 # Cheapest checks first: if lint fails, we don't wait for the build.
 name: CI
 
@@ -8,7 +8,7 @@ on:
     branches: [staging, main]
 
 # On a PR, a new push cancels the older, now useless run.
-# On main, every merge keeps its own run, so each commit gets a result.
+# On staging and main, every merge keeps its own run, so each commit gets a result.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -83,9 +83,10 @@ jobs:
       # Local Supabase in Docker (Docker is preinstalled on ubuntu-latest).
       # Applies every migration, then writes the local keys to .env.local
       # so the build, the e2e tests and the RLS tests all talk to it.
+      # The mail catcher (Mailpit) stays on: the invite E2E reads its email.
       - name: Start local Supabase
         run: |
-          pnpm db:start -x studio,imgproxy,inbucket,edge-runtime,logflare,vector,supavisor
+          pnpm db:start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor
           eval "$(pnpm exec supabase status -o env)"
           {
             echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"

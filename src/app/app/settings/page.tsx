@@ -1,18 +1,48 @@
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 
+import { ShopLogo } from "@/components/app/shop-logo";
 import { NotAllowed } from "@/components/app/not-allowed";
-import { userCan } from "@/lib/auth";
+import { SettingsForm } from "@/components/settings/settings-form";
+import { getMyMembership, requireUser, userCan } from "@/lib/auth";
+import { formatMoney } from "@/lib/format-money";
+import { signedLogoUrl } from "@/lib/shop/logo-url";
+import { createClient } from "@/lib/supabase/server";
 
-// Shop settings placeholder: the form (name, logo, currency, language) comes
-// in T-ACC-7. Owner only (PRD 01 Roles: "Shop settings, billing").
+// Shop settings (T-ACC-7). Owner only (PRD 01 Roles: "Shop settings").
 export default async function SettingsPage() {
+  await requireUser();
   if (!(await userCan("settings.manage"))) return <NotAllowed />;
-  const t = await getTranslations("App.settings");
+  const t = await getTranslations("Settings");
+  const locale = (await getLocale()) as "ar" | "en";
+  const membership = (await getMyMembership())!;
+
+  // Read through RLS: phone and address aren't in the membership query.
+  const supabase = await createClient();
+  const { data: shop } = await supabase
+    .from("shops")
+    .select("name, currency, language, phone, address, logo_url")
+    .eq("id", membership.shop.id)
+    .single();
+  if (!shop) return null;
+
+  const logoUrl = await signedLogoUrl(shop.logo_url);
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
       <h1 className="text-2xl font-bold">{t("title")}</h1>
-      <p className="text-muted-foreground">{t("comingSoon")}</p>
+
+      <ShopLogo
+        name={shop.name}
+        url={logoUrl}
+        alt={t("logo")}
+        className="size-20 text-3xl"
+      />
+
+      <p className="text-sm text-muted-foreground">
+        {t("samplePrice", { price: formatMoney(1250, shop.currency, locale) })}
+      </p>
+
+      <SettingsForm shop={shop} shopId={membership.shop.id} />
     </div>
   );
 }

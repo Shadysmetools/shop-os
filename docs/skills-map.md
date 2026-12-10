@@ -5,7 +5,7 @@ In Week 1 you read 20 docs (plus 02b). This table shows where each one is used i
 | # | Week 1 topic | Where you use it in Shop OS | Milestone | Ticket area |
 |---|---|---|---|---|
 | 01 | Roadmap | Milestone order, release plan, launch plan | M0, M8 | Planning, LCH-8 pilot |
-| 02 | Git for beginners | Branch per ticket, small commits, rebase on `main` | All | Every ticket |
+| 02 | Git for beginners | Branch per ticket from `staging`, small commits, rebase on `staging` | All | Every ticket |
 | 02b | Git worktrees | One worktree per ticket when you work on two at once (for example receiving and supplier payments) | M0, M5 | FND-5, PUR-3 / PUR-5 |
 | 03 | GitHub and its gates | Branch protection, required checks, reviews, `Closes #N` | M0, M8 | FND-3, FND-5, LCH-7 |
 | 04 | CI/CD | GitHub Actions (lint, typecheck, Vitest, Playwright, build), Vercel preview and prod deploys, eval job in CI | M0, M7, M8 | FND-3, FND-4, AI-7 |

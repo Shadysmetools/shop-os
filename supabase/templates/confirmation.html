@@ -1,0 +1,50 @@
+<!-- Supabase Auth "Confirm signup" email (T-ACC-10, T-ACC-12, T-ACC-16).
+     Two uses:
+     1. A new owner signs up: the 6-digit code ({{ .Token }}) is typed on
+        our /verify-email screen; the link is a backup and opens /app.
+     2. A staff invite to a brand-new email (Supabase sends this email then,
+        not the magic link): a short invite email. It prints NO account
+        details: anyone can sign up through Supabase's public API with any
+        details, so printing them would let strangers send Shop OS emails
+        with their own words. The invite page shows who, where and as
+        what, from the database. A new owner sign-up carries shop_name, so it
+        gets version 1. The code is in both versions anyway: someone once
+        invited who later signs up as an owner may get this one (Supabase
+        keeps the old account details).
+        The link opens /invite/<token>.
+     The link goes to /auth/confirm with a one-time token_hash (logs the
+     person in on this device), then to `next` ({{ .RedirectTo }}).
+     Local: supabase/config.toml (lands in Mailpit). Hosted: paste into
+     Authentication -> Emails -> Confirm signup, for both projects. -->
+{{ if and .Data.invite_shop (not .Data.shop_name) }}
+<div dir="rtl" lang="ar">
+  <h2>Shop OS</h2>
+  <p>في حد بيدعوك تشتغل معاه في محل على Shop OS.</p>
+  <p>اضغط على الرابط عشان تشوف مين ودورك إيه وتنضم. الرابط شغال 10 دقايق؛ لو قدم، هتقدر تطلب رابط جديد.</p>
+</div>
+<div dir="ltr" lang="en">
+  <p>You've been invited to a shop on Shop OS.</p>
+  <p>Open the link to see who invited you, as what, and join. It works for 10 minutes; if it's older, you can ask for a fresh one.</p>
+</div>
+<p>
+  <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=signup&next={{ .RedirectTo }}">شوف الدعوة / See the invite</a>
+</p>
+<p>بتعمل محل خاص بيك بدل كده؟ الكود بتاعك: / Creating your own shop instead? Your code:</p>
+<p dir="ltr" style="font-size: 24px; font-weight: bold; letter-spacing: 6px; text-align: center; font-family: monospace;">{{ .Token }}</p>
+<p>لو مش مستني الدعوة دي، تجاهل الرسالة. / If you didn't expect this, ignore this email.</p>
+{{ else }}
+<div dir="rtl" lang="ar">
+  <h2>أهلاً بيك في Shop OS</h2>
+  <p>اكتب الكود ده عشان تأكد بريدك. الكود شغال 10 دقايق.</p>
+</div>
+<div dir="ltr" lang="en">
+  <h2>Welcome to Shop OS</h2>
+  <p>Type this code to confirm your email. It works for 10 minutes.</p>
+</div>
+<p dir="ltr" style="font-size: 32px; font-weight: bold; letter-spacing: 8px; text-align: center; font-family: monospace;">{{ .Token }}</p>
+<p>
+  أو / Or:
+  <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=signup&next={{ .RedirectTo }}">تأكيد الحساب / Confirm my account</a>
+</p>
+<p>لو مش انت اللي عملت الحساب ده، تجاهل الرسالة. / If you didn't sign up, ignore this email.</p>
+{{ end }}

@@ -1,8 +1,11 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { can, type Action, type Role } from "@/lib/permissions";
+import { ACTIVE_SHOP_COOKIE, pickMembership } from "@/lib/shop/active-shop";
 import { createClient } from "@/lib/supabase/server";
+import { isVerified } from "@/lib/verify-email/verify-email";
 
 // Data Access Layer: the real login check, as close to the data as possible.
 // The proxy only redirects early; Next.js 16's docs say it must not be the
@@ -17,33 +20,60 @@ export const getUser = cache(async () => {
   return user;
 });
 
+export { isVerified };
+
 /** Use at the top of every page under /app. */
 export async function requireUser() {
   const user = await getUser();
   if (!user) redirect("/login");
+  if (!isVerified(user)) redirect("/verify-email");
   return user;
 }
 
-type Membership = { role: Role; shop: { id: string; name: string } };
+export type Membership = {
+  role: Role;
+  shop: {
+    id: string;
+    name: string;
+    currency: string;
+    language: string;
+    logo_url: string | null;
+  };
+};
 
 /**
- * The user's shop and their role in it, read through RLS with their own
- * session. Today a user has one shop; the shop switcher (ACC-7) and
- * current_shop_id() come later.
+ * Every shop the user belongs to, oldest first, with their role in each,
+ * read through RLS with their own session. The shop switcher (T-ACC-15)
+ * lists these.
  */
-export const getMyMembership = cache(async (): Promise<Membership | null> => {
+export const getMyMemberships = cache(async (): Promise<Membership[]> => {
   const user = await getUser();
-  if (!user) return null;
+  // No shop until the email is confirmed (T-ACC-12): every Server Action
+  // starts here, so they all refuse an unconfirmed account.
+  if (!user || !isVerified(user)) return [];
 
   const supabase = await createClient();
   const { data } = await supabase
     .from("shop_members")
-    .select("role, shop:shops!inner(id, name)")
+    .select("role, shop:shops!inner(id, name, currency, language, logo_url)")
     .eq("user_id", user.id)
-    .order("created_at")
-    .limit(1)
-    .maybeSingle();
-  return (data as Membership | null) ?? null;
+    .order("created_at");
+  return (data as Membership[] | null) ?? [];
+});
+
+/**
+ * The OPEN shop and the user's role in it: the one chosen in the switcher
+ * (the active_shop cookie) if they belong to it, else their only shop.
+ * Null with no shop, or with 2+ shops and no valid choice yet (the /app
+ * layout then asks them to choose). Every page and Server Action uses this,
+ * and must filter its queries by this shop's id: with two shops, RLS lets
+ * the user read both.
+ */
+export const getMyMembership = cache(async (): Promise<Membership | null> => {
+  const memberships = await getMyMemberships();
+  if (memberships.length === 0) return null;
+  const chosen = (await cookies()).get(ACTIVE_SHOP_COOKIE)?.value;
+  return pickMembership(memberships, chosen);
 });
 
 export async function getMyShop() {

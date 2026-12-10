@@ -31,6 +31,7 @@ pnpm test:watch       # Vitest in watch mode
 pnpm test:db          # database tests (*.db.test.ts), need pnpm db:start
 pnpm test:rls         # pgTAP: every public table has RLS + shop A cannot touch shop B (supabase/tests)
 pnpm test:e2e         # Playwright e2e tests (starts the app; needs pnpm db:start)
+E2E_BASE_URL=<url> pnpm exec playwright test smoke health   # smoke tests against a deployed site
 pnpm build            # production build
 pnpm format           # Prettier on src/
 pnpm dlx shadcn@latest add <component>   # add a shadcn/ui component
@@ -47,16 +48,41 @@ node scripts/board.mjs show T-FND-1   # read a ticket (needs SHOP_OS_BOARD_KEY)
 src/app/              Next.js routes and pages (App Router). Keep them thin.
 src/components/ui/    shadcn/ui components (generated, RTL-safe)
 src/components/       Our own shared components (e.g. language-switcher.tsx)
-src/i18n/             Languages: config.ts (ar default, en), request.ts (picks the language from the NEXT_LOCALE cookie), actions.ts (switch)
+src/i18n/             Languages: config.ts (pickLocale: your cookie, else your shop's language, else ar), request.ts, actions.ts (switch)
 src/lib/              Plain TypeScript logic: repositories, pricing, patterns. Not in pages.
 src/lib/supabase/     Supabase client for server code (publishable key + the user's cookies, RLS applies)
-src/lib/auth.ts       Data Access Layer: getUser, requireUser (use on every /app page), getMyShop
-src/lib/auth-actions.ts  Server Actions: sign up, log in, log out
+src/lib/auth.ts       Data Access Layer: getUser, requireUser (use on every /app page; unconfirmed email -> /verify-email), getMyMemberships (all my shops), getMyMembership (the OPEN shop, T-ACC-15: filter every query by its id, RLS alone lets a 2-shop user read both)
+src/lib/auth-actions.ts  Server Actions: sign up, log in, log out, forgot password, set a new password
 src/lib/permissions.ts  Roles: can(role, action), the one map of who may do what (PRD 01 Roles). DB side: private.has_role
 src/lib/validation/   zod schemas, shared by forms and Server Actions; messages are keys in messages/*.json
-src/proxy.ts          Next 16 proxy: refreshes the login cookie, redirects logged-out /app visitors
-src/components/auth/  Sign-up and log-in forms
-src/components/app/   /app menu (filtered by can()) and the Not allowed view
+src/proxy.ts          Next 16 proxy: refreshes the login cookie, early redirects (rules in src/lib/proxy-route.ts)
+src/components/auth/  Sign-up, log-in, forgot-password, reset-password and email-code (/verify-email) forms
+src/lib/verify-email/ T-ACC-12: the 6-digit code check, error keys, the http-only "pending email" cookie, the resend countdown
+src/lib/verify-email-actions.ts  Server Actions: check the code, send a new one
+src/lib/signup-guard.ts  T-ACC-13: a repeat sign-up with another password blanks the old one (DB wipe_unconfirmed_password, secret key); after a sign-up confirmation, an unvouched or missing password -> choose one (own session, my_password_is_set)
+src/lib/proxy-route.ts  Where the proxy sends people (logged out -> /login, waiting for the code -> /verify-email, in -> /app)
+src/components/app/   /app menu (filtered by can()), the Not allowed view, NoShop (no shop any more), ChooseShop + ShopSwitcher (2+ shops, T-ACC-15)
+src/lib/shop/active-shop.ts  T-ACC-15: the active_shop cookie and pickMembership (the cookie only chooses among shops I'm in now); src/lib/shop-actions.ts sets it
+src/components/settings/  Shop settings form (T-ACC-7)
+src/lib/settings-actions.ts  Server Action: save settings + upload the logo to Storage (<shop_id>/logo)
+src/lib/format-money.ts  formatMoney(minorUnits, currency, locale): DISPLAY only, Western digits; math stays in pricing.ts
+src/components/staff/ Invite form and accept-invite button (T-ACC-6), member row: change role, remove with a confirm step (T-ACC-14)
+src/lib/members/      T-ACC-14: MemberRepository (list via shop_member_list, owner only; change role and remove through RLS + the keep_one_owner trigger), fake, contract tests
+src/lib/member-actions.ts  Server Actions: change a member's role (manager/cashier only), remove a member
+src/lib/invites.ts    Invite tokens: random token in the email link, only its SHA-256 hash in the DB
+src/lib/invite-actions.ts  Server Actions: send, cancel, accept an invite; send again (expired), fresh link (old email link) (T-ACC-16)
+src/lib/invite-email.ts  T-ACC-16: sends every invite email (DB invite_email() says what it says; 20 a day per shop, DB trigger)
+src/app/auth/confirm/ Email links land here: verifyOtp logs the person in on their own device, then safeNext()
+supabase/templates/   Supabase Auth email templates: confirmation (sign-up), magic link (staff invite), recovery (forgot password). Links go to /auth/confirm; README "Email" has the hosted setup
+src/lib/products/     ProductRepository (interface), the Supabase one (the ONLY code that queries products), an in-memory fake, shared contract tests both must pass, ProductService (T-INV-1). Cost price is NOT on products: it lives in `product_costs` (owner and manager only, T-INV-8); `costPrice` is null for a cashier
+src/lib/products/import/  T-INV-5: parse-import.ts (CSV text -> rows with errors; same zod rules as the form; UTF-8/BOM or Windows-1256). src/lib/import-actions.ts previews, then imports the good rows in one DB call (import_products: products, costs, opening stock, one transaction). Templates in public/templates/
+src/lib/stock/        StockRepository: the insert-only stock ledger (T-INV-3). Writes only via the adjust_stock DB function (locks the product, never below zero)
+src/lib/stock-actions.ts  Server Action: the "Adjust stock" form on the product page (/app/products/[id])
+src/lib/stock/*alert*  T-INV-4: StockAlertRepository (one open alert while on hand <= min stock > 0; writes only via the sync_stock_alert DB function)
+src/lib/stock/low-stock-observer.ts  T-INV-4: listens to stock.changed / product.saved and syncs the product's alert
+src/app/app/low-stock/ T-INV-4: the Low stock page (owner, manager), from the DB function open_stock_alerts (today's on hand); the menu badge counts open alerts in app/layout.tsx
+src/lib/home/         T-UX-2: the /app home cards. ShopSummaryRepository (one SQL function shop_home_summary: product count, low-stock count, stock value at cost for owner/manager only) + homeCards() rules. The products list gets on hand from stock_on_hand_many (one query)
+src/lib/events/       T-INV-4: event-bus.ts (Observer, ADR 0004), app-events.ts (the event names), request-events.ts (one bus per request, every listener signed up)
 src/lib/pricing.ts    The only place for money math (from SO-M4)
 src/**/*.test.ts      Vitest unit tests, next to the code they test
 src/**/*.db.test.ts   Tests against the local database (pnpm test:db)
@@ -78,7 +104,7 @@ scripts/board.mjs     Ticket board CLI
 
 1. **Every business table has `shop_id uuid not null references shops(id)` and RLS enabled.** `shops` and `shop_members` use `private.is_member(shop_id)` ("do I belong to this shop?"). Business tables (products, sales...) use `current_shop_id()` ("the shop I'm working in now") once `profiles` exists. Writes start closed. `pnpm test:rls` checks every table automatically: add seed rows for both demo shops (Ahmed Mobile, Mona Beauty) in `supabase/seed.sql`. See `docs/adr/0002-multi-tenancy-rls.md`.
 2. **Never commit secrets.** No API keys, Supabase keys, Telegram tokens or Paymob keys in code, commits, logs or screenshots. Secrets live in `.env.local` (git-ignored), Vercel settings and GitHub Actions secrets. `.env.example` has names only, no values.
-3. **No `service_role` key in browser code.** It skips RLS. Use it only in the reviewed server-side allow list (invite accept, Paymob webhook, Telegram webhook, cron jobs).
+3. **No `service_role` key in browser code.** It skips RLS. Use it only in the reviewed server-side allow list (invite accept, sign-up takeover guard `src/lib/signup-guard.ts` (T-ACC-13), Paymob webhook, Telegram webhook, cron jobs).
 4. **Money is an integer in piastres** (12.50 EGP = 1250). All money math lives in `src/lib/pricing.ts`. Never compute totals in two places.
 5. **Stock is an insert-only ledger.** Never update or delete a stock movement. Fix a mistake with a new opposite movement. On hand = `SUM(qty)`.
 6. **Schema changes only through migrations** in `supabase/migrations/`. Never change the schema by clicking in the Supabase dashboard.

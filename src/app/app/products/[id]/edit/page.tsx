@@ -1,0 +1,45 @@
+import { getTranslations } from "next-intl/server";
+import { notFound } from "next/navigation";
+
+import { NotAllowed } from "@/components/app/not-allowed";
+import { ProductForm } from "@/components/products/product-form";
+import { getMyMembership, requireUser } from "@/lib/auth";
+import { can } from "@/lib/permissions";
+import { moneyDecimals } from "@/lib/pricing";
+import { ProductService } from "@/lib/products/product-service";
+import { SupabaseCategoryRepository } from "@/lib/products/supabase-category-repository";
+import { SupabaseProductRepository } from "@/lib/products/supabase-product-repository";
+import { createClient } from "@/lib/supabase/server";
+
+// Edit a product (T-INV-2). Owners and managers only. A product of another
+// shop, or a made-up id, is "not found" (RLS hides other shops' rows).
+export default async function EditProductPage({
+  params,
+}: PageProps<"/app/products/[id]/edit">) {
+  await requireUser();
+  const membership = await getMyMembership();
+  if (!membership || !can(membership.role, "products.manage"))
+    return <NotAllowed />;
+
+  const { id } = await params;
+  const supabase = await createClient();
+  const shopId = membership.shop.id;
+  const [product, categories] = await Promise.all([
+    new ProductService(new SupabaseProductRepository(supabase)).get(shopId, id),
+    new SupabaseCategoryRepository(supabase).list(shopId),
+  ]);
+  if (!product) notFound();
+
+  const t = await getTranslations("Products.form");
+  return (
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
+      <h1 className="text-2xl font-bold">{t("editTitle")}</h1>
+      <ProductForm
+        product={product}
+        categories={categories}
+        decimals={moneyDecimals(membership.shop.currency)}
+        shopId={membership.shop.id}
+      />
+    </div>
+  );
+}

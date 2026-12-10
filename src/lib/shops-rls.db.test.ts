@@ -150,8 +150,10 @@ describe("no writes yet (later tickets open them one by one)", () => {
     expect(rowsOf(karimRow)).toEqual([{ role: "cashier" }]);
   });
 
-  it("7d. Ahmed cannot rename or delete even his own shop yet (T-ACC-7)", async () => {
-    await asUser(ahmed, "PATCH", `shops?id=eq.${shopA}`, { name: "Renamed" });
+  // Since T-ACC-7 an owner may rename his shop (settings.db.test.ts); a
+  // cashier still may not, and nobody may delete a shop.
+  it("7d. Karim (cashier) cannot rename the shop, and Ahmed cannot delete it", async () => {
+    await asUser(karim, "PATCH", `shops?id=eq.${shopA}`, { name: "Renamed" });
     await asUser(ahmed, "DELETE", `shops?id=eq.${shopA}`);
 
     const shopRow = await asAdmin("GET", `shops?select=name&id=eq.${shopA}`);

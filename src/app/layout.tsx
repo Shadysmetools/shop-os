@@ -17,10 +17,13 @@ const geistMono = Geist_Mono({
 });
 
 // Geist has no Arabic letters. globals.css uses Cairo for anything in Arabic
-// (:lang(ar)) and Geist for the rest. Only the Arabic letters are preloaded.
+// (:lang(ar)) and Geist for the rest. Cairo also loads its Latin letters, so
+// English text and digits inside an Arabic page do not fall back to another font.
 const cairo = Cairo({
   variable: "--font-cairo",
-  subsets: ["arabic"],
+  subsets: ["arabic", "latin"],
+  weight: ["400", "600", "700"],
+  display: "swap",
 });
 
 export async function generateMetadata(): Promise<Metadata> {

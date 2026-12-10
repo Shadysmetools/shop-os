@@ -4,7 +4,7 @@ Real shops depend on this code. These rules keep it safe and keep your work easy
 
 ## 1. Branches
 
-One branch per ticket. Never commit to `main` directly (it is protected).
+One branch per ticket. Never commit to `staging` or `main` directly (`main` is protected).
 
 | Type | Pattern | Example |
 |---|---|---|
@@ -13,10 +13,10 @@ One branch per ticket. Never commit to `main` directly (it is protected).
 | Docs | `docs/<issue>-slug` | `docs/40-restore-runbook` |
 | Chore (deps, CI) | `chore/<issue>-slug` | `chore/12-ci-cache` |
 
-Start from the latest `main`:
+Start from the latest `staging`:
 
 ```bash
-git switch main && git pull
+git switch staging && git pull
 git switch -c feat/24-quick-sale-screen
 ```
 
@@ -38,9 +38,11 @@ staging            →  PR into main (mentor)       →  production
 | Production | https://shop-os-five.vercel.app (the `main` branch) + the `shop-os-prod` database | The mentor promotes `staging` → `main`. Migrations wait for the mentor's approval |
 
 After you merge into `staging`:
-1. Open https://shop-os-staging.vercel.app and test your change with the staging test accounts.
-2. Post a screenshot in the Telegram Shop OS topic.
-3. Move the ticket to **On staging** on the board. The mentor promotes it and moves it to **Done**.
+1. Move the ticket to **Staging** on the board.
+2. Open https://shop-os-staging.vercel.app and test your change with the staging test accounts.
+3. When it works, post a screenshot in the Telegram Shop OS topic and move the ticket to **In review**. The mentor promotes it to `main` and moves it to **Done**.
+
+Board: To do → In progress → Blocked → Staging → In review → Done.
 
 Why: you can merge and see your work live on staging yourself, and production only gets code that was tested on staging first.
 
@@ -68,15 +70,17 @@ Small commits. One idea per commit.
 ## 3. Pull requests
 
 1. Open the PR early as a **draft** if you want feedback.
-2. Fill in the PR template. Put `Closes #<issue>` in the description.
-3. Keep PRs small: one ticket, ideally under 400 changed lines.
-4. CI must be green: lint, typecheck, unit tests, e2e, build (and evals for AI code).
-5. Check the Vercel preview link yourself before asking for review.
-6. Move the ticket to **In review** and request a reviewer.
+2. The base branch is **`staging`**. Fill in the PR template. Put `Closes #<issue>` in the description, or `Part of #<issue>` if the ticket isn't finished.
+3. Keep PRs small: one ticket, ideally under 400 changed lines. A bigger ticket goes in more than one PR (for example database + logic first, screens second); if a PR is still bigger, say why in it.
+4. If the PR touches auth, RLS, migrations or Server Actions, run the security-audit skill on it and put a short **Security audit** summary (findings and fixes) in the PR.
+5. Never put Supabase project refs, keys or database URLs in a PR, issue or comment: the repo is public.
+6. CI must be green: lint, typecheck, unit tests, e2e, build (and evals for AI code). Check the Vercel preview link.
 7. Answer every review comment (fix it or explain). Do not resolve someone else's comment for them.
-8. Squash and merge. Delete the branch.
+8. Squash-merge it into `staging` yourself and delete the branch. Then follow "After you merge into `staging`" in section 1: board **Staging**, test on staging, screenshots and checklist in Telegram, board **In review**.
 
-The board is the [🗂 Board](https://khaled-quest.vercel.app/#board) on your dashboard (agents use `node scripts/board.mjs`, see [docs/board-api.md](docs/board-api.md)). Columns: **To do → In progress → Blocked → In review → Done**. Only the mentor moves a ticket to Done.
+The mentor reviews the `staging` → `main` promotion PR. That is when the tickets' issues close and the mentor moves them to **Done**.
+
+The board is the [🗂 Board](https://khaled-quest.vercel.app/#board) on your dashboard (agents use `node scripts/board.mjs`, see [docs/board-api.md](docs/board-api.md)). Columns: **To do → In progress → Blocked → Staging → In review → Done**. Only the mentor moves a ticket to Done.
 
 ## 4. Daily stand-up
 
@@ -99,9 +103,9 @@ A ticket is done only when **all** of these are true:
 - [ ] New tables have `shop_id` and RLS policies.
 - [ ] Works in Arabic (RTL) and English, and on a phone screen.
 - [ ] CI is green.
-- [ ] The PR has the Vercel **preview link** and a **screenshot** (or short video) of the change.
+- [ ] The PR has the Vercel **preview link**; after the merge, the change is tested on staging and its **screenshots** (or short video) and checklist are in the Telegram "Shop OS" topic.
 - [ ] Docs updated (PRD, ADR, README or CLAUDE.md) if behavior or setup changed.
-- [ ] Reviewed and merged. Ticket in **Done**.
+- [ ] Merged into `staging`, promoted to `main` by the mentor. Ticket in **Done**.
 
 ## 6. Using Claude Code on this repo
 

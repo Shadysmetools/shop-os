@@ -8,7 +8,7 @@
 
 ## Goal
 
-Before we build features, we build the road. At the end of this milestone, any change Khaled makes goes through the same safe path: branch, pull request, CI checks, preview deploy, review, merge, deploy. Nothing reaches real shops without passing these gates.
+Before we build features, we build the road. At the end of this milestone, any change Khaled makes goes through the same safe path: branch, pull request into `staging`, CI checks, preview deploy, merge, test on staging, review, promote to `main`, deploy. Nothing reaches real shops without passing these gates.
 
 There is no customer feature here. But real customers depend on it: a broken deploy at 1pm means a shop cannot sell at lunch time.
 
@@ -55,7 +55,7 @@ Only one thing in this milestone: the migrations folder and the first migration.
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `schema_check` | `id`, `created_at` | A tiny table in migration 0001 to prove migrations run in CI. Remove it in SO-M1. |
+| `schema_check` | `id`, `created_at` | A tiny table in migration 0001 to prove migrations run in CI. Removed in SO-M1 (migration `drop_schema_check`). |
 
 Rule for every later business table: it has `shop_id uuid not null references shops(id)` and RLS enabled. This is written in CLAUDE.md now, before any business table exists.
 
