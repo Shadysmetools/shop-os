@@ -38,6 +38,15 @@ function toServiceResult(result: ProductResult): ProductServiceResult {
     : { ok: false, errors: { [fieldOf[result.error]]: result.error } };
 }
 
+/**
+ * T-INV-7: is this search text a barcode nobody has yet? Only digits, 4 to
+ * 50 of them (50 = the barcode field's limit). Then the list offers
+ * "Create product with this barcode"; typing a name never does.
+ */
+export function looksLikeBarcode(text: string): boolean {
+  return /^[0-9]{4,50}$/.test(text.trim());
+}
+
 export class ProductService {
   constructor(private readonly repo: ProductRepository) {}
 
@@ -47,6 +56,17 @@ export class ProductService {
 
   get(shopId: string, id: string) {
     return this.repo.get(shopId, id);
+  }
+
+  /**
+   * T-INV-7: the product a scan points to, or null. Scanners add a space or
+   * Enter at the end, so the text is trimmed. Reused by the quick sale
+   * screen (SAL-3). Archived products are found too (they still own their
+   * barcode): a sale must check `isActive` and refuse an archived one.
+   */
+  async findByBarcode(shopId: string, text: string) {
+    const barcode = text.trim();
+    return barcode ? this.repo.findByBarcode(shopId, barcode) : null;
   }
 
   /**

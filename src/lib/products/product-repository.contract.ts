@@ -216,6 +216,37 @@ export function productRepositoryContract(
       });
       expect(updated.ok && updated.product.nameEn).toBe("Keep");
     });
+    describe("findByBarcode (T-INV-7)", () => {
+      it("finds the product with exactly this barcode, archived too", async () => {
+        const { repo, shopId } = setup();
+        const barcode = `62${run()}`;
+        const made = await repo.create(shopId, input({ barcode }));
+        if (!made.ok) throw new Error(made.error);
+        await repo.create(shopId, input({ barcode: `${barcode}9` }));
+
+        expect((await repo.findByBarcode(shopId, barcode))?.id).toBe(
+          made.product.id,
+        );
+        // Part of a barcode is not a match.
+        expect(await repo.findByBarcode(shopId, barcode.slice(0, -1))).toBe(
+          null,
+        );
+        await repo.archive(shopId, made.product.id);
+        expect((await repo.findByBarcode(shopId, barcode))?.isActive).toBe(
+          false,
+        );
+      });
+
+      it("never finds another shop's product", async () => {
+        const { shopId, otherShop } = setup();
+        const barcode = `62${run()}`;
+        await otherShop.repo.create(otherShop.shopId, input({ barcode }));
+        expect(await otherShop.repo.findByBarcode(shopId, barcode)).toBe(null);
+        const mine = setup();
+        expect(await mine.repo.findByBarcode(mine.shopId, barcode)).toBe(null);
+      });
+    });
+
     describe("search", () => {
       // Each test makes its own products with a unique word, then searches
       // for that word, so other tests' products never get in the way.

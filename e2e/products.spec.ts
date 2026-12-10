@@ -152,21 +152,21 @@ test("owner: empty state, then search, scan, filter and pages; cashier: no cost"
   ).toBeVisible();
   await expect(page.getByRole("cell", { name: "EGP 150.00" })).toBeVisible();
 
-  // A barcode scanner: the code, a trailing space, then Enter.
-  await search.fill("6291041500213 ");
-  await search.press("Enter");
-  await expect(page).toHaveURL(/q=6291041500213/);
-  await expect(page.getByRole("row")).toHaveCount(2);
-  await expect(
-    page.getByRole("cell", { name: /iPhone 15 case, black/ }),
-  ).toBeVisible();
-
-  // A second scan right after: the box is focused with the old code
+  // A second search right after: the box is focused with the old text
   // selected, so the scanner's typing replaces it (no clearing by hand).
+  await expect(search).toBeFocused();
   await page.keyboard.type("CBL-USBC");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/q=CBL-USBC&/);
   await expect(page.getByRole("cell", { name: /USB-C cable/ })).toBeVisible();
+
+  // A barcode scan (the code, a trailing space, then Enter) opens the
+  // product itself (T-INV-7, e2e/barcode-lookup.spec.ts).
+  await expect(search).toBeFocused();
+  await page.keyboard.type("6291041500213 ");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/app\/products\/[0-9a-f-]{36}$/);
+  await page.goto("/app/products");
 
   // Category filter.
   await search.fill("");

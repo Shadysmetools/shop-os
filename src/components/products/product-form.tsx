@@ -42,8 +42,10 @@ export function ProductForm({
   categories,
   decimals,
   shopId,
+  initialBarcode,
 }: {
   product?: Product; // missing = a new product
+  initialBarcode?: string; // a new product from an unknown scan (T-INV-7)
   categories: Category[];
   decimals: number; // of the shop's currency: 2 for EGP
   shopId: string;
@@ -145,7 +147,7 @@ export function ProductForm({
         dir="ltr"
         autoComplete="off"
         maxLength={50}
-        defaultValue={product?.barcode ?? ""}
+        defaultValue={product?.barcode ?? initialBarcode ?? ""}
         error={err("barcode")}
         hint={t("form.barcodeHint")}
         // A scanner ends with Enter: don't let it submit the whole form.

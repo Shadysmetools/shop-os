@@ -178,6 +178,17 @@ export class SupabaseProductRepository implements ProductRepository {
     return query;
   }
 
+  async findByBarcode(shopId: string, barcode: string) {
+    const { data, error } = await this.supabase
+      .from("products")
+      .select(columns)
+      .eq("shop_id", shopId)
+      .eq("barcode", barcode)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? toProduct(data as Row) : null;
+  }
+
   async get(shopId: string, id: string) {
     if (!uuid.test(id)) return null;
     const { data, error } = await this.supabase

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
 import { FakeProductRepository } from "./fake-product-repository";
-import { ProductService } from "./product-service";
+import { looksLikeBarcode, ProductService } from "./product-service";
 
 // T-INV-1: the service checks the input (same rules as the database), then
 // saves through whichever repository it is given. Here: the in-memory fake,
@@ -230,5 +230,35 @@ describe("ProductService.search: odd characters in the URL", () => {
   it("drops control characters (a NUL would make the database refuse the query)", async () => {
     const found = await service.search(shop, { q: "S-\u00001\u0007" });
     expect(found.query).toBe("S-1");
+  });
+});
+
+describe("ProductService.findByBarcode (T-INV-7)", () => {
+  it("a scan with the scanner's trailing space or Enter still finds it", async () => {
+    await service.add(shop, good);
+    expect(
+      (await service.findByBarcode(shop, " 6291041500213\n"))?.nameEn,
+    ).toBe("iPhone 15 case");
+  });
+
+  it("empty text finds nothing (and doesn't match products with no barcode)", async () => {
+    await service.add(shop, { ...good, barcode: "" });
+    expect(await service.findByBarcode(shop, "  ")).toBe(null);
+  });
+});
+
+describe("looksLikeBarcode", () => {
+  it.each([
+    ["6291041500213", true],
+    [" 12345678 ", true],
+    ["1234", true],
+    ["123", false], // too short to be a code
+    ["1".repeat(51), false], // longer than a barcode may be
+    ["شاحن", false],
+    ["CASE-IP15", false],
+    ["12 34", false],
+    ["", false],
+  ])("%j → %s", (text, expected) => {
+    expect(looksLikeBarcode(text)).toBe(expected);
   });
 });
