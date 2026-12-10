@@ -57,7 +57,12 @@ export default async function ProductsPage({
             <Link href="/app/products/new" className={buttonVariants()}>
               {t("addFirst")}
             </Link>
-            {/* CSV import button: hidden until INV-8 builds it. */}
+            <Link
+              href="/app/products/import"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {t("importCsv")}
+            </Link>
             <Link
               href="/app/products/categories"
               className={buttonVariants({ variant: "outline" })}
@@ -75,7 +80,13 @@ export default async function ProductsPage({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">{t("title")}</h1>
         {canManage && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/app/products/import"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {t("importCsv")}
+            </Link>
             <Link
               href="/app/products/categories"
               className={buttonVariants({ variant: "outline" })}

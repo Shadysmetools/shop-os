@@ -239,7 +239,16 @@
       "categoryNameRequired": "Enter a category name",
       "categoryNameTooLong": "Category name must be 100 characters or less",
       "categoryNameTaken": "You already have a category with this name",
-      "shopChanged": "This page is for another shop: you switched shop in another tab. Reload the page."
+      "shopChanged": "This page is for another shop: you switched shop in another tab. Reload the page.",
+      "salePriceRequired": "Enter a sale price",
+      "salePriceInvalid": "Sale price: enter a price like 12.50 (0 or more, no thousands commas)",
+      "costPriceInvalid": "Cost price: enter a price like 12.50 (0 or more, no thousands commas)",
+      "openingStockInvalid": "Stock: enter a number like 10 or 2.5 (0 or more)",
+      "openingStockWhole": "Stock: pieces and boxes are whole numbers",
+      "skuInFile": "This SKU is on an earlier row of the file",
+      "barcodeInFile": "This barcode is on an earlier row of the file",
+      "skuScientific": "Excel changed this SKU to a number like 6.22E+12. In Excel, format the column as Text and type it again",
+      "barcodeScientific": "Excel changed this barcode to a number like 6.22E+12. In Excel, format the column as Text and type it again"
     },
     "list": {
       "title": "Products",
@@ -267,7 +276,8 @@
       "categories": "Categories",
       "emptyBodyViewer": "The shop owner or a manager adds products here.",
       "quantity": "In stock",
-      "lowBadge": "Running low"
+      "lowBadge": "Running low",
+      "importCsv": "Import from CSV"
     },
     "form": {
       "addTitle": "Add product",
@@ -304,6 +314,47 @@
       "added": "<b>\"{name}\"</b> added.",
       "empty": "No categories yet.",
       "back": "Back to products"
+    },
+    "import": {
+      "title": "Import products",
+      "intro": "Bring in your product list from Excel: save it as CSV, check the preview, then import.",
+      "templateTitle": "1. Start from the template",
+      "templateBody": "Columns: names (at least one), SKU, barcode, unit (piece, box, kg, liter), sale price (required), cost price, minimum stock, stock you have now. Headers can be in Arabic or English.",
+      "templateAr": "Template with Arabic headers",
+      "templateEn": "Template with English headers",
+      "file": "2. Choose your CSV file",
+      "preview": "Preview",
+      "previewing": "Reading the file…",
+      "previewCaption": "The first 20 rows of the file",
+      "summary": "{ready, number} of {total, number} rows are ready. {problems, plural, =0 {No problems.} one {# row has a problem and will be skipped.} other {# rows have problems and will be skipped.}}",
+      "row": "Row",
+      "rowNumber": "Row {line}:",
+      "name": "Name",
+      "sku": "SKU",
+      "salePrice": "Sale price",
+      "openingStock": "Stock",
+      "status": "Check",
+      "ok": "Ready",
+      "problemsTitle": "Rows with problems ({count, number})",
+      "import": "{count, plural, one {Import # product} other {Import # products}}",
+      "importing": "Importing…",
+      "done": "{count, plural, one {Imported # product.} other {Imported # products.}}",
+      "skipped": "{count, plural, one {# row with problems was skipped.} other {# rows with problems were skipped.}}",
+      "viewProducts": "See my products",
+      "errors": {
+        "fileMissing": "Choose a CSV file first.",
+        "fileTooBig": "The file is over 1 MB. Split it into smaller files.",
+        "empty": "The file has no products under the header row.",
+        "missingColumns": "The file needs a name column and a sale price column. Start from the template.",
+        "tooManyRows": "The file has more than 5,000 rows. Split it into smaller files.",
+        "nothingToImport": "No row is ready to import. Fix the rows with problems and preview again.",
+        "changedSincePreview": "Some SKUs or barcodes were used by another product since the preview. Nothing was imported: preview again.",
+        "notAllowed": "Your role can't add products.",
+        "shopChanged": "This page is for another shop: you switched shop in another tab. Reload the page.",
+        "generic": "Something went wrong. Nothing was imported. Try again.",
+        "badQuotes": "A quote mark (\") in the file is never closed, so the rows after it can't be read. Fix it in Excel and save again."
+      },
+      "templateTip": "Tip: in Excel, format the SKU and barcode columns as Text before typing, or long barcodes turn into numbers like 6.22E+12."
     }
   },
   "Stock": {
