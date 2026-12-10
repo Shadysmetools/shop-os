@@ -48,5 +48,16 @@ export function categoryRepositoryContract(
         true,
       );
     });
+
+    it("the same name in other letter case is the same category (T-INV-9)", async () => {
+      const { repo, shopId } = setup();
+      const name = `Chargers ${run()}`;
+      expect((await repo.create(shopId, name)).ok).toBe(true);
+      for (const same of [name.toLowerCase(), name.toUpperCase()])
+        expect(await repo.create(shopId, same)).toEqual({
+          ok: false,
+          error: "nameTaken",
+        });
+    });
   });
 }

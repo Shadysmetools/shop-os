@@ -37,11 +37,12 @@ export class SupabaseCategoryRepository implements CategoryRepository {
       .insert({ shop_id: shopId, name })
       .select("id, shop_id, name")
       .single();
-    // The unique (shop_id, name) index: this shop already has that name.
+    // The unique (shop_id, lower(name)) index: this shop already has that
+    // name, in any letter case (T-INV-9).
     if (
       error?.code === "23505" &&
       `${error.message} ${error.details ?? ""}`.includes(
-        "categories_shop_id_name_key",
+        "categories_shop_id_lower_name_key",
       )
     )
       return { ok: false, error: "nameTaken" };
