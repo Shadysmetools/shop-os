@@ -115,9 +115,15 @@ describe("stock_movements: who may change stock", () => {
     await adjust(ahmed, id, "opening", 7);
     expect((await adjust(mona, id, "adjustment", -7, "lost")).status).toBe(404);
     expect(await onHand(mona, id)).toBe(0);
-    expect(
-      rowsOf(await asUser(mona, "GET", `stock_movements?product_id=eq.${id}`)),
-    ).toEqual([]);
+    // Named columns: created_by_name is not selectable (T-UX-3), so `*`
+    // would be refused for everyone and prove nothing about RLS.
+    const direct = await asUser(
+      mona,
+      "GET",
+      `stock_movements?product_id=eq.${id}&select=id,qty`,
+    );
+    expect(direct.status).toBe(200);
+    expect(rowsOf(direct)).toEqual([]);
     expect(
       (await asUser(mona, "POST", "rpc/stock_history", { p_product_id: id }))
         .body,

@@ -14,7 +14,8 @@ import type { StockMovement } from "@/lib/stock/stock-repository";
 // A product's stock history (T-INV-3, PRD 02 "Product detail"): each
 // change with when, how much, why, the note and who. Newest first.
 // T-UX-3: on a phone each change is a stacked card (nothing clipped, no
-// sideways scrolling); from sm (640px) up, a table.
+// sideways scrolling); from md (768px) up, a table: the same width where
+// the phone tab bar gives way to the top menu.
 export async function StockHistory({
   movements,
   limit,
@@ -49,7 +50,7 @@ export async function StockHistory({
     <div className="flex flex-col gap-2">
       {/* Phone: one card per change. display:none on wider screens, so a
           screen reader only ever meets one of the two. */}
-      <ul aria-label={t("history")} className="flex flex-col gap-2 sm:hidden">
+      <ul aria-label={t("history")} className="flex flex-col gap-2 md:hidden">
         {movements.map((m) => (
           <li
             key={m.id}
@@ -72,7 +73,7 @@ export async function StockHistory({
         ))}
       </ul>
 
-      <div className="hidden sm:block">
+      <div className="hidden md:block">
         <Table aria-label={t("history")}>
           <TableHeader>
             <TableRow>

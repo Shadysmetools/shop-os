@@ -173,3 +173,40 @@ describe("the full name can't be read around stock_history", () => {
     expect(rowsOf(res).length).toBeGreaterThan(0);
   });
 });
+
+describe("edge cases", () => {
+  it("a name with an unusual space (no-break) is still cut to the first name for a cashier", async () => {
+    const nbsp = String.fromCodePoint(0xa0);
+    const nour = await createUser(
+      `names-${run}-nour@example.com`,
+      `Nour${nbsp}Hassan`,
+    );
+    await asAdmin("POST", "shop_members", {
+      shop_id: shopId,
+      user_id: nour.id,
+      role: "manager",
+    });
+    expect((await adjust(nour, 1)).status).toBe(200);
+    const rows = await historyAs(cashier);
+    expect(rows[0].user_name).toBe("Nour");
+    expect(JSON.stringify(rows)).not.toContain("Hassan");
+    await adjust(owner, -1);
+    await asAdmin("DELETE", `shop_members?user_id=eq.${nour.id}`);
+    await deleteUser(nour.id);
+    deleted.push(nour.id);
+  });
+
+  it("a line with no person at all (a system line) is not 'deleted'", async () => {
+    const res = await asAdmin("POST", "stock_movements", {
+      shop_id: shopId,
+      product_id: productId,
+      qty: 1,
+      type: "adjustment",
+      reason: "count",
+    });
+    expect(res.status).toBe(201);
+    const rows = await historyAs(owner);
+    expect(rows[0]).toMatchObject({ user_name: null, user_deleted: false });
+    await adjust(owner, -1);
+  });
+});

@@ -36,7 +36,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
     <>
       <header className="border-b bg-card">
         <Container className="flex items-center justify-between gap-4 py-3">
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 md:flex-nowrap">
             {shop && (
               <ShopLogo
                 name={shop.name}
@@ -44,7 +44,17 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
               />
             )}
             {shop && memberships.length > 1 ? (
-              <ShopSwitcher memberships={memberships} currentId={shop.id} />
+              <>
+                {/* Phone (T-UX-3): a <select> cuts a long name, so the name
+                    is shown whole on its own, the switcher on the next
+                    line. From md up the switcher alone, as before. */}
+                <p className="min-w-0 flex-1 font-semibold break-words md:hidden">
+                  {shop.name}
+                </p>
+                <div className="w-full min-w-0 md:w-auto">
+                  <ShopSwitcher memberships={memberships} currentId={shop.id} />
+                </div>
+              </>
             ) : (
               // On a phone the name gets the whole row and wraps (T-UX-3);
               // from md up it shares the row with the buttons.

@@ -21,8 +21,12 @@ export async function TabBar({
     return {
       href: tab.href,
       text: t(`tabs.${tab.label}`),
+      // Starts with the visible word, so saying "Stock" still matches for
+      // voice control: "Stock, Low stock: 2 products".
       ariaLabel:
-        badge > 0 ? t("nav.lowStockCount", { count: badge }) : undefined,
+        badge > 0
+          ? `${t(`tabs.${tab.label}`)}, ${t("nav.lowStockCount", { count: badge })}`
+          : undefined,
       badge,
     };
   });

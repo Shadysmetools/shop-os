@@ -44,6 +44,11 @@ create trigger stock_movements_name
   for each row execute function private.stock_movement_name();
 
 -- Every column except created_by_name (see 3 above).
+-- WARNING for later migrations: with column grants, a NEW column on
+-- stock_movements is unreadable by logged-in users until you add
+--   grant select (new_column) on public.stock_movements to authenticated;
+-- and `select=*` on this table is refused. The app reads it only through
+-- database functions, so name the columns you need.
 revoke select on public.stock_movements from authenticated;
 grant select (
   id, shop_id, product_id, qty, type, reason, note, ref_type, ref_id,
@@ -75,12 +80,28 @@ as $$
     m.id, m.type, m.reason, m.note, m.qty, m.created_at,
     case
       when private.has_role(m.shop_id, '{owner,manager}') then m.created_by_name
-      else nullif(split_part(btrim(m.created_by_name), ' ', 1), '')
+      -- First word, splitting on ANY space: ordinary, tab, no-break
+      -- (chr 160), zero-width (8203), ideographic (12288). A name typed
+      -- with an unusual space must not reach a cashier whole.
+      else nullif(
+        (regexp_split_to_array(
+          btrim(regexp_replace(
+            m.created_by_name,
+            '[[:space:]' || chr(160) || chr(8203) || chr(12288) || ']+',
+            ' ',
+            'g'
+          )),
+          ' '
+        ))[1],
+        ''
+      )
     end,
     case
       when private.has_role(m.shop_id, '{owner,manager}') then u.email::text
     end,
-    m.created_by is null
+    -- Deleted = there WAS a person (the copied name) whose account is gone.
+    -- A line with no person at all (a system line) is not "deleted".
+    m.created_by is null and m.created_by_name is not null
   from public.stock_movements m
   left join auth.users u on u.id = m.created_by
   where m.shop_id = (select shop_id from public.products where id = p_product_id)

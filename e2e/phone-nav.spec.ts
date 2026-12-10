@@ -252,3 +252,58 @@ test("desktop keeps the top menu and the header buttons; no tab bar", async ({
     0,
   );
 });
+
+test("two shops on a phone: the open shop's long name is shown whole", async ({
+  browser,
+}) => {
+  const id = crypto.randomUUID().slice(0, 8);
+  const longName = `Al Amal Mobiles and Accessories Downtown ${id}`;
+  const { ownerEmail } = await makeShop(id, longName);
+  const owner = rowsOf(
+    await asAdmin(
+      "GET",
+      `shops?select=id&name=eq.${encodeURIComponent(longName)}`,
+    ),
+  );
+  expect(owner).toHaveLength(1);
+  // A second shop for the same owner.
+  const [second] = rowsOf(
+    await asAdmin("POST", "shops", { name: `Second ${id}` }),
+  );
+  const ownerId = rowsOf(
+    await asAdmin(
+      "GET",
+      `shop_members?select=user_id&shop_id=eq.${owner[0].id}&role=eq.owner`,
+    ),
+  )[0].user_id;
+  await asAdmin("POST", "shop_members", {
+    shop_id: second.id,
+    user_id: ownerId,
+    role: "owner",
+  });
+
+  const page = await newPhonePage(browser);
+  const setLocale = (value: string) =>
+    page.context().addCookies([{ name: "NEXT_LOCALE", value, url: origin }]);
+  await setLocale("en");
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(ownerEmail);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  // 2+ shops: choose one first (T-ACC-15).
+  await page.getByRole("button", { name: new RegExp(longName) }).click();
+  await expect(page).toHaveURL(/\/app$/);
+
+  const name = page.getByRole("banner").locator("p", { hasText: longName });
+  await expect(name).toBeVisible();
+  expect(
+    await name.evaluate(
+      (el) =>
+        el.scrollWidth <= el.clientWidth &&
+        getComputedStyle(el).textOverflow !== "ellipsis",
+    ),
+  ).toBe(true);
+  // The switcher is still there to change shop.
+  await expect(page.getByRole("banner").getByRole("combobox")).toBeVisible();
+  await expectNoSidewaysScroll(page);
+});
