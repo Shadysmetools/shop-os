@@ -194,6 +194,13 @@ test("owner: empty state, then search, scan, filter and pages; cashier: no cost"
   await logIn(cashierPage, cashier.user!.email);
   await cashierPage.goto("/app/products?q=CASE-IP15");
   await expect(
+    cashierPage
+      .getByRole("main")
+      .getByRole("listitem")
+      .filter({ hasText: "EGP 150.00" }),
+  ).toBeVisible(); // phone: a card
+  await cashierPage.setViewportSize({ width: 1280, height: 800 }); // md up: table
+  await expect(
     cashierPage.getByRole("cell", { name: "EGP 150.00" }),
   ).toBeVisible();
   await expect(

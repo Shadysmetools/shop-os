@@ -67,10 +67,13 @@ test("owner adds a product, sees SKU taken and the below-cost warning, then edit
   await expect(page.getByText("Margin: 46.7%")).toBeVisible();
   await page.getByRole("button", { name: "Save product" }).click();
   await expect(page).toHaveURL(/\/app\/products$/);
-  await expect(
-    page.getByRole("cell", { name: /iPhone 15 case black/ }),
-  ).toBeVisible();
-  await expect(page.getByRole("cell", { name: "EGP 150.00" })).toBeVisible();
+  // Phone viewport: the product is a card.
+  const card = page
+    .getByRole("main")
+    .getByRole("listitem")
+    .filter({ hasText: /iPhone 15 case black/ });
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("EGP 150.00");
 
   // Same SKU again: "SKU already used", and what I typed is still there.
   await page.getByRole("link", { name: "Add product" }).click();
