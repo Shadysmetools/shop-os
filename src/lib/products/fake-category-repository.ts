@@ -17,8 +17,11 @@ export class FakeCategoryRepository implements CategoryRepository {
   }
 
   async create(shopId: string, name: string): Promise<CategoryResult> {
-    if (this.categories.some((c) => c.shopId === shopId && c.name === name))
-      return { ok: false, error: "nameTaken" };
+    // Like the database's unique (shop_id, lower(name)) (T-INV-9).
+    const taken = this.categories.some(
+      (c) => c.shopId === shopId && c.name.toLowerCase() === name.toLowerCase(),
+    );
+    if (taken) return { ok: false, error: "nameTaken" };
     const category = { id: crypto.randomUUID(), shopId, name };
     this.categories.push(category);
     return { ok: true, category: { ...category } };

@@ -84,6 +84,8 @@ export function stockRepositoryContract(
         qty: 20,
       });
       expect(Date.parse(history[0].createdAt)).not.toBeNaN();
+      // T-UX-3: the person who did it still has an account.
+      expect(history.map((h) => h.userDeleted)).toEqual([false, false]);
     });
 
     it("never below zero: nothing is written", async () => {

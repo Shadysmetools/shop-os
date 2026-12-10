@@ -1,10 +1,19 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Cairo, Geist, Geist_Mono } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { directionOf, type Locale } from "@/i18n/config";
 import "./globals.css";
+
+// T-UX-4: when the phone keyboard opens, shrink the page (Android Chrome),
+// so bars stuck to the bottom (the Save bar) sit above the keyboard
+// instead of behind it.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  interactiveWidget: "resizes-content",
+};
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

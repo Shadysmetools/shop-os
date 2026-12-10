@@ -174,4 +174,55 @@
     --font-app: var(--font-cairo);
     font-family: var(--font-app);
   }
+
+  /* T-UX-4: the phone tab bar's height (TabBar), for things that sit just
+     above it, like the sticky Save bar. 0 from md up (no tab bar there). */
+  /* Tied to TabLinks (min-h-14 + its 1px border, one line of text). */
+  :root {
+    --tabbar-h: calc(3.5rem + 1px);
+  }
+  /* A field moved into view (focus, Tab) never ends up under the bars. */
+  html {
+    scroll-padding-bottom: calc(
+      var(--tabbar-h) + 5rem + env(safe-area-inset-bottom)
+    );
+  }
+  @media (min-width: 48rem) {
+    :root {
+      --tabbar-h: 0rem;
+    }
+  }
+  /* While typing (a field that opens the keyboard: not radios,
+     checkboxes or file pickers), the tab bar steps aside, so the Save bar
+     sits right above the keyboard. Pure CSS: works before the page is
+     ready. One :has() rule sets the switches; the bars read them.
+     Leaving a field (tapping Save) puts things back only after 0.3 s, or
+     the Save bar would jump in the middle of the tap and the tap would
+     miss it; entering a field moves things at once. */
+  :root:has(
+    main
+      :is(
+        textarea,
+        input:not(
+          [type="radio"],
+          [type="checkbox"],
+          [type="file"],
+          [type="range"],
+          [type="button"],
+          [type="submit"],
+          [type="color"]
+        )
+      ):focus
+  ) {
+    --tabbar-h: 0rem;
+    --tabbar-visibility: hidden;
+    --bars-delay: 0s;
+  }
+  [data-tabbar] {
+    visibility: var(--tabbar-visibility, visible);
+    transition: visibility 0s var(--bars-delay, 0.3s);
+  }
+  [data-savebar] {
+    transition: bottom 0s var(--bars-delay, 0.3s);
+  }
 }

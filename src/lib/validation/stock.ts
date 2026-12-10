@@ -17,7 +17,9 @@ export const stockFormSchema = z
   .object({
     reason: z.enum(stockFormReasons, { error: "reasonRequired" }),
     // Only a stock count can go either way; see readStockForm.
-    direction: z.enum(["add", "remove"]).optional(),
+    direction: z
+      .enum(["add", "remove"], { error: "directionRequired" })
+      .optional(),
     // Always typed as a positive number; the reason gives the sign.
     qty: z
       .number({ error: "qtyInvalid" })
@@ -36,4 +38,24 @@ export const stockFormSchema = z
   .refine((form) => form.reason !== "count" || form.direction !== undefined, {
     error: "directionRequired",
     path: ["direction"],
-  });
+  })
+  // T-UX-4: the form asks "add or remove" first, then offers the reasons
+  // that fit. A reason that doesn't fit is refused here too (anyone can
+  // send the form by hand). Without a direction (a page opened before
+  // T-UX-4) the reason still gives it, as before.
+  .refine(
+    (form) =>
+      form.direction === undefined ||
+      reasonsForDirection[form.direction].includes(form.reason),
+    { error: "reasonDirection", path: ["reason"] },
+  );
+
+/** Which reasons fit each direction (opening only adds, damaged and lost
+ *  only take out, a stock count goes either way). */
+export const reasonsForDirection: Record<
+  "add" | "remove",
+  readonly StockFormReason[]
+> = {
+  add: ["opening", "count"],
+  remove: ["count", "damaged", "lost"],
+};

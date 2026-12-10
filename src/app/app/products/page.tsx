@@ -1,5 +1,6 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { NotAllowed } from "@/components/app/not-allowed";
 import { ProductFilters } from "@/components/products/product-filters";
@@ -8,11 +9,15 @@ import { ProductTable } from "@/components/products/product-table";
 import { buttonVariants } from "@/components/ui/button";
 import { getMyMembership, requireUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
-import { ProductService } from "@/lib/products/product-service";
+import {
+  looksLikeBarcode,
+  ProductService,
+} from "@/lib/products/product-service";
 import { SupabaseCategoryRepository } from "@/lib/products/supabase-category-repository";
 import { SupabaseProductRepository } from "@/lib/products/supabase-product-repository";
 import { SupabaseStockRepository } from "@/lib/stock/supabase-stock-repository";
 import { createClient } from "@/lib/supabase/server";
+import { productSearchSchema } from "@/lib/validation/products";
 
 // Products list (T-INV-2, PRD 02 "Products list"). Every role may look;
 // only owners and managers add products. Search,
@@ -33,8 +38,16 @@ export default async function ProductsPage({
 
   const supabase = await createClient();
   const service = new ProductService(new SupabaseProductRepository(supabase));
+  const params = await searchParams;
+
+  // T-INV-7: a scanned (or typed) barcode opens its product. A redirect
+  // isn't kept in the history, so Back goes to the list, not to the scan.
+  const { q } = productSearchSchema.parse(params);
+  const scanned = q ? await service.findByBarcode(shop.id, q) : null;
+  if (scanned) redirect(`/app/products/${scanned.id}`);
+
   const [result, categories] = await Promise.all([
-    service.search(shop.id, await searchParams),
+    service.search(shop.id, params),
     new SupabaseCategoryRepository(supabase).list(shop.id),
   ]);
   // On hand for this page's products: one query, no N+1.
@@ -106,7 +119,22 @@ export default async function ProductsPage({
         categories={categories}
       />
 
-      {result.items.length === 0 ? (
+      {result.items.length === 0 && looksLikeBarcode(result.query) ? (
+        // An unknown barcode: offer to create the product (T-INV-7).
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-muted-foreground">
+            {t("noBarcode", { barcode: result.query })}
+          </p>
+          {canManage && (
+            <Link
+              href={`/app/products/new?barcode=${encodeURIComponent(result.query)}`}
+              className={buttonVariants()}
+            >
+              {t("createWithBarcode")}
+            </Link>
+          )}
+        </div>
+      ) : result.items.length === 0 ? (
         <p className="text-muted-foreground">
           {t("noMatches")}{" "}
           <Link href="/app/products" className="underline underline-offset-4">

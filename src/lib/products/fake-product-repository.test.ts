@@ -15,4 +15,5 @@ productRepositoryContract("fake", () => ({
   shopId: "shop-a",
   categoryId: "cat-a",
   otherShop: { repo: fake, shopId: "shop-b", categoryId: "cat-b" },
+  onHand: async (productId) => fake.openingStockOf(productId),
 }));

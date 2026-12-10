@@ -30,12 +30,23 @@ const fieldOf: Record<ProductError, string> = {
   barcodeTaken: "barcode",
   categoryNotFound: "categoryId",
   notFound: "form",
+  openingInvalid: "openingStock",
+  openingWholeUnits: "openingStock",
 };
 
 function toServiceResult(result: ProductResult): ProductServiceResult {
   return result.ok
     ? result
     : { ok: false, errors: { [fieldOf[result.error]]: result.error } };
+}
+
+/**
+ * T-INV-7: is this search text a barcode nobody has yet? Only digits, 4 to
+ * 50 of them (50 = the barcode field's limit). Then the list offers
+ * "Create product with this barcode"; typing a name never does.
+ */
+export function looksLikeBarcode(text: string): boolean {
+  return /^[0-9]{4,50}$/.test(text.trim());
 }
 
 export class ProductService {
@@ -47,6 +58,17 @@ export class ProductService {
 
   get(shopId: string, id: string) {
     return this.repo.get(shopId, id);
+  }
+
+  /**
+   * T-INV-7: the product a scan points to, or null. Scanners add a space or
+   * Enter at the end, so the text is trimmed. Reused by the quick sale
+   * screen (SAL-3). Archived products are found too (they still own their
+   * barcode): a sale must check `isActive` and refuse an archived one.
+   */
+  async findByBarcode(shopId: string, text: string) {
+    const barcode = text.trim();
+    return barcode ? this.repo.findByBarcode(shopId, barcode) : null;
   }
 
   /**
@@ -71,10 +93,17 @@ export class ProductService {
     };
   }
 
-  async add(shopId: string, raw: unknown): Promise<ProductServiceResult> {
+  /** T-UX-4: openingStock > 0 is saved with the product, in one step. */
+  async add(
+    shopId: string,
+    raw: unknown,
+    openingStock = 0,
+  ): Promise<ProductServiceResult> {
     const parsed = productInputSchema.safeParse(raw);
     if (!parsed.success) return { ok: false, errors: fieldErrors(parsed) };
-    return toServiceResult(await this.repo.create(shopId, parsed.data));
+    return toServiceResult(
+      await this.repo.create(shopId, parsed.data, openingStock),
+    );
   }
 
   /** Changes only the fields given; the result must still be a valid product. */

@@ -115,9 +115,15 @@ describe("stock_movements: who may change stock", () => {
     await adjust(ahmed, id, "opening", 7);
     expect((await adjust(mona, id, "adjustment", -7, "lost")).status).toBe(404);
     expect(await onHand(mona, id)).toBe(0);
-    expect(
-      rowsOf(await asUser(mona, "GET", `stock_movements?product_id=eq.${id}`)),
-    ).toEqual([]);
+    // Named columns: created_by_name is not selectable (T-UX-3), so `*`
+    // would be refused for everyone and prove nothing about RLS.
+    const direct = await asUser(
+      mona,
+      "GET",
+      `stock_movements?product_id=eq.${id}&select=id,qty`,
+    );
+    expect(direct.status).toBe(200);
+    expect(rowsOf(direct)).toEqual([]);
     expect(
       (await asUser(mona, "POST", "rpc/stock_history", { p_product_id: id }))
         .body,
@@ -193,9 +199,11 @@ describe("stock_movements: the rules", () => {
     const id = await newProduct(shopA);
     await adjust(ahmed, id, "opening", 20);
     await adjust(hoda, id, "adjustment", -3, "damaged");
-    const history = (
-      await asUser(karim, "POST", "rpc/stock_history", { p_product_id: id })
-    ).body as Record<string, unknown>[];
+    const history =
+      // The owner: a cashier sees first names only, no emails (T-UX-3,
+      // history-names.db.test.ts).
+      (await asUser(ahmed, "POST", "rpc/stock_history", { p_product_id: id }))
+        .body as Record<string, unknown>[];
     expect(history.map((h) => [h.type, h.reason, Number(h.qty)])).toEqual([
       ["adjustment", "damaged", -3],
       ["opening", null, 20],

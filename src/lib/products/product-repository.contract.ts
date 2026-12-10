@@ -11,6 +11,8 @@ export type ContractSetup = {
   shopId: string;
   categoryId: string; // a category of shopId
   otherShop: { repo: ProductRepository; shopId: string; categoryId: string };
+  /** On hand of a product of shopId (T-UX-4: the opening quantity). */
+  onHand: (productId: string) => Promise<number>;
 };
 
 export function productRepositoryContract(
@@ -51,6 +53,53 @@ export function productRepositoryContract(
       });
       expect(await repo.get(shopId, created.product.id)).toEqual(
         created.product,
+      );
+    });
+
+    describe("create with an opening quantity (T-UX-4)", () => {
+      it("the opening quantity is the product's stock, in the same step", async () => {
+        const { repo, shopId, onHand } = setup();
+        const created = await repo.create(shopId, input(), 12);
+        if (!created.ok) throw new Error(created.error);
+        expect(await onHand(created.product.id)).toBe(12);
+      });
+
+      it("kg can have up to 3 decimals", async () => {
+        const { repo, shopId, onHand } = setup();
+        const created = await repo.create(shopId, input({ unit: "kg" }), 2.5);
+        if (!created.ok) throw new Error(created.error);
+        expect(await onHand(created.product.id)).toBe(2.5);
+      });
+
+      it("0 or nothing: no stock line, on hand 0", async () => {
+        const { repo, shopId, onHand } = setup();
+        for (const opening of [0, undefined]) {
+          const created = await repo.create(shopId, input(), opening);
+          if (!created.ok) throw new Error(created.error);
+          expect(await onHand(created.product.id)).toBe(0);
+        }
+      });
+
+      it.each([
+        [2.5, "piece", "openingWholeUnits"],
+        [-3, "piece", "openingInvalid"],
+        [1.2345, "kg", "openingInvalid"],
+      ] as const)(
+        "a refused opening quantity (%s %s) creates nothing at all",
+        async (opening, unit, error) => {
+          const { repo, shopId } = setup();
+          const sku = `OPEN-${run()}`;
+          expect(
+            await repo.create(shopId, input({ sku, unit }), opening),
+          ).toEqual({ ok: false, error });
+          // Not half-saved: the product isn't there either.
+          const found = await repo.search(shopId, {
+            query: sku,
+            page: 1,
+            pageSize: 10,
+          });
+          expect(found.items).toEqual([]);
+        },
       );
     });
 
@@ -216,6 +265,37 @@ export function productRepositoryContract(
       });
       expect(updated.ok && updated.product.nameEn).toBe("Keep");
     });
+    describe("findByBarcode (T-INV-7)", () => {
+      it("finds the product with exactly this barcode, archived too", async () => {
+        const { repo, shopId } = setup();
+        const barcode = `62${run()}`;
+        const made = await repo.create(shopId, input({ barcode }));
+        if (!made.ok) throw new Error(made.error);
+        await repo.create(shopId, input({ barcode: `${barcode}9` }));
+
+        expect((await repo.findByBarcode(shopId, barcode))?.id).toBe(
+          made.product.id,
+        );
+        // Part of a barcode is not a match.
+        expect(await repo.findByBarcode(shopId, barcode.slice(0, -1))).toBe(
+          null,
+        );
+        await repo.archive(shopId, made.product.id);
+        expect((await repo.findByBarcode(shopId, barcode))?.isActive).toBe(
+          false,
+        );
+      });
+
+      it("never finds another shop's product", async () => {
+        const { shopId, otherShop } = setup();
+        const barcode = `62${run()}`;
+        await otherShop.repo.create(otherShop.shopId, input({ barcode }));
+        expect(await otherShop.repo.findByBarcode(shopId, barcode)).toBe(null);
+        const mine = setup();
+        expect(await mine.repo.findByBarcode(mine.shopId, barcode)).toBe(null);
+      });
+    });
+
     describe("search", () => {
       // Each test makes its own products with a unique word, then searches
       // for that word, so other tests' products never get in the way.
@@ -244,6 +324,41 @@ export function productRepositoryContract(
           query: `شاحن ${word}`,
         });
         expect(arabic.items.map((p) => p.id)).toEqual([ids[1]]);
+      });
+
+      it("Arabic is found however it's typed: أ/إ/آ, ى, ة, tashkeel (T-INV-9)", async () => {
+        const { repo, shopId } = setup();
+        const word = run();
+        const made = await repo.create(
+          shopId,
+          input({ nameAr: `شاحن أيفون ${word}`, nameEn: null }),
+        );
+        const other = await repo.create(
+          shopId,
+          input({ nameAr: `عُلْبَة إسورة مستشفى ${word}`, nameEn: null }),
+        );
+        if (!made.ok || !other.ok) throw new Error("not made");
+
+        for (const typed of ["ايفون", "شاحن ايفون", "شاحن أيفون"]) {
+          const found = await repo.search(shopId, {
+            ...page,
+            query: `${typed} ${word}`,
+          });
+          expect(
+            found.items.map((p) => p.id),
+            typed,
+          ).toEqual([made.product.id]);
+        }
+        for (const typed of ["علبه", "اسوره", "مستشفي"]) {
+          const found = await repo.search(shopId, {
+            ...page,
+            query: `${typed}`,
+          });
+          expect(
+            found.items.map((p) => p.id),
+            typed,
+          ).toContain(other.product.id);
+        }
       });
 
       it("filters by category, and leaves out archived products", async () => {

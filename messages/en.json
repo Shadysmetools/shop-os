@@ -70,8 +70,14 @@
       "codeWrong": "This code is wrong or expired",
       "tooManyTries": "Too many tries. Wait a few minutes, then try again.",
       "tooManyCodes": "Wait a minute before asking for a new code",
-      "generic": "Something went wrong. Please try again."
-    }
+      "generic": "Something went wrong. Please try again.",
+      "oauthCancelled": "Google sign-in was cancelled. Try again, or use your email.",
+      "oauthFailed": "Signing in with Google didn't work. Please try again."
+    },
+    "continueWith": {
+      "google": "Continue with Google"
+    },
+    "orEmail": "or with your email"
   },
   "App": {
     "logOut": "Log out",
@@ -102,6 +108,16 @@
     "switcher": {
       "label": "Shop",
       "open": "Open"
+    },
+    "tabs": {
+      "home": "Home",
+      "products": "Products",
+      "stock": "Stock",
+      "more": "More"
+    },
+    "morePage": {
+      "title": "More",
+      "language": "Language"
     }
   },
   "Dashboard": {
@@ -248,7 +264,9 @@
       "skuInFile": "This SKU is on an earlier row of the file",
       "barcodeInFile": "This barcode is on an earlier row of the file",
       "skuScientific": "Excel changed this SKU to a number like 6.22E+12. In Excel, format the column as Text and type it again",
-      "barcodeScientific": "Excel changed this barcode to a number like 6.22E+12. In Excel, format the column as Text and type it again"
+      "barcodeScientific": "Excel changed this barcode to a number like 6.22E+12. In Excel, format the column as Text and type it again",
+      "openingInvalid": "Enter the quantity you have now, 0 or more",
+      "openingWholeUnits": "Pieces and boxes are whole numbers"
     },
     "list": {
       "title": "Products",
@@ -277,7 +295,9 @@
       "emptyBodyViewer": "The shop owner or a manager adds products here.",
       "quantity": "In stock",
       "lowBadge": "Running low",
-      "importCsv": "Import from CSV"
+      "importCsv": "Import from CSV",
+      "noBarcode": "No product has the barcode {barcode}.",
+      "createWithBarcode": "Create product with this barcode"
     },
     "form": {
       "addTitle": "Add product",
@@ -304,7 +324,11 @@
       "margin": "Margin: <n>{percent}%</n>",
       "belowCost": "The sale price is lower than the cost. You can still save.",
       "save": "Save product",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "name": "Product name",
+      "openingStock": "Quantity you have now",
+      "openingStockHint": "Leave it empty if you have none yet.",
+      "moreDetails": "More details"
     },
     "categories": {
       "title": "Categories",
@@ -388,11 +412,10 @@
     "adjust": {
       "title": "Adjust stock",
       "reason": "Reason",
-      "reasonPick": "Choose a reason",
       "opening": "Opening stock",
-      "count": "Stock count (fix the number)",
-      "damaged": "Damaged (takes stock out)",
-      "lost": "Lost (takes stock out)",
+      "count": "Stock count",
+      "damaged": "Damaged",
+      "lost": "Lost",
       "direction": "Add or remove",
       "add": "Add",
       "remove": "Remove",
@@ -411,8 +434,10 @@
       "openingExists": "This product already has stock. Use a stock count instead.",
       "notFound": "This product isn't in your shop",
       "notAllowed": "Only the owner or a manager can change stock.",
-      "generic": "Something went wrong. Nothing was saved. Try again."
-    }
+      "generic": "Something went wrong. Nothing was saved. Try again.",
+      "reasonDirection": "That reason doesn't go with this choice. Pick one of the reasons shown."
+    },
+    "someone": "Someone in the shop"
   },
   "LowStock": {
     "title": "Low stock",
@@ -424,5 +449,10 @@
     "onHand": "On hand",
     "minStock": "Minimum",
     "since": "Low since"
+  },
+  "Welcome": {
+    "title": "Name your shop",
+    "subtitle": "One last step: what's your shop called? You can change it later in Settings.",
+    "invited": "Invited to work in someone else's shop? Don't create one: open the invite link in your email."
   }
 }
