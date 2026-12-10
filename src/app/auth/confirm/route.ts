@@ -53,8 +53,14 @@ export async function GET(request: NextRequest) {
   }
   // Expired or already used link. A reset link goes back to "Forgot
   // password" with a message, so the user can ask for a new one (T-ACC-8).
-  // Any other link: log in normally instead.
+  // An invite email's link goes to the invite page, which offers a fresh
+  // email while the invite is still valid (T-ACC-16). Any other link: log
+  // in normally instead.
   const fallback =
-    type === "recovery" ? "/forgot-password?error=linkExpired" : "/login";
+    type === "recovery"
+      ? "/forgot-password?error=linkExpired"
+      : /^\/invite\/[\w-]+$/.test(next)
+        ? `${next}?link=expired`
+        : "/login";
   return NextResponse.redirect(new URL(fallback, request.url));
 }

@@ -182,6 +182,8 @@ test("the backup link in the email also confirms, and the code screen is done", 
 
   // Logged out later: /app asks for the login, not a code.
   await page.getByRole("button", { name: "Log out" }).click();
+  // Let the log-out finish before opening /app again.
+  await expect(page).toHaveURL(/\/login$/);
   await page.goto("/app");
   await expect(page).toHaveURL(/\/login$/);
 });

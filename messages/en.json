@@ -137,7 +137,9 @@
       "notAllowed": "Only the shop owner can invite staff.",
       "emailFailed": "The email couldn't be sent. Try again in a minute.",
       "generic": "Something went wrong. Please try again.",
-      "shopChanged": "This page is for another shop: you switched shop in another tab. Reload the page."
+      "shopChanged": "This page is for another shop: you switched shop in another tab. Reload the page.",
+      "dailyLimit": "You've sent 20 invites today. You can send more tomorrow.",
+      "notFound": "This invite is gone. Reload the page."
     },
     "members": {
       "title": "Members",
@@ -156,7 +158,10 @@
         "generic": "Something went wrong. Try again."
       },
       "worksAs": "Works as"
-    }
+    },
+    "resend": "Send again",
+    "expired": "Expired",
+    "resent": "Sent again to {email}."
   },
   "Invite": {
     "title": "You're invited",
@@ -171,6 +176,17 @@
       "notFound": "This invite link isn't valid.",
       "alreadyMember": "You're already a member of this shop.",
       "generic": "Something went wrong. Please try again."
+    },
+    "linkExpired": "The link in your email is too old (it works for 10 minutes). The invite is still waiting: get a fresh link.",
+    "freshLinkIntro": "Get a link by email to log in and join.",
+    "sendFreshLink": "Send me a fresh link",
+    "freshLinkSent": "Done: check the invited email's inbox for a fresh link.",
+    "freshLinkErrors": {
+      "notFound": "This invite has been used, cancelled or has expired. Ask the owner for a new one.",
+      "emailFailed": "The email couldn't be sent. Try again in a minute.",
+      "generic": "Something went wrong. Please try again.",
+      "tooSoon": "A link was just sent. Wait a minute, then try again.",
+      "tooMany": "Too many emails for this invite. Ask the owner to send it again."
     }
   },
   "Settings": {

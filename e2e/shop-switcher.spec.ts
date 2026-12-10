@@ -95,7 +95,11 @@ test("two shops: choose, switch, and see only the open shop's data", async ({
 
   // Switch to Beta in the header: only Beta's data, everywhere.
   await switcher.selectOption(shopB);
-  await page.getByRole("button", { name: "Open" }).click();
+  // Wait for the switch itself (the POST), not just the picker's value.
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "POST"),
+    page.getByRole("button", { name: "Open" }).click(),
+  ]);
   await expect(page).toHaveURL(/\/app$/);
   await expect(switcher).toHaveValue(shopB);
   await page.goto("/app/products");
@@ -121,7 +125,10 @@ test("two shops: choose, switch, and see only the open shop's data", async ({
   await page.goto("/app/settings");
   await expect(page.getByLabel("Shop name")).toHaveValue(nameB);
   await again.getByLabel("Shop", { exact: true }).selectOption(shopA);
-  await again.getByRole("button", { name: "Open" }).click();
+  await Promise.all([
+    again.waitForResponse((r) => r.request().method() === "POST"),
+    again.getByRole("button", { name: "Open" }).click(),
+  ]);
   await expect(again.getByLabel("Shop", { exact: true })).toHaveValue(shopA);
   await page.getByLabel("Shop name").fill("Renamed in a stale tab");
   await page.getByRole("button", { name: "Save", exact: true }).click();

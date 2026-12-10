@@ -119,3 +119,26 @@ describe("/auth/confirm and T-ACC-13: sign-up links (type=signup)", () => {
     expect(where(res)).toBe("/invite/abc");
   });
 });
+
+// T-ACC-16: the login part of an invite email lasts 10 minutes, the invite 7
+// days. An old link goes to the invite page, which offers a fresh email.
+describe("/auth/confirm: an old invite link", () => {
+  it.each(["email", "signup"])(
+    "type=%s going to an invite: the invite page, marked expired",
+    async (type) => {
+      verifyOtp.mockResolvedValue({ error: { code: "otp_expired" } });
+      const res = await GET(
+        link(`token_hash=t&type=${type}&next=/invite/abc_DEF-123`),
+      );
+      const to = new URL(res.headers.get("location")!);
+      expect(to.pathname).toBe("/invite/abc_DEF-123");
+      expect(to.searchParams.get("link")).toBe("expired");
+    },
+  );
+
+  it("any other old link: log in, as before", async () => {
+    verifyOtp.mockResolvedValue({ error: { code: "otp_expired" } });
+    const res = await GET(link("token_hash=t&type=email&next=/app"));
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/login");
+  });
+});

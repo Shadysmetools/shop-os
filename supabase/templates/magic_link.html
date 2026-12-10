@@ -1,16 +1,23 @@
-<!-- Supabase Auth "magic link" email (T-ACC-6). Used for staff invites: the
-     link logs the invitee in on THIS device (token_hash + /auth/confirm,
-     Supabase's server-side pattern), then opens the invite page.
+<!-- Supabase Auth "magic link" email (T-ACC-6, T-ACC-16). Used ONLY for
+     staff invites to someone who already has an account. It says who
+     invited them, to which shop, as what: Supabase fills .Data.invite_* from
+     the invitee's account, which invite_email() writes just before sending
+     (shop names arrive without < > & " ').
+     The link logs the invitee in on THIS device (token_hash +
+     /auth/confirm), then opens the invite page. It works for 10 minutes; the
+     invite for 7 days: an older link offers a fresh one.
      Local: supabase/config.toml. Hosted: paste into Authentication →
      Emails → Magic link, for both projects. -->
 <div dir="rtl" lang="ar">
   <h2>Shop OS</h2>
-  <p>اضغط على الرابط ده عشان تدخل Shop OS وتنضم للمحل.</p>
+  <p><strong>{{ .Data.invite_by }}</strong> بيدعوك تشتغل في <strong>{{ .Data.invite_shop }}</strong> كـ <strong>{{ .Data.invite_role_ar }}</strong>.</p>
+  <p>اضغط على الرابط عشان تدخل وتنضم. الرابط شغال 10 دقايق؛ لو قدم، هتقدر تطلب رابط جديد.</p>
 </div>
 <div dir="ltr" lang="en">
-  <p>Use the link below to log in to Shop OS and join the shop.</p>
+  <p><strong>{{ .Data.invite_by }}</strong> invited you to <strong>{{ .Data.invite_shop }}</strong> as <strong>{{ .Data.invite_role_en }}</strong>.</p>
+  <p>Use the link to log in and join. It works for 10 minutes; if it's older, you can ask for a fresh one.</p>
 </div>
 <p>
-  <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next={{ .RedirectTo }}">دخول / Log in</a>
+  <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next={{ .RedirectTo }}">انضم / Join the shop</a>
 </p>
-<p>لو مش انت اللي طلبت ده، تجاهل الرسالة. / If you didn't expect this, ignore this email.</p>
+<p>لو مش مستني الدعوة دي، تجاهل الرسالة. / If you didn't expect this, ignore this email.</p>

@@ -241,3 +241,17 @@ export async function verifyEmailSession(
     (res.body as { access_token?: string } | null)?.access_token ?? null;
   return { status: res.status, token };
 }
+
+/** A user's account details (user_metadata), read with the secret key. */
+export async function userMetadataOf(
+  id: string,
+): Promise<Record<string, unknown>> {
+  const res = await call(`/auth/v1/admin/users/${id}`, {
+    method: "GET",
+    headers: headers(secretKey),
+  });
+  return (
+    (res.body as { user_metadata?: Record<string, unknown> }).user_metadata ??
+    {}
+  );
+}

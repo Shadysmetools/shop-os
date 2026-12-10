@@ -175,9 +175,11 @@ Shop OS sends three kinds of email, all through Supabase Auth:
 
 | Email | When | Template (kept in the repo) |
 |---|---|---|
-| Confirm signup | A new owner signs up: a 6-digit code to type on `/verify-email` (T-ACC-12), plus a backup link. Also sent when an invite goes to a brand-new email | `supabase/templates/confirmation.html` |
-| Magic link | An owner invites staff (T-ACC-6) | `supabase/templates/magic_link.html` |
+| Confirm signup | A new owner signs up: a 6-digit code to type on `/verify-email` (T-ACC-12), plus a backup link. When an invite goes to a brand-new email, the same template becomes the invite email instead (T-ACC-16) | `supabase/templates/confirmation.html` |
+| Magic link | An owner invites staff who already have an account (T-ACC-6): "{owner} invited you to {shop} as {role}" (T-ACC-16) | `supabase/templates/magic_link.html` |
 | Reset password | Someone uses "Forgot password" (T-ACC-8) | `supabase/templates/recovery.html` |
+
+**Invite emails (T-ACC-16):** Supabase templates can only read the person's account (`{{ .Data }}`). Someone who already has an account gets "{owner} invited you to {shop} as {role}": just before the email, the database function `invite_email` puts `invite_by`, `invite_shop`, `invite_role_en` and `invite_role_ar` on their account. A brand-new email gets a short "You've been invited to a shop on Shop OS" (plus the sign-up code): anyone can sign up through Supabase's public API with any account details, so that email never prints them; the invite page shows the real shop and role. One invite sends at most one email a minute and 5 in all. The email links last 10 minutes and the invite 7 days: an older link lands on the invite page, which offers "Send me a fresh link". A shop can send 20 invites a day (database trigger).
 
 All three links go to our `/auth/confirm` page with a one-time `token_hash`, so the email logs the person in **on their own device** and opens the right page. Subjects are in `supabase/config.toml`. A unit test (`src/lib/email-templates.test.ts`) checks every template keeps that link and speaks Arabic and English.
 
@@ -185,7 +187,7 @@ All three links go to our `/auth/confirm` page with a one-time `token_hash`, so 
 
 **Hosted (repo admin), in both Supabase projects:**
 
-1. **Templates:** Authentication → Emails → **Confirm signup**, **Magic link** and **Reset password**: paste the body of each template file and its subject from `config.toml`.
+1. **Templates:** Authentication → Emails → **Confirm signup**, **Magic link** and **Reset password**: paste the body of each template file and its subject from `config.toml`. **Re-paste Confirm signup and Magic link after T-ACC-16** (they became invite emails). Without that, invites still work but read like a plain sign-in email.
 2. **Site URL:** Authentication → URL Configuration. The templates' `{{ .SiteURL }}` comes from here, so it must be that environment's address, never `localhost`.
 3. **Custom SMTP (Resend):** Supabase's built-in sender allows only a few emails per hour (sign-ups failed with `over_email_send_rate_limit` on Dec 1). Authentication → SMTP Settings → enable custom SMTP:
    - Host `smtp.resend.com`, port `465`, user `resend`, password = a Resend **API key** (created in Resend, sending access only, one per environment)
