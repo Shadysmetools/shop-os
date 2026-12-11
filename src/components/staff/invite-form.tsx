@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useActionState, useState, type SubmitEvent } from "react";
 
+import { formClass } from "@/components/app/page-layout";
 import { FormField } from "@/components/auth/form-field";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -42,7 +43,7 @@ export function InviteForm({ shopId }: { shopId: string }) {
       action={formAction}
       onSubmit={onSubmit}
       noValidate
-      className="flex flex-col gap-4"
+      className={formClass}
     >
       {/* The shop this page was opened for (T-ACC-15): if the owner
           switches shop in another tab, saving here is refused. */}

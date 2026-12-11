@@ -1,3 +1,4 @@
+import { Page, PageHeader } from "@/components/app/page-layout";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -60,13 +61,13 @@ export default async function ProductsPage({
   // A brand-new shop: no products at all, so no search box either.
   if (result.total === 0 && !filtered) {
     return (
-      <div className="flex flex-col items-start gap-3">
-        <h1 className="text-2xl font-bold">{t("emptyTitle")}</h1>
-        <p className="text-muted-foreground">
-          {canManage ? t("emptyBody") : t("emptyBodyViewer")}
-        </p>
+      <Page>
+        <PageHeader
+          title={t("emptyTitle")}
+          description={canManage ? t("emptyBody") : t("emptyBodyViewer")}
+        />
         {canManage && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-3">
             <Link href="/app/products/new" className={buttonVariants()}>
               {t("addFirst")}
             </Link>
@@ -84,34 +85,36 @@ export default async function ProductsPage({
             </Link>
           </div>
         )}
-      </div>
+      </Page>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold">{t("title")}</h1>
-        {canManage && (
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href="/app/products/import"
-              className={buttonVariants({ variant: "outline" })}
-            >
-              {t("importCsv")}
-            </Link>
-            <Link
-              href="/app/products/categories"
-              className={buttonVariants({ variant: "outline" })}
-            >
-              {t("categories")}
-            </Link>
-            <Link href="/app/products/new" className={buttonVariants()}>
-              {t("addProduct")}
-            </Link>
-          </div>
-        )}
-      </div>
+    <Page>
+      <PageHeader
+        title={t("title")}
+        actions={
+          canManage && (
+            <>
+              <Link
+                href="/app/products/import"
+                className={buttonVariants({ variant: "outline" })}
+              >
+                {t("importCsv")}
+              </Link>
+              <Link
+                href="/app/products/categories"
+                className={buttonVariants({ variant: "outline" })}
+              >
+                {t("categories")}
+              </Link>
+              <Link href="/app/products/new" className={buttonVariants()}>
+                {t("addProduct")}
+              </Link>
+            </>
+          )
+        }
+      />
 
       <ProductFilters
         query={result.query}
@@ -121,7 +124,7 @@ export default async function ProductsPage({
 
       {result.items.length === 0 && looksLikeBarcode(result.query) ? (
         // An unknown barcode: offer to create the product (T-INV-7).
-        <div className="flex flex-col items-start gap-2">
+        <div className="flex flex-col items-start gap-3">
           <p className="text-muted-foreground">
             {t("noBarcode", { barcode: result.query })}
           </p>
@@ -158,6 +161,6 @@ export default async function ProductsPage({
         query={result.query}
         categoryId={result.categoryId}
       />
-    </div>
+    </Page>
   );
 }

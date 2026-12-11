@@ -1,3 +1,4 @@
+import { Page, PageHeader } from "@/components/app/page-layout";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { HomeCardsView } from "@/components/home/home-cards";
@@ -13,7 +14,7 @@ export default async function AppHome() {
   const user = await requireUser();
   const membership = await getMyMembership();
   const t = await getTranslations("Dashboard");
-  if (!membership) return <h1 className="text-2xl font-bold">{t("noShop")}</h1>;
+  if (!membership) return <PageHeader title={t("noShop")} />;
 
   const locale = (await getLocale()) as "ar" | "en";
   const { shop, role } = membership;
@@ -27,14 +28,14 @@ export default async function AppHome() {
   const name = fullName?.split(/\s+/)[0] || user.email?.split("@")[0] || "";
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold">{t("greeting", { name })}</h1>
+    <Page>
+      <PageHeader title={t("greeting", { name })} />
       <HomeCardsView
         cards={homeCards(summary, role)}
         canAdd={can(role, "products.manage")}
         currency={shop.currency}
         locale={locale}
       />
-    </div>
+    </Page>
   );
 }

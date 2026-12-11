@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 
+import { Page, PageHeader } from "@/components/app/page-layout";
 import { buttonVariants } from "@/components/ui/button";
 
 // Shown when someone opens a page their role may not use (for example a
@@ -10,15 +11,14 @@ export async function NotAllowed() {
   const t = await getTranslations("App.notAllowed");
 
   return (
-    <div role="alert" className="flex flex-col gap-2">
-      <h1 className="text-2xl font-bold">{t("title")}</h1>
-      <p className="text-muted-foreground">{t("body")}</p>
+    <Page size="narrow" role="alert">
+      <PageHeader title={t("title")} description={t("body")} />
       <Link
         href="/app"
         className={buttonVariants({ variant: "outline" }) + " self-start"}
       >
         {t("back")}
       </Link>
-    </div>
+    </Page>
   );
 }

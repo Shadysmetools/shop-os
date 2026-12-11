@@ -23,7 +23,7 @@ export function AuthShell({
 }: Props) {
   return (
     <>
-      <header className="flex justify-end p-4">
+      <header className="flex justify-end px-4 py-4 sm:px-6">
         <LanguageSwitcher />
       </header>
       <main className="flex flex-1 flex-col items-center px-4 pb-12">

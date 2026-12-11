@@ -32,7 +32,7 @@ import { fieldErrors } from "@/lib/validation/auth";
 import { productInputSchema } from "@/lib/validation/products";
 
 const selectClass =
-  "h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm";
+  "h-11 rounded-lg border border-input bg-transparent px-2.5 text-sm md:h-10";
 
 // Add or edit a product (T-INV-2, PRD 02 "Product form"). Checked here
 // first (same rules as the Server Action), then by the action, then by the
@@ -185,7 +185,7 @@ export function ProductForm({
             ▾
           </span>
         </summary>
-        <div className="flex flex-col gap-4 border-t p-4">
+        <div className="flex flex-col gap-4 border-t p-4 sm:p-6">
           <FormField
             name="nameEn"
             label={t("form.nameEn")}
