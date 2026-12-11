@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import type { Category } from "@/lib/products/category-repository";
 
 const selectClass =
-  "h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm";
+  "h-11 rounded-lg border border-input bg-transparent px-2.5 text-sm";
 
 // Search box + category filter. A plain GET form: it puts ?q=&category= in
 // the URL and the page reads them. A barcode scanner types like a keyboard
@@ -23,13 +23,14 @@ export async function ProductFilters({
   const t = await getTranslations("Products.list");
 
   return (
-    <form method="get" role="search" className="flex flex-wrap items-end gap-2">
+    <form method="get" role="search" className="flex flex-wrap items-end gap-3">
       <div className="flex min-w-48 flex-1 flex-col gap-1">
         <Label htmlFor="q">{t("searchLabel")}</Label>
         <ProductSearchInput
           id="q"
           name="q"
           type="search"
+          className="md:h-11"
           defaultValue={query}
           placeholder={t("searchPlaceholder")}
           autoComplete="off"
@@ -51,7 +52,7 @@ export async function ProductFilters({
           ))}
         </select>
       </div>
-      <Button type="submit" variant="outline">
+      <Button type="submit" variant="outline" className="h-11">
         {t("searchButton")}
       </Button>
     </form>

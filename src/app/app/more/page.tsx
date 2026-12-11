@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 
+import { Page, PageHeader } from "@/components/app/page-layout";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { Button } from "@/components/ui/button";
 import { getMyMembership, requireUser } from "@/lib/auth";
@@ -17,10 +18,10 @@ export default async function MorePage() {
   const links = moreLinks(membership?.role);
 
   return (
-    <div className="flex max-w-md flex-col gap-6">
-      <h1 className="text-2xl font-bold">{t("morePage.title")}</h1>
+    <Page size="narrow">
+      <PageHeader title={t("morePage.title")} />
       {links.length > 0 && (
-        <ul className="flex flex-col divide-y rounded-lg border">
+        <ul className="flex flex-col divide-y rounded-xl border bg-card">
           {links.map((link) => (
             <li key={link.href}>
               <Link
@@ -33,7 +34,7 @@ export default async function MorePage() {
           ))}
         </ul>
       )}
-      <section className="flex flex-col gap-2">
+      <section className="space-y-3">
         <h2 className="text-sm text-muted-foreground">
           {t("morePage.language")}
         </h2>
@@ -44,6 +45,6 @@ export default async function MorePage() {
           {t("logOut")}
         </Button>
       </form>
-    </div>
+    </Page>
   );
 }

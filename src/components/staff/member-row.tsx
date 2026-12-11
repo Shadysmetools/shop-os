@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useActionState, useRef, useState } from "react";
 
+import { cardClass, Chip } from "@/components/app/page-layout";
 import { Button } from "@/components/ui/button";
 import {
   changeRoleAction,
@@ -10,6 +11,7 @@ import {
   type MemberFormState,
 } from "@/lib/member-actions";
 import type { Role } from "@/lib/permissions";
+import { cn } from "@/lib/utils";
 
 // One member on the Staff page (T-ACC-14): name, email, role, joined, a role
 // picker and Remove. Remove asks first, on the page itself (no browser
@@ -50,26 +52,31 @@ export function MemberRow({
   const roleId = `role-${member.id}`;
 
   return (
-    <li className="flex flex-col gap-3 rounded-lg border p-3">
-      <div className="flex min-w-0 flex-col">
-        <span className="font-medium">
-          {label}
-          {member.isMe && (
-            <span className="text-muted-foreground"> ({t("members.you")})</span>
-          )}
-        </span>
-        {/* The email can't be faked (anyone can rename themself). */}
-        <span dir="ltr" className="truncate text-start text-sm">
-          {member.email}
-        </span>
-        <span className="text-sm text-muted-foreground">
-          {t(`roles.${member.role}`)} ·{" "}
-          {t("members.joined", { date: member.joined })}
-        </span>
+    <li className={cn(cardClass, "space-y-4")}>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="font-medium">
+            {label}
+            {member.isMe && (
+              <span className="text-muted-foreground">
+                {" "}
+                ({t("members.you")})
+              </span>
+            )}
+          </span>
+          {/* The email can't be faked (anyone can rename themself). */}
+          <span dir="ltr" className="truncate text-start text-sm">
+            {member.email}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <Chip className="text-foreground">{t(`roles.${member.role}`)}</Chip>
+          <span>{t("members.joined", { date: member.joined })}</span>
+        </div>
       </div>
 
-      <div className="flex flex-wrap items-end gap-2">
-        <form action={roleAction} className="flex items-end gap-2">
+      <div className="flex flex-wrap items-end gap-x-3 gap-y-3 border-t pt-4">
+        <form action={roleAction} className="flex flex-wrap items-end gap-3">
           <input type="hidden" name="memberId" value={member.id} />
           <div className="flex flex-col gap-1.5">
             <label htmlFor={roleId} className="text-sm font-medium">

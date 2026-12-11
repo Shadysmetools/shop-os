@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 
 import { NotAllowed } from "@/components/app/not-allowed";
+import { Card, Page, PageHeader } from "@/components/app/page-layout";
 import { CategoryForm } from "@/components/products/category-form";
 import { getMyMembership, requireUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
@@ -22,18 +23,20 @@ export default async function CategoriesPage() {
   ).list(membership.shop.id);
 
   return (
-    <div className="flex max-w-md flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">{t("title")}</h1>
-        <p className="text-muted-foreground">{t("intro")}</p>
-      </div>
+    <Page size="form">
+      <PageHeader title={t("title")} description={t("intro")} />
 
-      <CategoryForm shopId={membership.shop.id} />
+      <Card>
+        <CategoryForm shopId={membership.shop.id} />
+      </Card>
 
       {categories.length ? (
-        <ul aria-label={t("title")} className="flex flex-col divide-y border-y">
+        <ul
+          aria-label={t("title")}
+          className="flex flex-col divide-y rounded-xl border bg-card px-4"
+        >
           {categories.map((c) => (
-            <li key={c.id} dir="auto" className="py-2 text-start">
+            <li key={c.id} dir="auto" className="py-3 text-start">
               {c.name}
             </li>
           ))}
@@ -44,10 +47,10 @@ export default async function CategoriesPage() {
 
       <Link
         href="/app/products"
-        className="text-sm underline underline-offset-4"
+        className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
       >
         {t("back")}
       </Link>
-    </div>
+    </Page>
   );
 }

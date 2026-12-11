@@ -1,5 +1,6 @@
 import { getLocale, getTranslations } from "next-intl/server";
 
+import { Card, Page, PageHeader } from "@/components/app/page-layout";
 import { ShopLogo } from "@/components/app/shop-logo";
 import { NotAllowed } from "@/components/app/not-allowed";
 import { SettingsForm } from "@/components/settings/settings-form";
@@ -28,8 +29,8 @@ export default async function SettingsPage() {
   const logoUrl = await signedLogoUrl(shop.logo_url);
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
-      <h1 className="text-2xl font-bold">{t("title")}</h1>
+    <Page size="form">
+      <PageHeader title={t("title")} />
 
       <ShopLogo
         name={shop.name}
@@ -42,7 +43,9 @@ export default async function SettingsPage() {
         {t("samplePrice", { price: formatMoney(1250, shop.currency, locale) })}
       </p>
 
-      <SettingsForm shop={shop} shopId={membership.shop.id} />
-    </div>
+      <Card>
+        <SettingsForm shop={shop} shopId={membership.shop.id} />
+      </Card>
+    </Page>
   );
 }

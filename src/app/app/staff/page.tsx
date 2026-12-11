@@ -1,6 +1,14 @@
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { NotAllowed } from "@/components/app/not-allowed";
+import {
+  Card,
+  cardClass,
+  Chip,
+  Page,
+  PageHeader,
+  Section,
+} from "@/components/app/page-layout";
 import { ResendInviteForm } from "@/components/staff/resend-invite-form";
 import { InviteForm } from "@/components/staff/invite-form";
 import { MemberRow } from "@/components/staff/member-row";
@@ -11,6 +19,7 @@ import { cancelInviteAction } from "@/lib/invite-actions";
 import { SupabaseMemberRepository } from "@/lib/members/supabase-member-repository";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { cn } from "@/lib/utils";
 
 // Staff page (owner only, PRD 01 Roles: "Invite and remove staff"):
 // the members list with change role and remove (T-ACC-14), then invite
@@ -37,13 +46,11 @@ export default async function StaffPage() {
     .order("created_at", { ascending: false });
 
   return (
-    <div className="flex max-w-md flex-col gap-8">
-      <section className="flex flex-col gap-3">
-        <h1 className="text-2xl font-bold">{t("title")}</h1>
-        <h2 id="members-title" className="font-semibold">
-          {t("members.title")}
-        </h2>
-        <ul aria-labelledby="members-title" className="flex flex-col gap-2">
+    <Page size="wide">
+      <PageHeader title={t("title")} />
+
+      <Section title={t("members.title")} titleId="members-title">
+        <ul aria-labelledby="members-title" className="space-y-3">
           {members.map((m) => (
             <MemberRow
               key={m.id}
@@ -58,41 +65,39 @@ export default async function StaffPage() {
             />
           ))}
         </ul>
-      </section>
+      </Section>
 
-      <section className="flex flex-col gap-4">
-        <h2 className="font-semibold">{t("inviteTitle")}</h2>
-        <InviteForm shopId={membership.shop.id} />
-      </section>
+      <Section title={t("inviteTitle")}>
+        <Card>
+          <InviteForm shopId={membership.shop.id} />
+        </Card>
+      </Section>
 
-      <section className="flex flex-col gap-3">
-        <h2 id="pending-title" className="font-semibold">
-          {t("pendingTitle")}
-        </h2>
+      <Section title={t("pendingTitle")} titleId="pending-title">
         {invites?.length ? (
-          <ul aria-labelledby="pending-title" className="flex flex-col gap-2">
+          <ul aria-labelledby="pending-title" className="space-y-3">
             {invites.map((invite) => (
               <li
                 key={invite.id}
-                className="flex items-center justify-between gap-3 rounded-lg border p-3"
+                className={cn(
+                  cardClass,
+                  "flex flex-wrap items-center justify-between gap-x-4 gap-y-3",
+                )}
               >
-                <div className="flex min-w-0 flex-col">
-                  <span dir="ltr" className="truncate text-start">
+                <div className="flex min-w-0 flex-col gap-2">
+                  <span dir="ltr" className="truncate text-start font-medium">
                     {invite.email}
                   </span>
-                  <span className="text-sm text-muted-foreground">
-                    {t(`roles.${invite.role}`)}
+                  <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                    <Chip>{t(`roles.${invite.role}`)}</Chip>
                     {hasExpired(invite.expires_at) && (
-                      <>
-                        {" · "}
-                        <span className="font-semibold text-destructive">
-                          {t("expired")}
-                        </span>
-                      </>
+                      <span className="font-semibold text-destructive">
+                        {t("expired")}
+                      </span>
                     )}
                   </span>
                 </div>
-                <div className="flex shrink-0 items-start gap-2">
+                <div className="flex shrink-0 flex-wrap items-start gap-2">
                   {hasExpired(invite.expires_at) && (
                     <ResendInviteForm
                       id={invite.id}
@@ -112,8 +117,8 @@ export default async function StaffPage() {
         ) : (
           <p className="text-sm text-muted-foreground">{t("pendingEmpty")}</p>
         )}
-      </section>
-    </div>
+      </Section>
+    </Page>
   );
 }
 
