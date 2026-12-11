@@ -29,7 +29,7 @@ export function ImportForm({ shopId }: { shopId: string }) {
           type="file"
           accept=".csv,text/csv"
           onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          className="text-sm file:me-3 file:rounded-lg file:border file:border-input file:bg-transparent file:px-3 file:py-1.5"
+          className="text-sm file:me-3 file:rounded-lg file:border file:border-input file:bg-transparent file:px-3 file:py-2.5"
         />
       </div>
       {/* A new file starts over: the steps below forget the old preview. */}

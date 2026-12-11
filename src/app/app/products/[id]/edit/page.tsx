@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
 import { NotAllowed } from "@/components/app/not-allowed";
+import { Page, PageHeader } from "@/components/app/page-layout";
 import { ProductForm } from "@/components/products/product-form";
 import { getMyMembership, requireUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
@@ -32,14 +33,14 @@ export default async function EditProductPage({
 
   const t = await getTranslations("Products.form");
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
-      <h1 className="text-2xl font-bold">{t("editTitle")}</h1>
+    <Page size="form">
+      <PageHeader title={t("editTitle")} />
       <ProductForm
         product={product}
         categories={categories}
         decimals={moneyDecimals(membership.shop.currency)}
         shopId={membership.shop.id}
       />
-    </div>
+    </Page>
   );
 }

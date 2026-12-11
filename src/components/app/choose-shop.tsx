@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 
+import { Page, PageHeader } from "@/components/app/page-layout";
 import { Button } from "@/components/ui/button";
 import type { Membership } from "@/lib/auth";
 import { chooseShopAction } from "@/lib/shop-actions";
@@ -16,12 +17,9 @@ export async function ChooseShop({
   const tRoles = await getTranslations("Staff.roles");
 
   return (
-    <div className="flex max-w-md flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">{t("title")}</h1>
-        <p className="text-muted-foreground">{t("body")}</p>
-      </div>
-      <ul className="flex flex-col gap-2">
+    <Page size="narrow">
+      <PageHeader title={t("title")} description={t("body")} />
+      <ul className="flex flex-col gap-3">
         {memberships.map((m) => (
           <li key={m.shop.id}>
             <form action={chooseShopAction}>
@@ -29,7 +27,7 @@ export async function ChooseShop({
               <Button
                 type="submit"
                 variant="outline"
-                className="h-auto w-full flex-col items-start gap-0.5 py-3 text-start"
+                className="h-auto w-full flex-col items-start gap-1 px-4 py-4 text-start"
               >
                 <span className="font-semibold">{m.shop.name}</span>
                 <span className="text-sm font-normal text-muted-foreground">
@@ -40,6 +38,6 @@ export async function ChooseShop({
           </li>
         ))}
       </ul>
-    </div>
+    </Page>
   );
 }

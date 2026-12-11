@@ -2,6 +2,12 @@ import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import {
+  cardClass,
+  Page,
+  PageHeader,
+  Section,
+} from "@/components/app/page-layout";
 import { AdjustStockForm } from "@/components/products/adjust-stock-form";
 import { StockHistory } from "@/components/products/stock-history";
 import { buttonVariants } from "@/components/ui/button";
@@ -12,6 +18,7 @@ import { ProductService } from "@/lib/products/product-service";
 import { SupabaseProductRepository } from "@/lib/products/supabase-product-repository";
 import { SupabaseStockRepository } from "@/lib/stock/supabase-stock-repository";
 import { createClient } from "@/lib/supabase/server";
+import { cn } from "@/lib/utils";
 
 const HISTORY_LIMIT = 50;
 
@@ -49,37 +56,39 @@ export default async function ProductPage({
       : (product.nameEn ?? product.nameAr)) ?? "";
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <Link
-          href="/app/products"
-          className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-        >
-          {t("back")}
-        </Link>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-2xl font-bold">
-            <bdi>{name}</bdi>
-          </h1>
-          {canManage && (
+    <Page size="wide">
+      <PageHeader
+        back={
+          <Link
+            href="/app/products"
+            className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-4 hover:underline"
+          >
+            {t("back")}
+          </Link>
+        }
+        title={<bdi>{name}</bdi>}
+        description={
+          product.sku && (
+            <p className="text-sm">
+              <bdi>{t("sku", { sku: product.sku })}</bdi>
+            </p>
+          )
+        }
+        actions={
+          canManage && (
             <Link
               href={`/app/products/${id}/edit`}
               className={buttonVariants({ variant: "outline" })}
             >
               {t("edit")}
             </Link>
-          )}
-        </div>
-        {product.sku && (
-          <p className="text-sm text-muted-foreground">
-            <bdi>{t("sku", { sku: product.sku })}</bdi>
-          </p>
-        )}
-      </div>
+          )
+        }
+      />
 
       <section
         aria-labelledby="on-hand"
-        className="flex flex-col gap-1 rounded-lg border p-4"
+        className={cn(cardClass, "flex flex-col gap-1")}
       >
         <h2 id="on-hand" className="text-sm text-muted-foreground">
           {t("onHand")}
@@ -91,22 +100,19 @@ export default async function ProductPage({
       </section>
 
       {canManage && (
-        <section className="rounded-lg border p-4">
+        <section className={cardClass}>
           <AdjustStockForm productId={id} hasMovements={movements.length > 0} />
         </section>
       )}
 
-      <section aria-labelledby="history" className="flex flex-col gap-3">
-        <h2 id="history" className="text-lg font-semibold">
-          {t("history")}
-        </h2>
+      <Section title={t("history")} titleId="history">
         <StockHistory
           movements={movements}
           limit={HISTORY_LIMIT}
           locale={locale}
           canManage={canManage}
         />
-      </section>
-    </div>
+      </Section>
+    </Page>
   );
 }

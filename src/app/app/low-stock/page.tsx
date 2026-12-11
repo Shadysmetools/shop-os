@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
 import { NotAllowed } from "@/components/app/not-allowed";
+import { Card, Page, PageHeader } from "@/components/app/page-layout";
 import {
   Table,
   TableBody,
@@ -35,23 +36,22 @@ export default async function LowStockPage() {
 
   if (alerts.length === 0) {
     return (
-      <div className="flex flex-col items-start gap-2">
-        <h1 className="text-2xl font-bold">{t("title")}</h1>
-        <p className="font-medium">{t("emptyTitle")}</p>
-        <p className="text-muted-foreground">{t("emptyBody")}</p>
-        <Link href="/app/products" className={buttonVariants()}>
-          {t("setMin")}
-        </Link>
-      </div>
+      <Page>
+        <PageHeader title={t("title")} />
+        <Card className="flex flex-col items-start gap-3">
+          <p className="font-medium">{t("emptyTitle")}</p>
+          <p className="text-muted-foreground">{t("emptyBody")}</p>
+          <Link href="/app/products" className={buttonVariants()}>
+            {t("setMin")}
+          </Link>
+        </Card>
+      </Page>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">{t("title")}</h1>
-        <p className="text-muted-foreground">{t("intro")}</p>
-      </div>
+    <Page>
+      <PageHeader title={t("title")} description={t("intro")} />
       <Table aria-label={t("title")}>
         <TableHeader>
           <TableRow>
@@ -67,7 +67,7 @@ export default async function LowStockPage() {
               <TableCell className="whitespace-normal">
                 <Link
                   href={`/app/products/${a.productId}`}
-                  className="font-medium underline-offset-4 hover:underline"
+                  className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
                 >
                   {/* The name in the current language, else the other one. */}
                   {(locale === "ar"
@@ -92,6 +92,6 @@ export default async function LowStockPage() {
           ))}
         </TableBody>
       </Table>
-    </div>
+    </Page>
   );
 }

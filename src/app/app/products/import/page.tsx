@@ -1,6 +1,8 @@
 import { getTranslations } from "next-intl/server";
 
 import { NotAllowed } from "@/components/app/not-allowed";
+import { Page, PageHeader, Section } from "@/components/app/page-layout";
+
 import { ImportForm } from "@/components/products/import-form";
 import { getMyMembership, requireUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
@@ -15,33 +17,29 @@ export default async function ImportProductsPage() {
   const t = await getTranslations("Products.import");
 
   return (
-    <div className="flex w-full max-w-3xl flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">{t("title")}</h1>
-        <p className="text-muted-foreground">{t("intro")}</p>
-      </div>
-      <section className="flex flex-col gap-2">
-        <h2 className="font-semibold">{t("templateTitle")}</h2>
+    <Page size="wide">
+      <PageHeader title={t("title")} description={t("intro")} />
+      <Section title={t("templateTitle")} className="space-y-2">
         <p className="text-sm text-muted-foreground">{t("templateBody")}</p>
         <p className="text-sm text-muted-foreground">{t("templateTip")}</p>
-        <div className="flex flex-wrap gap-4 text-sm">
+        <div className="flex flex-wrap gap-x-6 text-sm">
           <a
             href="/templates/products-template-ar.csv"
             download
-            className="underline underline-offset-4"
+            className="inline-flex min-h-11 items-center underline underline-offset-4"
           >
             {t("templateAr")}
           </a>
           <a
             href="/templates/products-template-en.csv"
             download
-            className="underline underline-offset-4"
+            className="inline-flex min-h-11 items-center underline underline-offset-4"
           >
             {t("templateEn")}
           </a>
         </div>
-      </section>
+      </Section>
       <ImportForm shopId={membership.shop.id} />
-    </div>
+    </Page>
   );
 }
