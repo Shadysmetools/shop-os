@@ -57,9 +57,13 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
               </>
             ) : (
               // On a phone the name gets the whole row and wraps (T-UX-3);
-              // from md up it shares the row with the buttons.
+              // from md up it shares the row with the buttons. With 2+ shops
+              // and none picked yet, it says so (not "No shop yet").
               <p className="font-semibold break-words md:truncate">
-                {shop?.name ?? t("noShop")}
+                {shop?.name ??
+                  (memberships.length > 1
+                    ? t("manyShops", { count: memberships.length })
+                    : t("noShop"))}
               </p>
             )}
           </div>

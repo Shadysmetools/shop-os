@@ -78,6 +78,21 @@ test("two shops: choose, switch, and see only the open shop's data", async ({
   await expect(page.getByRole("navigation", { name: "Main menu" })).toHaveCount(
     0,
   );
+  // The header says I'm in 2 shops, not "No shop yet".
+  const header = page.getByRole("banner");
+  await expect(header.getByText("You're in 2 shops")).toBeVisible();
+  await expect(header.getByText("No shop yet")).toHaveCount(0);
+  const setLocale = (value: string) =>
+    page
+      .context()
+      .addCookies([
+        { name: "NEXT_LOCALE", value, url: "http://localhost:3000" },
+      ]);
+  await setLocale("ar");
+  await page.reload();
+  await expect(header.getByText("إنت في محلين")).toBeVisible();
+  await expect(header.getByText("لسه مفيش محل")).toHaveCount(0);
+  await setLocale("en");
   await page.goto("/app/products");
   await expect(
     page.getByRole("heading", { name: "Choose a shop" }),

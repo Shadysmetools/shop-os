@@ -82,6 +82,7 @@
   "App": {
     "logOut": "خروج",
     "noShop": "لسه مفيش محل",
+    "manyShops": "إنت في {count, plural, two {محلين} few {# محلات} other {# محل}}",
     "nav": {
       "label": "القائمة الرئيسية",
       "dashboard": "الرئيسية",
