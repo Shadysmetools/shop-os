@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { startTransition, useActionState, useRef, useState } from "react";
 
+import { useSendOnce } from "@/components/app/use-send-once";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   importProductsAction,
@@ -88,10 +89,12 @@ function ImportSteps({ file, shopId }: { file: File; shopId: string }) {
     FormData
   >(importProductsAction, {});
 
+  const canImport = useSendOnce(result);
   // Show the error of whichever step ran last: an old import error must
   // not stay on screen after a new preview.
   const [last, setLast] = useState<"preview" | "import">("preview");
   const send = (step: "preview" | "import") => {
+    if (step === "import" && !canImport()) return;
     setLast(step);
     const action = step === "preview" ? previewAction : importAction;
     const data = new FormData();

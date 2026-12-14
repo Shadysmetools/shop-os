@@ -4,12 +4,13 @@ import { useTranslations } from "next-intl";
 import {
   startTransition,
   useActionState,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type SubmitEvent,
 } from "react";
 
+import { useSendOnce } from "@/components/app/use-send-once";
 import { FormField } from "@/components/auth/form-field";
 import { useHydrated } from "@/components/auth/use-hydrated";
 import { Button } from "@/components/ui/button";
@@ -37,12 +38,14 @@ export function CategoryForm({ shopId }: { shopId: string }) {
   // Off until the page is ready (#167): an early tap would reload the page
   // and lose what was typed.
   const ready = useHydrated();
+  const canSend = useSendOnce(state);
 
   // After a success, empty the box for the next one. Only then: after an
   // error, what you typed stays. And only if it still holds the saved name:
-  // something typed while saving isn't thrown away.
+  // something typed while saving isn't thrown away. (Layout effect: see
+  // useSendOnce.)
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (state.added && input.current?.value.trim() === state.added)
       input.current.value = "";
   }, [state]);
@@ -57,6 +60,7 @@ export function CategoryForm({ shopId }: { shopId: string }) {
       setClientErrors(found);
       return;
     }
+    if (!canSend()) return;
     setClientErrors(null);
     startTransition(() => formAction(data));
   }

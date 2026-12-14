@@ -5,12 +5,14 @@ import {
   startTransition,
   useActionState,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type SubmitEvent,
 } from "react";
 
 import { choiceClass } from "@/components/app/choice-class";
+import { useSendOnce } from "@/components/app/use-send-once";
 import { FormField } from "@/components/auth/form-field";
 import { useHydrated } from "@/components/auth/use-hydrated";
 import { Button } from "@/components/ui/button";
@@ -45,6 +47,7 @@ export function AdjustStockForm({
   // Off until the page is ready (#167): an early tap would reload the page
   // and lose what was typed.
   const ready = useHydrated();
+  const canSend = useSendOnce(state);
   // The radios keep what is picked themselves: with checked={...}, React
   // would clear a tap made before the page was ready (#167). So read it once
   // at the start. (A reason that doesn't fit a new direction disappears
@@ -69,8 +72,8 @@ export function AdjustStockForm({
   };
 
   // After a save, empty the form for the next change. Only then: after an
-  // error, what you typed stays.
-  useEffect(() => {
+  // error, what you typed stays. (Layout effect: see useSendOnce.)
+  useLayoutEffect(() => {
     if (state.saved) form.current?.reset(); // onReset below hides the reasons
   }, [state]);
 
@@ -93,6 +96,7 @@ export function AdjustStockForm({
       setClientErrors(read.errors);
       return;
     }
+    if (!canSend()) return;
     setClientErrors(null);
     startTransition(() => formAction(data));
   }
