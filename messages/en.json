@@ -91,7 +91,8 @@
       "products": "Products",
       "lowStock": "Low stock",
       "lowStockCount": "Low stock: {count, plural, one {# product} other {# products}}",
-      "contacts": "Contacts"
+      "contacts": "Contacts",
+      "sales": "Sales"
     },
     "notAllowed": {
       "title": "Not allowed",
@@ -412,7 +413,8 @@
       "sale": "Sale",
       "purchase": "Purchase",
       "adjustment": "Adjustment",
-      "returned": "Returned"
+      "returned": "Returned",
+      "saleCancelled": "Invoice cancelled"
     },
     "reasons": {
       "count": "Stock count",
@@ -582,6 +584,114 @@
       "keep": "No, keep it",
       "loadMore": "Load more",
       "latest": "Showing the latest {count} notes."
+    }
+  },
+  "Sales": {
+    "list": {
+      "title": "Sales",
+      "add": "New quotation",
+      "tabsLabel": "Show",
+      "tabs": {
+        "quotation": "Quotations",
+        "order": "Orders",
+        "invoice": "Invoices"
+      },
+      "emptyTitle": "No sales yet",
+      "emptyBody": "Start with a quotation. When the customer says yes, it becomes an order, then an invoice, without typing it again.",
+      "addFirst": "Make your first quotation",
+      "none": {
+        "quotation": "No quotations yet.",
+        "order": "No orders yet. Confirm a quotation to make one.",
+        "invoice": "No invoices yet. Create one from an order."
+      },
+      "count": "{total, plural, =0 {Nothing here} one {# document} other {# documents}}",
+      "noCustomer": "No customer"
+    },
+    "types": {
+      "quotation": "Quotation",
+      "order": "Order",
+      "invoice": "Invoice"
+    },
+    "statuses": {
+      "draft": "Draft",
+      "converted": "Became an order",
+      "confirmed": "Confirmed",
+      "invoiced": "Invoiced",
+      "posted": "Posted",
+      "cancelled": "Cancelled"
+    },
+    "form": {
+      "newTitle": "New quotation",
+      "editTitle": "Edit {number}",
+      "customer": "Customer",
+      "findCustomer": "Find a customer by name or phone",
+      "change": "Change customer",
+      "products": "Products",
+      "findProduct": "Find a product: name, SKU or barcode",
+      "findProductHint": "Scanning a barcode adds the product right away.",
+      "searching": "Searching...",
+      "noCustomers": "No customer matches. Add them in Contacts first.",
+      "noProducts": "No product matches.",
+      "added": "{name} added.",
+      "lines": "Products in this quotation",
+      "empty": "No products yet.",
+      "qty": "Quantity",
+      "qtyOf": "Quantity of {name}",
+      "each": "{price} each",
+      "remove": "Remove",
+      "removeOf": "Remove {name}",
+      "total": "Total",
+      "save": "Save quotation",
+      "cancel": "Cancel"
+    },
+    "detail": {
+      "back": "All sales",
+      "customer": "Customer",
+      "date": "Date",
+      "seller": "Sold by",
+      "lines": "Products",
+      "total": "Total",
+      "related": "Linked documents",
+      "product": "Product",
+      "qty": "Quantity",
+      "price": "Price",
+      "lineTotal": "Total"
+    },
+    "steps": {
+      "edit": "Edit",
+      "confirm": "Confirm order",
+      "confirmHint": "The customer said yes: this makes an order with the same products.",
+      "invoice": "Create invoice",
+      "invoiceHint": "This takes the products out of your stock. The invoice can't be edited after.",
+      "cancel": "Cancel",
+      "cancelTitle": {
+        "quotation": "Cancel this quotation?",
+        "order": "Cancel this order?",
+        "invoice": "Cancel this invoice? Its products go back to your stock, and you can make a new invoice from the order."
+      },
+      "cancelYes": "Yes, cancel it",
+      "keep": "No, keep it"
+    },
+    "errors": {
+      "contactRequired": "Choose a customer",
+      "linesRequired": "Add at least one product",
+      "tooManyLines": "200 products at most in one quotation",
+      "qtyInvalid": "Enter a quantity more than 0, like 3 or 2.5",
+      "wholeUnits": "This product is sold in whole units. Use a whole number.",
+      "fixLines": "Fix the quantities marked in red",
+      "invalidLines": "Something is wrong with the products. Check the quantities.",
+      "totalTooBig": "This total is too big. Check the quantities.",
+      "contactNotFound": "This customer isn't active in your shop any more. Choose another one.",
+      "productNotFound": "One of these products isn't for sale any more. Remove it and try again.",
+      "notFound": "This document doesn't exist",
+      "illegalMove": "This was already done, or someone changed it. Reload the page.",
+      "locked": "Only a draft quotation can be edited. Someone may have confirmed it.",
+      "notEnoughStock": "Only {available} available for {name}.",
+      "managerOnly": "Only the owner or a manager can cancel an invoice.",
+      "notAllowed": "Your role can't make this change.",
+      "shopChanged": "This page is for another shop: you switched shop in another tab. Reload the page.",
+      "searchFailed": "The search didn't work. Try again.",
+      "generic": "Something went wrong. Nothing was saved. Try again."
     }
   }
 }

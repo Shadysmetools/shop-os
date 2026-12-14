@@ -31,16 +31,20 @@ describe("tabs", () => {
 });
 
 describe("moreLinks", () => {
-  it("owner: Contacts, Staff and Settings", () => {
+  it("owner: Sales, Contacts, Staff and Settings", () => {
     expect(moreLinks("owner").map((l) => l.label)).toEqual([
+      "sales",
       "contacts",
       "staff",
       "settings",
     ]);
   });
-  it("manager and cashier: Contacts only", () => {
+  it("manager and cashier: Sales and Contacts", () => {
     for (const role of ["manager", "cashier"] as const)
-      expect(moreLinks(role).map((l) => l.label)).toEqual(["contacts"]);
+      expect(moreLinks(role).map((l) => l.label)).toEqual([
+        "sales",
+        "contacts",
+      ]);
   });
 });
 
@@ -55,6 +59,7 @@ describe("tabIsActive", () => {
     ["/app/staff", "/app/more", true],
     ["/app/settings", "/app/more", true],
     ["/app/contacts/abc/edit", "/app/more", true],
+    ["/app/sales/new", "/app/more", true],
     ["/app/products", "/app/more", false],
   ])("%s lights up %s: %s", (pathname, href, expected) => {
     expect(tabIsActive(pathname, href)).toBe(expected);

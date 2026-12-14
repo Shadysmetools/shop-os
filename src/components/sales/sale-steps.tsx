@@ -1,0 +1,127 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import {
+  startTransition,
+  useActionState,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+
+import { useSendOnce } from "@/components/app/use-send-once";
+import { useHydrated } from "@/components/auth/use-hydrated";
+import { Button } from "@/components/ui/button";
+import { moveSaleAction, type StepFormState } from "@/lib/sales-actions";
+import type { SalesType } from "@/lib/sales/sales-status";
+
+// The buttons of a sales document (T-SAL-1): the next step, and Cancel with a
+// question first. The page decides which ones show; the database refuses a
+// step that isn't allowed, whatever is sent.
+export function SaleSteps({
+  shopId,
+  id,
+  type,
+  next,
+  canCancel,
+  names,
+  children,
+}: {
+  shopId: string;
+  id: string;
+  type: SalesType;
+  next: "confirm" | "invoice" | null;
+  canCancel: boolean;
+  names: Record<string, string>; // product id -> name, for "Only 6 available"
+  children?: ReactNode; // the Edit link
+}) {
+  const t = useTranslations("Sales");
+  const [state, action, pending] = useActionState<StepFormState, FormData>(
+    moveSaleAction,
+    {},
+  );
+  const canSend = useSendOnce(state);
+  const ready = useHydrated();
+  const [asking, setAsking] = useState(false);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+
+  function send(step: "confirm" | "invoice" | "cancel") {
+    if (!canSend()) return;
+    setAsking(false);
+    const data = new FormData();
+    data.set("shopId", shopId);
+    data.set("id", id);
+    data.set("step", step);
+    startTransition(() => action(data));
+  }
+
+  const off = pending || !ready;
+  return (
+    <div className="flex flex-col gap-3">
+      {next && (
+        <p className="text-sm text-muted-foreground">
+          {t(`steps.${next}Hint`)}
+        </p>
+      )}
+      {asking ? (
+        <div
+          role="group"
+          aria-label={t(`steps.cancelTitle.${type}`)}
+          className="flex flex-col items-start gap-3"
+        >
+          <p className="font-medium">{t(`steps.cancelTitle.${type}`)}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={off}
+              onClick={() => send("cancel")}
+            >
+              {t("steps.cancelYes")}
+            </Button>
+            {/* The focus starts on the safe choice, and goes back. */}
+            <Button
+              type="button"
+              variant="outline"
+              autoFocus
+              onClick={() => {
+                setAsking(false);
+                requestAnimationFrame(() => cancelButton.current?.focus());
+              }}
+            >
+              {t("steps.keep")}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {next && (
+            <Button type="button" disabled={off} onClick={() => send(next)}>
+              {t(`steps.${next}`)}
+            </Button>
+          )}
+          {children}
+          {canCancel && (
+            <Button
+              ref={cancelButton}
+              type="button"
+              variant="outline"
+              disabled={off}
+              onClick={() => setAsking(true)}
+            >
+              {t("steps.cancel")}
+            </Button>
+          )}
+        </div>
+      )}
+      {state.formError && !pending && (
+        <p role="alert" className="text-sm text-destructive">
+          {t(`errors.${state.formError}`, {
+            name: names[state.productId ?? ""] ?? "",
+            available: state.available ?? 0,
+          })}
+        </p>
+      )}
+    </div>
+  );
+}
