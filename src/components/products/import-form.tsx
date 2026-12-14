@@ -22,10 +22,14 @@ export function ImportForm({ shopId }: { shopId: string }) {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <label htmlFor="import-file" className="font-semibold">
+        <label
+          id="import-file-label"
+          htmlFor="import-file"
+          className="font-semibold"
+        >
           {t("file")}
         </label>
-        {/* The real file input is hidden, like the logo in Settings (T-UX-1):
+        {/* The real file input is hidden and our button opens it (T-UX-1):
             the browser's own "Choose File / No file chosen" is English
             whatever the page language is. */}
         <input
@@ -34,19 +38,27 @@ export function ImportForm({ shopId }: { shopId: string }) {
           type="file"
           accept=".csv,text/csv"
           onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          className="sr-only"
+          // Forget the last pick: otherwise the browser ignores the same file
+          // picked again after fixing it in Excel. (We keep our copy in
+          // `file`, so Cancel changes nothing.)
+          onClick={(e) => {
+            e.currentTarget.value = "";
+          }}
+          className="hidden"
         />
         <div className="flex flex-wrap items-center gap-3">
           <Button
             type="button"
             variant="outline"
+            aria-describedby="import-file-label import-file-name"
             onClick={() => fileInput.current?.click()}
           >
             {file ? t("fileChange") : t("fileChoose")}
           </Button>
           <span
+            id="import-file-name"
             dir="auto"
-            className="min-w-0 truncate text-sm text-muted-foreground"
+            className="min-w-0 wrap-anywhere text-sm text-muted-foreground"
           >
             {file?.name ?? t("fileNone")}
           </span>
