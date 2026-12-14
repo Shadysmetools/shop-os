@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 
+import { Who } from "@/components/app/who";
 import {
   Table,
   TableBody,
@@ -39,7 +40,7 @@ export async function StockHistory({
   const why = (m: StockMovement) =>
     m.reason ? t(`reasons.${m.reason}`) : t(`types.${m.type}`);
   const who = (m: StockMovement) => (
-    <Who movement={m} deleted={t("deletedUser")} someone={t("someone")} />
+    <Who by={m} deleted={t("deletedUser")} someone={t("someone")} />
   );
   // dir="ltr": "-3" keeps its minus on the left in Arabic too.
   const qty = (m: StockMovement) => (
@@ -113,30 +114,5 @@ export async function StockHistory({
         </p>
       )}
     </div>
-  );
-}
-
-// Who made the change (T-UX-3). The database decides what comes back: a
-// cashier gets first names only and no email; owners and managers get the
-// full name and the email. The name is the user's own and can be faked, so
-// the email (which can't) is its own element on its own line: a name typed
-// to look like "Mona · owner@shop.com" can't pass for it. The name was
-// copied onto the stock line, so a deleted account still shows it.
-function Who({
-  movement,
-  deleted,
-  someone,
-}: {
-  movement: StockMovement;
-  deleted: string;
-  someone: string;
-}) {
-  const { userName, userEmail, userDeleted } = movement;
-  return (
-    <span className="flex flex-col">
-      <bdi>{userName ?? (userDeleted ? deleted : someone)}</bdi>
-      {userEmail && <bdi className="text-xs break-all">{userEmail}</bdi>}
-      {userName && userDeleted && <span className="text-xs">{deleted}</span>}
-    </span>
   );
 }

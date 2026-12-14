@@ -10,17 +10,12 @@ import {
   type SubmitEvent,
 } from "react";
 
+import { choiceClass } from "@/components/app/choice-class";
 import { FormField } from "@/components/auth/form-field";
 import { Button } from "@/components/ui/button";
 import { readStockForm, reasonsFor } from "@/lib/stock/stock-form";
 import { cn } from "@/lib/utils";
 import { adjustStockAction, type StockFormState } from "@/lib/stock-actions";
-
-// A radio that looks like a button: the real radio is invisible and covers
-// its label (so a tap hits it; still a radio for keyboards and screen
-// readers). The label shows it's picked and the focus ring.
-const choiceClass =
-  "relative flex cursor-pointer items-center justify-center rounded-lg border border-input text-center font-medium has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/50";
 
 // "Adjust stock" (T-INV-3, PRD 02): owners and managers. The quantity is
 // always typed as a positive number. T-UX-4: big "Add" / "Remove" first,

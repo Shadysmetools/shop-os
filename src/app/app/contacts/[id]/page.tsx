@@ -5,20 +5,25 @@ import type { ReactNode } from "react";
 
 import { NotAllowed } from "@/components/app/not-allowed";
 import { Page } from "@/components/app/page";
-import { cardClass, PageHeader } from "@/components/app/page-layout";
+import { cardClass, PageHeader, Section } from "@/components/app/page-layout";
+import { ContactStatement } from "@/components/contacts/contact-statement";
 import { buttonVariants } from "@/components/ui/button";
 import { getMyMembership, requireUser } from "@/lib/auth";
 import { displayPhone, hasWhatsApp } from "@/lib/contacts/normalize-phone";
+import { SupabaseContactLedgerRepository } from "@/lib/contacts/ledger/supabase-contact-ledger-repository";
 import { SupabaseContactRepository } from "@/lib/contacts/supabase-contact-repository";
 import { formatMoney } from "@/lib/format-money";
 import { can } from "@/lib/permissions";
+import { overCreditLimitBy } from "@/lib/pricing";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
 // A contact's page (T-CON-2, PRD 03 "Contact detail"). Every role. Only what
-// was filled in is shown. The balance (T-CON-4) and the notes (T-CON-5) get
-// their own sections here when their tables exist. Another shop's contact,
+// was filled in is shown. Then the balance and its statement (T-CON-4). The
+// notes (T-CON-5) get their own section here when their table exists. Another shop's contact,
 // or a made-up id, is "not found" (RLS hides other shops' rows).
+const STATEMENT_LIMIT = 50;
+
 export default async function ContactPage({
   params,
 }: PageProps<"/app/contacts/[id]">) {
@@ -28,14 +33,24 @@ export default async function ContactPage({
     return <NotAllowed />;
 
   const { id } = await params;
-  const contact = await new SupabaseContactRepository(await createClient()).get(
-    membership.shop.id,
+  const { shop, role } = membership;
+  const supabase = await createClient();
+  const contact = await new SupabaseContactRepository(supabase).get(
+    shop.id,
     id,
   );
   if (!contact) notFound();
+  const ledger = new SupabaseContactLedgerRepository(supabase);
+  const [{ balance, opening }, entries] = await Promise.all([
+    ledger.balance(shop.id, contact.id),
+    ledger.statement(shop.id, contact.id, STATEMENT_LIMIT),
+  ]);
+  // 0 = no sale now, just what they owe.
+  const overLimit = overCreditLimitBy(balance, 0, contact.creditLimit);
 
   const t = await getTranslations("Contacts");
   const locale = (await getLocale()) === "en" ? "en" : "ar";
+  const money = (amount: number) => formatMoney(amount, shop.currency, locale);
   const rows: [string, ReactNode][] = [
     [
       t("form.phone"),
@@ -49,9 +64,7 @@ export default async function ContactPage({
     [t("form.taxId"), contact.taxId],
     [
       t("form.creditLimit"),
-      contact.creditLimit === null
-        ? null
-        : formatMoney(contact.creditLimit, membership.shop.currency, locale),
+      contact.creditLimit === null ? null : money(contact.creditLimit),
     ],
   ];
 
@@ -76,6 +89,43 @@ export default async function ContactPage({
           </Link>
         }
       />
+
+      <section
+        aria-labelledby="balance"
+        className={cn(cardClass, "flex flex-col items-start gap-1")}
+      >
+        <h2 id="balance" className="text-sm text-muted-foreground">
+          {t("balance.title")}
+        </h2>
+        {balance === 0 ? (
+          <p className="text-2xl font-bold">{t("balance.nothing")}</p>
+        ) : (
+          <>
+            <p className="font-semibold">
+              {t(balance > 0 ? "balance.theyOwe" : "balance.weOwe")}
+            </p>
+            <p className="text-3xl font-bold tabular-nums">
+              <bdi>{money(Math.abs(balance))}</bdi>
+            </p>
+          </>
+        )}
+        {overLimit > 0 && (
+          <p className="text-sm font-medium text-destructive">
+            {t("balance.overLimit", { amount: money(overLimit) })}
+          </p>
+        )}
+        {can(role, "contacts.openingBalance") && (
+          <Link
+            href={`/app/contacts/${contact.id}/opening-balance`}
+            className={buttonVariants({
+              variant: "outline",
+              className: "mt-3",
+            })}
+          >
+            {t(opening === null ? "opening.setTitle" : "opening.fixTitle")}
+          </Link>
+        )}
+      </section>
 
       <section className={cn(cardClass, "space-y-4")}>
         <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
@@ -107,6 +157,15 @@ export default async function ContactPage({
           )}
         </div>
       </section>
+
+      <Section title={t("statement.title")} titleId="statement">
+        <ContactStatement
+          entries={entries}
+          limit={STATEMENT_LIMIT}
+          currency={shop.currency}
+          locale={locale}
+        />
+      </Section>
     </Page>
   );
 }

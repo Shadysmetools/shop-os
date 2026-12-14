@@ -512,6 +512,35 @@
       "call": "Call",
       "whatsApp": "WhatsApp"
     },
+    "balance": {
+      "title": "Balance",
+      "nothing": "Nothing owed",
+      "theyOwe": "They owe you",
+      "weOwe": "You owe them",
+      "overLimit": "Over credit limit by {amount}"
+    },
+    "opening": {
+      "setTitle": "Set opening balance",
+      "fixTitle": "Fix opening balance",
+      "setHint": "What was owed before you started with Shop OS, from your notebook.",
+      "fixHint": "Type the right amount. The difference is added as a new line, and the old line stays.",
+      "direction": "Who owes who?",
+      "amount": "Amount"
+    },
+    "statement": {
+      "title": "Statement",
+      "empty": "No entries yet.",
+      "signs": "Plus (+) adds to what they owe you. Minus (-) takes from it, or is what you owe them.",
+      "latest": "Showing the latest {count} entries.",
+      "types": {
+        "opening": "Opening balance",
+        "invoice": "Invoice",
+        "payment": "Payment received",
+        "bill": "Supplier bill",
+        "supplier_payment": "Payment to supplier",
+        "return": "Return"
+      }
+    },
     "errors": {
       "nameRequired": "Enter a name",
       "nameTooLong": "Name must be 200 characters or less",
@@ -523,6 +552,9 @@
       "addressTooLong": "Address must be 200 characters or less",
       "taxIdTooLong": "Tax number must be 50 characters or less",
       "creditLimitInvalid": "Enter an amount like 5000",
+      "openingRequired": "Enter an amount, or 0",
+      "openingInvalid": "Enter an amount like 3200",
+      "directionRequired": "Choose who owes who",
       "notFound": "This contact doesn't exist",
       "notAllowed": "Your role can't make this change.",
       "shopChanged": "This page is for another shop: you switched shop in another tab. Reload the page.",

@@ -21,11 +21,13 @@ export type Currency = (typeof currencies)[number];
  * formatMoney(1250, "SAR", "ar") → "12.50 ر.س"
  * Western digits in every language (decided on #14): many Egyptian shops
  * print 12.50, not ١٢٫٥٠. KWD, BHD, OMR and JOD have 3 decimals.
+ * signed: a plus too, for a line of a statement (+EGP 12.50).
  */
 export function formatMoney(
   minorUnits: number,
   currency: string,
   locale: "ar" | "en",
+  signed = false,
 ): string {
   const format = new Intl.NumberFormat(
     locale === "ar" ? "ar-EG-u-nu-latn" : "en-US",
@@ -33,6 +35,7 @@ export function formatMoney(
       style: "currency",
       currency,
       currencyDisplay: locale === "ar" ? "symbol" : "code",
+      signDisplay: signed ? "exceptZero" : "auto",
     },
   );
   const decimals = format.resolvedOptions().maximumFractionDigits ?? 2;

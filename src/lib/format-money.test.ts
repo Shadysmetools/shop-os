@@ -32,3 +32,17 @@ describe("formatMoney", () => {
     expect(currencies).toContain("SAR");
   });
 });
+
+describe("formatMoney, with a sign (a line of a statement)", () => {
+  it.each([
+    [32000, "+EGP 320.00"],
+    [-20000, "-EGP 200.00"],
+  ])("%s is %s", (amount, text) => {
+    expect(clean(formatMoney(amount, "EGP", "en", true))).toBe(text);
+  });
+
+  it("has the sign in Arabic too", () => {
+    expect(formatMoney(100, "EGP", "ar", true)).toContain("+");
+    expect(formatMoney(-100, "EGP", "ar", true)).toContain("-");
+  });
+});
