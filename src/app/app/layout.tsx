@@ -2,8 +2,7 @@ import { getTranslations } from "next-intl/server";
 
 import { AppNav } from "@/components/app/app-nav";
 import { Container } from "@/components/app/container";
-import { ChooseShop } from "@/components/app/choose-shop";
-import { NoShop } from "@/components/app/no-shop";
+import { NoOpenShop } from "@/components/app/no-open-shop";
 import { ShopLogo } from "@/components/app/shop-logo";
 import { ShopSwitcher } from "@/components/app/shop-switcher";
 import { TabBar } from "@/components/app/tab-bar";
@@ -86,9 +85,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
         </Container>
       </header>
       {/* No open shop: no menu, and the same page on every /app address
-          instead of empty pages. With 2+ shops: choose one (T-ACC-15);
-          with none: an owner removed you, or your invite isn't accepted
-          yet (T-ACC-14). */}
+          instead of empty pages (NoOpenShop). */}
       {membership && (
         <>
           <AppNav role={membership.role} lowStockCount={lowStockCount} />
@@ -105,13 +102,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
         }
       >
         <main className="flex flex-1 flex-col">
-          {membership ? (
-            children
-          ) : memberships.length > 1 ? (
-            <ChooseShop memberships={memberships} />
-          ) : (
-            <NoShop />
-          )}
+          {membership ? children : <NoOpenShop memberships={memberships} />}
         </main>
       </Container>
     </>

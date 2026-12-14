@@ -121,9 +121,13 @@
       "language": "Language"
     }
   },
+  "ErrorPage": {
+    "title": "The page didn't load",
+    "body": "Something went wrong on our side. Your data is safe. Try again in a moment.",
+    "retry": "Try again"
+  },
   "Dashboard": {
     "greeting": "Hi {name}, how is the shop today?",
-    "noShop": "No shop yet",
     "lowStock": "Running low",
     "lowStockNone": "Nothing is running low",
     "products": "Products",
