@@ -1,0 +1,277 @@
+import { expect, test, type Browser, type Page } from "@playwright/test";
+
+import { asAdmin, rowsOf, signUp } from "../src/test/local-supabase";
+
+// T-CON-2 (#23): the customer and supplier screens. A cashier adds a
+// customer on a phone (Arabic) with only a name and a phone; the owner adds,
+// finds and edits a supplier on a computer (English).
+// Needs local Supabase (`pnpm db:start`).
+
+const password = "a-good-password-1";
+const origin = "http://localhost:3000";
+const phone = { width: 390, height: 844 };
+
+const newMobile = () =>
+  `010${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+
+async function makeShop() {
+  const id = crypto.randomUUID().slice(0, 8);
+  const name = `Contacts ${id}`;
+  const owner = await signUp(
+    `contacts-owner-${id}@example.com`,
+    { shop_name: name },
+    password,
+  );
+  const shopId = rowsOf(
+    await asAdmin("GET", `shops?select=id&name=eq.${encodeURIComponent(name)}`),
+  )[0].id as string;
+  const cashier = await signUp(
+    `contacts-cashier-${id}@example.com`,
+    {},
+    password,
+  );
+  await asAdmin("POST", "shop_members", {
+    shop_id: shopId,
+    user_id: cashier.user!.id,
+    role: "cashier",
+  });
+  return {
+    id,
+    shopId,
+    owner: owner.user!.email,
+    cashier: cashier.user!.email,
+  };
+}
+
+async function logIn(
+  browser: Browser,
+  email: string,
+  locale: "ar" | "en",
+  options: Parameters<Browser["newContext"]>[0] = {},
+) {
+  const page = await (await browser.newContext(options)).newPage();
+  const setLocale = (value: string) =>
+    page.context().addCookies([{ name: "NEXT_LOCALE", value, url: origin }]);
+  await setLocale("en");
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/app$/);
+  await setLocale(locale);
+  return page;
+}
+
+const contactsOf = async (shopId: string) =>
+  rowsOf(await asAdmin("GET", `contacts?shop_id=eq.${shopId}`));
+async function addContacts(rows: Record<string, unknown>[]) {
+  const res = await asAdmin("POST", "contacts", rows);
+  expect(res.status, JSON.stringify(res.body)).toBe(201);
+  return rowsOf(res);
+}
+const visibleNames = (page: Page) =>
+  page
+    .getByRole("main")
+    .getByRole("link", { name: /^(Customer|Supplier|Both) / })
+    .filter({ visible: true });
+
+test("a cashier on a phone adds a customer with only a name and phone", async ({
+  browser,
+}) => {
+  const { shopId, cashier } = await makeShop();
+  const page = await logIn(browser, cashier, "ar", { viewport: phone });
+
+  await page.goto("/app/more");
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "العملاء والموردين" })
+    .click();
+  await page.getByRole("link", { name: "ضيف أول عميل أو مورد" }).click();
+
+  // Three fields; the rest under "More details", without a credit limit.
+  const main = page.getByRole("main");
+  await expect(main.getByRole("textbox").filter({ visible: true })).toHaveCount(
+    2,
+  );
+  await expect(main.getByLabel("النوع")).toHaveValue("customer");
+  await page.getByText("تفاصيل أكتر").click();
+  await expect(main.getByLabel("العنوان")).toBeVisible();
+  await expect(main.getByLabel("أقصى مبلغ آجل")).toHaveCount(0);
+
+  const mobile = newMobile();
+  await page.getByLabel("الاسم").fill("الأسطى محمود");
+  await page.getByLabel("الموبايل").fill("0100");
+  await page.getByRole("button", { name: "احفظ" }).click();
+  await expect(page.getByText(/الرقم ده مش مظبوط/)).toBeVisible();
+  await expect(page.getByLabel("الموبايل")).toBeFocused();
+  await page.getByLabel("الموبايل").fill(mobile);
+  await page.getByRole("button", { name: "احفظ" }).click();
+
+  // His page: the number as people write it, with Call and WhatsApp.
+  await expect(
+    page.getByRole("heading", { name: "الأسطى محمود" }),
+  ).toBeVisible();
+  await expect(page.getByText(mobile)).toBeVisible();
+  await expect(page.getByRole("link", { name: "اتصل" })).toHaveAttribute(
+    "href",
+    `tel:+2${mobile}`,
+  );
+  await expect(page.getByRole("link", { name: "واتساب" })).toHaveAttribute(
+    "href",
+    `https://wa.me/2${mobile}`,
+  );
+  expect(await contactsOf(shopId)).toMatchObject([
+    { phone: `+2${mobile}`, type: "customer", credit_limit: null },
+  ]);
+
+  // The same person again, typed another way: refused, what I typed stays.
+  await page.goto("/app/contacts/new");
+  await page.getByLabel("الاسم").fill("محمود تاني");
+  await page.getByLabel("الموبايل").fill(`+2 ${mobile}`);
+  await page.getByRole("button", { name: "احفظ" }).click();
+  await expect(page.getByText(/الرقم ده متسجل قبل كده/)).toBeVisible();
+  await expect(page.getByLabel("الاسم")).toHaveValue("محمود تاني");
+  expect(await contactsOf(shopId)).toHaveLength(1);
+
+  // Nothing is wider than the phone.
+  for (const path of ["/app/contacts", "/app/contacts/new"]) {
+    await page.goto(path);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+  }
+});
+
+test("the owner adds a supplier with every detail, finds it under Suppliers, edits it", async ({
+  browser,
+}) => {
+  const { shopId, owner } = await makeShop();
+  await addContacts([
+    {
+      shop_id: shopId,
+      name: "Customer One",
+      type: "customer",
+      phone: `+2${newMobile()}`,
+    },
+    {
+      shop_id: shopId,
+      name: "Both Two",
+      type: "both",
+      phone: `+2${newMobile()}`,
+    },
+  ]);
+  const page = await logIn(browser, owner, "en");
+  await page
+    .getByRole("navigation", { name: "Main menu" })
+    .getByRole("link", { name: "Contacts" })
+    .click();
+  const tab = (name: string) =>
+    page
+      .getByRole("navigation", { name: "Show" })
+      .getByRole("link", { name, exact: true });
+  await expect(tab("All")).toHaveAttribute("aria-current", "page");
+  await expect(visibleNames(page)).toHaveCount(2);
+
+  // From the Suppliers tab, the form starts as a supplier.
+  await tab("Suppliers").click();
+  await expect(visibleNames(page)).toHaveText(["Both Two"]);
+  await page.getByRole("link", { name: "Add contact" }).click();
+  await expect(page.getByLabel("Type")).toHaveValue("supplier");
+  await page.getByLabel("Name").fill("Supplier Three");
+  await page.getByLabel("Phone").fill(newMobile());
+  await page.getByText("More details").click();
+  await page.getByLabel("Email").fill("three@example.com");
+  await page.getByLabel("Address").fill("Cairo, Ramses");
+  await page.getByLabel("Tax number").fill("123-456");
+  await page.getByLabel("Credit limit").fill("5000");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Supplier Three" }),
+  ).toBeVisible();
+  const main = page.getByRole("main");
+  for (const text of [
+    "Supplier",
+    "three@example.com",
+    "Cairo, Ramses",
+    "123-456",
+    /EGP\s5,000\.00/,
+  ])
+    await expect(main.getByText(text).first()).toBeVisible();
+
+  // Edit: every field is there with its value; an emptied one is cleared.
+  await page.getByRole("link", { name: "Edit" }).click();
+  await expect(page.getByLabel("Credit limit")).toHaveValue("5000.00");
+  await page.getByLabel("Name").fill("Supplier Renamed");
+  await page.getByLabel("Email").fill("");
+  await page.getByLabel("Credit limit").fill("");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Supplier Renamed" }),
+  ).toBeVisible();
+  await expect(main.getByText("Email")).toHaveCount(0);
+  await expect(main.getByText("Credit limit")).toHaveCount(0);
+
+  await page.getByRole("link", { name: "All contacts" }).click();
+  await tab("Suppliers").click();
+  await expect(visibleNames(page)).toHaveText(["Supplier Renamed", "Both Two"]);
+  await tab("Customers").click();
+  await expect(visibleNames(page)).toHaveText(["Both Two", "Customer One"]);
+});
+
+test("a long list has pages that stay on the same tab", async ({ browser }) => {
+  const { shopId, owner } = await makeShop();
+  await addContacts(
+    Array.from({ length: 30 }, (_, n) => ({
+      shop_id: shopId,
+      type: "supplier",
+      name: `Supplier ${n}`,
+      phone: `+2${newMobile()}`,
+    })),
+  );
+  const page = await logIn(browser, owner, "en");
+  await page.goto("/app/contacts?type=supplier");
+  await expect(visibleNames(page)).toHaveCount(25);
+  await page.getByRole("link", { name: "Next" }).click();
+  await expect(page).toHaveURL(/type=supplier&page=2$/);
+  await expect(visibleNames(page)).toHaveCount(5);
+  await expect(page.getByText("30 contacts · Page 2 of 2")).toBeVisible();
+});
+
+test("another shop's contact, or a made-up one, is not found", async ({
+  browser,
+}) => {
+  const mine = await makeShop();
+  const other = await makeShop();
+  const [theirs] = await addContacts([
+    {
+      shop_id: other.shopId,
+      name: "Customer Secret",
+      phone: `+2${newMobile()}`,
+    },
+  ]);
+  const page = await logIn(browser, mine.owner, "en");
+  for (const id of [theirs.id, "not-an-id"])
+    for (const path of [`/app/contacts/${id}`, `/app/contacts/${id}/edit`]) {
+      await page.goto(path);
+      await expect(
+        page.getByText("This page could not be found"),
+      ).toBeVisible();
+      await expect(page.getByText("Customer Secret")).toHaveCount(0);
+    }
+});
+
+// T-ACC-17: Save tapped before the page's scripts arrive still saves.
+test("Save works before the page is ready", async ({ browser }) => {
+  const { shopId, owner } = await makeShop();
+  const page = await logIn(browser, owner, "en", { javaScriptEnabled: false });
+  await page.goto("/app/contacts/new");
+  await page.getByLabel("Name").fill("Customer Early");
+  await page.getByLabel("Phone").fill(newMobile());
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Customer Early" }),
+  ).toBeVisible();
+  expect(await contactsOf(shopId)).toHaveLength(1);
+});
