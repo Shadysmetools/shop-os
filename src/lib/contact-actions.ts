@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { getMyMembership } from "@/lib/auth";
+import { getMyMembership, requireUser } from "@/lib/auth";
 import { saveContact, typedValues } from "@/lib/contacts/contact-form";
 import { SupabaseContactRepository } from "@/lib/contacts/supabase-contact-repository";
 import { can } from "@/lib/permissions";
@@ -26,6 +26,9 @@ export async function saveContactAction(
   _prev: ContactFormState,
   formData: FormData,
 ): Promise<ContactFormState> {
+  // The same check as the pages. The proxy normally stops a logged-out
+  // person earlier; it must not be the only check.
+  await requireUser();
   const values = typedValues(formData);
   const membership = await getMyMembership().catch(() => "failed" as const);
   // My shops can't be read (an outage): say "try again", keep the form.
