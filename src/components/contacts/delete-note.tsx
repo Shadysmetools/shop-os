@@ -41,6 +41,8 @@ export function DeleteNote({
   useEffect(
     () => () => {
       if (!deleting.current) return;
+      // Already somewhere else (typing the next note): leave the focus there.
+      if (document.activeElement !== document.body) return;
       const heading = document.getElementById("notes");
       heading?.setAttribute("tabindex", "-1");
       heading?.focus();

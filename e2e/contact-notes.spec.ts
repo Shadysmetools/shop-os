@@ -213,4 +213,17 @@ test("slow answers: nothing is added twice, lost or cut", async ({
   answer();
   await expect(page.getByText("No notes yet.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Notes" })).toBeFocused();
+
+  // Already typing the next note while the old one is deleted: the cursor
+  // stays in the box.
+  await page.unrouteAll({ behavior: "wait" });
+  await add.click();
+  await expect(notes(page)).toHaveCount(1);
+  await hold();
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Yes, delete" }).click();
+  await box.fill("Next");
+  answer();
+  await expect(page.getByText("No notes yet.")).toBeVisible();
+  await expect(box).toBeFocused();
 });
