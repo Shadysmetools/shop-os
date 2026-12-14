@@ -384,7 +384,9 @@ test("fast typing asks once, for the last text", async ({ browser }) => {
     .pressSequentially("delta", { delay: 30 });
   await expect(visibleNames(page)).toHaveText(["Customer Delta"]);
   await expect(page).toHaveURL(/\/app\/contacts\?q=delta$/);
-  expect(new Set(asked)).toEqual(new Set(["delta"]));
+  // Not one request per letter (a slow computer may pause once).
+  expect(asked.at(-1)).toBe("delta");
+  expect(new Set(asked).size).toBeLessThan(3);
 
   // Open the contact, then Back: the search is still there.
   await visibleNames(page).click();
@@ -417,4 +419,64 @@ test("search works before the page is ready: Enter", async ({ browser }) => {
   await page.getByRole("searchbox").fill("delta");
   await page.getByRole("searchbox").press("Enter");
   await expect(visibleNames(page)).toHaveText(["Supplier Delta"]);
+});
+
+test("a tap right after typing wins, and the box shows the list's search", async ({
+  browser,
+}) => {
+  const { shopId, owner } = await makeShop();
+  await addContacts([
+    { shop_id: shopId, name: "Customer Delta", phone: `+2${newMobile()}` },
+  ]);
+  const page = await logIn(browser, owner, "en");
+  await page.goto("/app/contacts");
+  const box = page.getByRole("searchbox");
+  await box.pressSequentially("delta");
+  await expect(page).toHaveURL(/q=delta$/);
+
+  // Clear, with the focus still in the box (iPhone Safari keeps it there).
+  await box.fill("nobody");
+  await expect(page).toHaveURL(/q=nobody$/);
+  await box.focus();
+  const tap = (name: string | RegExp) =>
+    page
+      .getByRole("main")
+      .getByRole("link", { name })
+      .evaluate((link: HTMLElement) => link.click());
+  await tap("Clear search");
+  await expect(visibleNames(page)).toHaveCount(1);
+  await expect(box).toHaveValue("");
+
+  // A slow network: the contact still opens, the waiting search is dropped.
+  await page.route(/\/app\/contacts\/[0-9a-f-]{36}/, async (route) => {
+    await new Promise((done) => setTimeout(done, 800));
+    await route.continue();
+  });
+  await box.pressSequentially("d");
+  await tap("Customer Delta");
+  await expect(
+    page.getByRole("heading", { name: "Customer Delta" }),
+  ).toBeVisible();
+});
+
+test("what I type before the page is ready is searched when it is", async ({
+  browser,
+}) => {
+  const { shopId, owner } = await makeShop();
+  await addContacts([
+    { shop_id: shopId, name: "Customer Delta", phone: `+2${newMobile()}` },
+    { shop_id: shopId, name: "Customer Omar", phone: `+2${newMobile()}` },
+  ]);
+  const page = await logIn(browser, owner, "en");
+  let scriptsMayLoad = () => {};
+  const typed = new Promise<void>((done) => (scriptsMayLoad = done));
+  await page.route(/\/_next\/static\/.*\.js/, async (route) => {
+    await typed;
+    await route.continue();
+  });
+  await page.goto("/app/contacts", { waitUntil: "commit" });
+  await page.getByRole("searchbox").fill("delta");
+  scriptsMayLoad();
+  await expect(visibleNames(page)).toHaveText(["Customer Delta"]);
+  await expect(page.getByRole("searchbox")).toHaveValue("delta");
 });

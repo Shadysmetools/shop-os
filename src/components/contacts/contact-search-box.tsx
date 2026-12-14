@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useTransition } from "react";
+import { useEffect, useEffectEvent, useRef, useTransition } from "react";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,23 +25,21 @@ export function ContactSearchBox({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const input = useRef<HTMLInputElement>(null);
+  // A search waiting for the next key, and the last text asked for.
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const asked = useRef<string | null>(query);
 
-  // The search changed without typing (Clear, Back): show it in the box.
-  // Never while someone is typing in it.
-  useEffect(() => {
-    const box = input.current;
-    if (box && document.activeElement !== box) box.value = query;
-  }, [query]);
-  // Going to a tab or a contact: forget a search still waiting, or it would
-  // bring me back to the old tab.
-  useEffect(() => () => clearTimeout(timer.current), [type]);
+  function forgetWaiting() {
+    clearTimeout(timer.current);
+    timer.current = undefined;
+  }
 
   function search() {
-    clearTimeout(timer.current);
+    forgetWaiting();
     const params = new URLSearchParams();
     if (type) params.set("type", type);
-    const text = input.current?.value.trim();
+    const text = input.current?.value.trim() ?? "";
+    asked.current = text;
     if (text) params.set("q", text);
     // replace: Back leaves the list instead of undoing letter by letter.
     startTransition(() =>
@@ -51,6 +49,37 @@ export function ContactSearchBox({
       ),
     );
   }
+
+  // Typed before the page was ready: nobody was listening, so search now.
+  const searchIfTyped = useEffectEvent(() => {
+    if (input.current && input.current.value.trim() !== query) search();
+  });
+  useEffect(() => {
+    searchIfTyped();
+    return () => clearTimeout(timer.current);
+  }, []);
+
+  // The list now shows a search I didn't type (Clear, a tab, Back): put it
+  // in the box. Not while my own typing is waiting or on its way.
+  useEffect(() => {
+    if (pending || timer.current !== undefined) return;
+    if (input.current && asked.current !== query) input.current.value = query;
+    asked.current = query;
+  }, [query, type, pending]);
+
+  // A tap on any link wins over a waiting search, which would otherwise
+  // cancel it on a slow network.
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      if (!(event.target instanceof Element) || !event.target.closest("a"))
+        return;
+      forgetWaiting();
+      asked.current = null; // the box must follow the page I go to
+    };
+    document.addEventListener("click", onClick, { capture: true });
+    return () =>
+      document.removeEventListener("click", onClick, { capture: true });
+  }, []);
 
   return (
     <form

@@ -487,7 +487,7 @@
       "noneHere": "مفيش حد هنا لسه.",
       "count": "{total, plural, =0 {مفيش أسماء} one {اسم واحد} two {اسمين} few {# أسماء} other {# اسم}}",
       "searchLabel": "ابحث بالاسم أو الرقم",
-      "searching": "بندوّر...",
+      "searching": "بندور...",
       "noMatches": "مفيش حد بالاسم أو الرقم ده.",
       "clear": "امسح البحث"
     },
