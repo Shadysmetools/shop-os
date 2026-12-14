@@ -82,6 +82,8 @@ it("a cashier adds and edits, but a credit limit or archiving is notAllowed", as
     refused,
   );
   expect(await cashier.archive(shopA, id)).toEqual(refused);
+  await repoFor(ahmed).archive(shopA, id);
+  expect(await cashier.restore(shopA, id)).toEqual(refused);
 });
 
 it("someone outside the shop can't add a contact: throws", async () => {

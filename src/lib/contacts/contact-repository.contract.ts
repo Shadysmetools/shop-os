@@ -134,6 +134,17 @@ export function contactRepositoryContract(
       expect((await repo.get(shopId, id))?.isActive).toBe(false);
     });
 
+    it("restore brings an archived contact back to the list", async () => {
+      const { repo, shopId } = setup();
+      const contact = await add();
+      await repo.archive(shopId, contact.id);
+      expect(await repo.restore(shopId, contact.id)).toEqual({
+        ok: true,
+        contact,
+      });
+      expect((await repo.list(shopId)).map((c) => c.id)).toContain(contact.id);
+    });
+
     it("the list shows the newest contact first", async () => {
       const { repo, shopId } = setup();
       const first = await add();
@@ -162,6 +173,7 @@ export function contactRepositoryContract(
       );
       expect(await repo.update(shopId, id, {})).toEqual(notFound);
       expect(await repo.archive(shopId, id)).toEqual(notFound);
+      expect(await repo.restore(shopId, id)).toEqual(notFound);
       expect(await otherShop.repo.get(otherShop.shopId, id)).toEqual(
         theirs.contact,
       );

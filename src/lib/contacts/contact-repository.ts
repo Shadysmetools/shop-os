@@ -33,14 +33,18 @@ export type ContactChanges = Partial<ContactInput>;
 export type ContactError =
   | "phoneInvalid" // not a phone number
   | "phoneTaken" // a contact of this shop has this phone (maybe archived)
-  | "notAllowed" // a cashier may not set a credit limit or archive
+  | "notAllowed" // a cashier may not set a credit limit, archive or restore
   | "notFound"; // no such contact in this shop
 
 export type ContactResult =
   { ok: true; contact: Contact } | { ok: false; error: ContactError };
 
 export interface ContactRepository {
-  /** Contacts of the shop, newest first. Archived ones only if asked. */
+  /**
+   * Contacts of the shop, newest first. Archived ones only if asked.
+   * The database answers at most 1,000 rows: a screen needs a search with
+   * pages instead (T-CON-2, T-CON-3), like ProductRepository.search.
+   */
   list(
     shopId: string,
     options?: { includeArchived?: boolean },
@@ -55,4 +59,9 @@ export interface ContactRepository {
   ): Promise<ContactResult>;
   /** Hide from lists; never deleted (invoices and balances point to it). */
   archive(shopId: string, id: string): Promise<ContactResult>;
+  /**
+   * Bring an archived contact back. Its phone stayed taken all along, so
+   * adding the person again answers "phoneTaken".
+   */
+  restore(shopId: string, id: string): Promise<ContactResult>;
 }

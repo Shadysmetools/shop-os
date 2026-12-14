@@ -17,7 +17,9 @@ import { normalizePhone } from "./normalize-phone";
 // they may see and change. Every query also filters by shop_id itself.
 //
 // Someone outside the shop: create throws the database's permission error
-// (42501); update and archive return "notFound", because RLS hides the row.
+// (42501), or "notAllowed" when a credit limit is given (the trigger runs
+// first); update, archive and restore return "notFound", because RLS hides
+// the row.
 
 type Row = {
   id: string;
@@ -132,6 +134,10 @@ export class SupabaseContactRepository implements ContactRepository {
 
   archive(shopId: string, id: string) {
     return this.change(shopId, id, { isActive: false });
+  }
+
+  restore(shopId: string, id: string) {
+    return this.change(shopId, id, { isActive: true });
   }
 
   private async change(

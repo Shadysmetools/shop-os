@@ -76,10 +76,22 @@ export class FakeContactRepository implements ContactRepository {
     return { ok: true, contact: copy(contact) };
   }
 
-  async archive(shopId: string, id: string): Promise<ContactResult> {
+  async archive(shopId: string, id: string) {
+    return this.setActive(shopId, id, false);
+  }
+
+  async restore(shopId: string, id: string) {
+    return this.setActive(shopId, id, true);
+  }
+
+  private async setActive(
+    shopId: string,
+    id: string,
+    isActive: boolean,
+  ): Promise<ContactResult> {
     const contact = this.find(shopId, id);
     if (!contact) return { ok: false, error: "notFound" };
-    contact.isActive = false;
+    contact.isActive = isActive;
     return { ok: true, contact: copy(contact) };
   }
 
