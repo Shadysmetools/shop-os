@@ -185,3 +185,39 @@ test("a SKU taken after the preview: checked again at import; a new preview clea
   await expect(page.getByText("0 of 1 rows are ready.")).toBeVisible();
   await expect(nothing).toHaveCount(0);
 });
+
+test("the file box is ours, in Arabic: no 'No file chosen' from the browser", async ({
+  page,
+}) => {
+  await ownerOnImportPage(page, crypto.randomUUID().slice(0, 8));
+  await page
+    .context()
+    .addCookies([
+      { name: "NEXT_LOCALE", value: "ar", url: "http://localhost:3000" },
+    ]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/app/products/import");
+  await expect(page.getByText("لسه مختارتش ملف")).toBeVisible();
+  // The browser's own box (always in the browser's language) is hidden.
+  const box = (await page.locator("#import-file").boundingBox())!;
+  expect(box.width).toBeLessThanOrEqual(1);
+
+  const choose = page.getByRole("button", { name: "اختار ملف", exact: true });
+  expect((await choose.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    choose.click(),
+  ]);
+  await chooser.setFiles({
+    name: "products.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(bom + header, "utf8"),
+  });
+  await expect(page.getByText("products.csv")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "غيّر الملف", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "معاينة", exact: true }),
+  ).toBeVisible();
+});

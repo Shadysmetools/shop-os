@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState, useRef, useState } from "react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -17,6 +17,7 @@ import {
 export function ImportForm({ shopId }: { shopId: string }) {
   const t = useTranslations("Products.import");
   const [file, setFile] = useState<File | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   return (
     <section className="flex flex-col gap-4">
@@ -24,13 +25,32 @@ export function ImportForm({ shopId }: { shopId: string }) {
         <label htmlFor="import-file" className="font-semibold">
           {t("file")}
         </label>
+        {/* The real file input is hidden, like the logo in Settings (T-UX-1):
+            the browser's own "Choose File / No file chosen" is English
+            whatever the page language is. */}
         <input
+          ref={fileInput}
           id="import-file"
           type="file"
           accept=".csv,text/csv"
           onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          className="text-sm file:me-3 file:rounded-lg file:border file:border-input file:bg-transparent file:px-3 file:py-2.5"
+          className="sr-only"
         />
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => fileInput.current?.click()}
+          >
+            {file ? t("fileChange") : t("fileChoose")}
+          </Button>
+          <span
+            dir="auto"
+            className="min-w-0 truncate text-sm text-muted-foreground"
+          >
+            {file?.name ?? t("fileNone")}
+          </span>
+        </div>
       </div>
       {/* A new file starts over: the steps below forget the old preview. */}
       {file && (
