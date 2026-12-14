@@ -72,3 +72,22 @@ export function overCreditLimitBy(
   if (limit === null) return 0;
   return Math.max(0, balance + saleOnCredit - limit);
 }
+
+/**
+ * A sales line: quantity × price, rounded to whole piastres (half goes up).
+ * Quantities have at most 3 decimals (kg, liter), so count in thousandths:
+ * whole numbers only, no float errors. The database computes the same when it
+ * saves (it can't trust a number from the browser); a database test checks
+ * that they agree.
+ */
+export function lineTotal(qty: number, unitPrice: number): number {
+  const thousandths = BigInt(Math.round(qty * 1000)) * BigInt(unitPrice);
+  return Number((thousandths + BigInt(500)) / BigInt(1000));
+}
+
+/** A document: the sum of its rounded lines (PRD 04, "Rounding"). */
+export function documentTotal(
+  lines: { qty: number; unitPrice: number }[],
+): number {
+  return lines.reduce((sum, l) => sum + lineTotal(l.qty, l.unitPrice), 0);
+}

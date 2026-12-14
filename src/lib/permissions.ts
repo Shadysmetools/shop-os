@@ -23,6 +23,8 @@ const rules = {
   "sales.create": ["owner", "manager", "cashier"],
   // See all sales (a cashier sees only their own, D4)
   "sales.viewAll": ["owner", "manager"],
+  // Cancel an invoice: its stock comes back (the database: cancel_sale)
+  "sales.cancelInvoice": ["owner", "manager"],
   // See, add and edit customers and suppliers (PRD 03)
   "contacts.manage": ["owner", "manager", "cashier"],
   // Set a contact's credit limit (the database: trigger contacts_guard_fields)

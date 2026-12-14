@@ -74,14 +74,44 @@ This is the milestone that makes Shop OS worth paying for. A cashier sells in se
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `sales_documents` | `id`, `shop_id`, `type` (`quotation`/`order`/`invoice`/`credit_note`), `number`, `contact_id`, `status`, `source_id` (quote → order → invoice), `subtotal`, `discount_total`, `tax_total`, `total`, `paid_total`, `created_by`, `created_at` | One table, many types. `number` unique per shop and type, e.g. `INV-2026-00042`. |
-| `sales_lines` | `id`, `shop_id`, `document_id`, `product_id`, `qty`, `unit_price`, `discount_pct`, `unit_cost` (snapshot), `line_total` | Cost snapshot makes profit reports correct later. |
+| `sales_documents` | `id`, `shop_id`, `type` (`quotation`/`order`/`invoice`/`credit_note`), `number`, `contact_id`, `status`, `source_id` (quote → order → invoice), `subtotal`, `discount_total`, `tax_total`, `total`, `paid_total`, `created_by`, `created_at` | One table, many types. `number` unique per shop and type, e.g. `INV-0001`. Built so far (T-SAL-1): `type`, `number`, `status`, `contact_id`, `contact_name` (a copy), `source_id`, `total`, `created_by`. |
+| `sales_lines` | `id`, `shop_id`, `document_id`, `product_id`, the product's names and unit (copies), `qty`, `unit_price`, `discount_pct`, `unit_cost` (snapshot), `line_total` | Cost snapshot makes profit reports correct later. |
 | `stock_reservations` | `id`, `shop_id`, `order_id`, `product_id`, `qty`, `released_at` | Feeds `reserved` in the `stock_levels` view. |
 | `approvals` | `id`, `shop_id`, `document_id`, `reason` (`discount_over_20`), `requested_by`, `status` (`pending`/`approved`/`rejected`), `decided_by`, `decided_at` | |
 | `payments` | from SO-M3, plus `document_id` | |
-| `doc_counters` | `shop_id`, `doc_type`, `year`, `last_number` | For gap-free numbers per shop. |
+| `doc_counters` | `shop_id`, `doc_type`, `last_number` | For gap-free numbers per shop: `Q-0001`, `SO-0001`, `INV-0001`. |
 
-Statuses: Quotation (Draft, Sent, Converted, Expired). Order (Draft, Pending approval, Confirmed, Invoiced, Cancelled). Invoice (Unpaid, Partially paid, Paid, Returned).
+### Statuses
+
+What T-SAL-1 built. Each step makes a new document with its own number and the same lines. Any move that isn't an arrow here is refused, by the app (`src/lib/sales/sales-status.ts`) and by the database.
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  state "Quotation (Q-0001)" as Q {
+    draft --> converted: confirm
+    draft --> q_cancelled: cancel
+    state "cancelled" as q_cancelled
+  }
+  state "Order (SO-0001)" as O {
+    confirmed --> invoiced: create invoice
+    invoiced --> confirmed: its invoice was cancelled
+    confirmed --> o_cancelled: cancel
+    state "cancelled" as o_cancelled
+  }
+  state "Invoice (INV-0001)" as I {
+    posted --> i_cancelled: cancel (owner, manager)
+    state "cancelled" as i_cancelled
+  }
+  converted --> confirmed: makes an order
+  invoiced --> posted: makes an invoice, stock goes out
+```
+
+- Only a draft quotation can be edited. A posted invoice is never edited: cancel it (its stock comes back with opposite movements) and make a new one from the same order.
+- The lines copy the product's name and price when it's added, so a later price change doesn't touch a quotation.
+- An order or invoice belongs to the seller who made the quotation, also when the owner confirmed it (D4). The stock movement says who really did it.
+
+Later tickets add to this. The full list: Quotation (Draft, Sent, Converted, Expired). Order (Draft, Pending approval, Confirmed, Invoiced, Cancelled). Invoice (Unpaid, Partially paid, Paid, Returned).
 
 ## Screens
 
