@@ -27,6 +27,8 @@ export type LedgerEntry = {
   type: LedgerEntryType;
   amount: number; // piastres, with the sign above
   createdAt: string;
+  // What caused it (SAL and PUR): which invoice, payment, bill or return.
+  ref: { type: string; id: string } | null;
   // Who made it: a cashier gets the first name only and never an email
   // (the same rule as the stock history, T-UX-3).
   userName: string | null;

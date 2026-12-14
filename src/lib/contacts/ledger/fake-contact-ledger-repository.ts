@@ -33,6 +33,7 @@ export class FakeContactLedgerRepository implements ContactLedgerRepository {
       type,
       amount,
       createdAt: new Date().toISOString(),
+      ref: null,
       userName: "Owner",
       userEmail: "owner@example.com",
       userDeleted: false,

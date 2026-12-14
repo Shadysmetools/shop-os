@@ -19,6 +19,8 @@ type StatementRow = {
   entry_type: LedgerEntryType;
   amount: number;
   created_at: string;
+  ref_type: string | null;
+  ref_id: string | null;
   user_name: string | null;
   user_email: string | null;
   user_deleted: boolean;
@@ -71,6 +73,10 @@ export class SupabaseContactLedgerRepository implements ContactLedgerRepository 
       type: row.entry_type,
       amount: row.amount,
       createdAt: row.created_at,
+      ref:
+        row.ref_type && row.ref_id
+          ? { type: row.ref_type, id: row.ref_id }
+          : null,
       userName: row.user_name,
       userEmail: row.user_email,
       userDeleted: row.user_deleted,

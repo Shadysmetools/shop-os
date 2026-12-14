@@ -15,8 +15,14 @@ create table public.contact_ledger (
   id uuid primary key default gen_random_uuid(),
   shop_id uuid not null references public.shops (id) on delete cascade,
   contact_id uuid not null,
-  -- Piastres (50000 = 500 EGP), CLAUDE.md rule 4.
-  amount bigint not null check (amount <> 0),
+  -- The order lines were added. Lines saved together (an invoice and its
+  -- payment) have the same created_at.
+  seq bigint generated always as identity,
+  -- Piastres (50000 = 500 EGP), CLAUDE.md rule 4. At most 20 billion EGP
+  -- (fixing an opening balance from + to - 10 billion), so a balance is
+  -- still exact in JavaScript.
+  amount bigint not null
+    check (amount <> 0 and amount between -2000000000000 and 2000000000000),
   entry_type text not null check (entry_type in (
     'opening', 'invoice', 'payment', 'bill', 'supplier_payment', 'return'
   )),
@@ -39,6 +45,8 @@ create index contact_ledger_shop_contact_created_idx
 
 -- Fills created_by_name from the account, whatever the insert says. The
 -- function (T-UX-3) only uses created_by, so both ledgers share it.
+comment on function private.stock_movement_name() is
+  'Shared by stock_movements and contact_ledger (T-CON-4): use only created_by and created_by_name here.';
 create trigger contact_ledger_name
   before insert on public.contact_ledger
   for each row execute function private.stock_movement_name();
@@ -151,6 +159,8 @@ returns table (
   entry_type text,
   amount bigint,
   created_at timestamptz,
+  ref_type text,
+  ref_id uuid,
   user_name text,      -- cashier: first name only
   user_email text,     -- null for a cashier, and once the account is deleted
   user_deleted boolean -- the account is gone (the name is the copy)
@@ -161,7 +171,7 @@ security definer
 set search_path = ''
 as $$
   select
-    l.id, l.entry_type, l.amount, l.created_at,
+    l.id, l.entry_type, l.amount, l.created_at, l.ref_type, l.ref_id,
     case
       when me.manages then l.created_by_name
       -- First word, splitting on ANY space (no-break, zero-width and
@@ -189,7 +199,7 @@ as $$
   where (select private.is_member(p_shop_id))
     and l.shop_id = p_shop_id
     and l.contact_id = p_contact_id
-  order by l.created_at desc, l.id
+  order by l.created_at desc, l.seq desc
   limit least(greatest(coalesce(p_limit, 50), 1), 200);
 $$;
 

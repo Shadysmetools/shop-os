@@ -198,6 +198,31 @@ describe("contact_ledger: who may do what", () => {
     expect(opening).toBe(balance);
   });
 
+  it("lines saved together keep their order, and say what caused them", async () => {
+    const id = await newContact(shopA);
+    const invoice = crypto.randomUUID();
+    const line = {
+      shop_id: shopA,
+      contact_id: id,
+      entry_type: "invoice",
+      ref_type: "invoice",
+      ref_id: invoice,
+    };
+    // One request = one transaction = the same created_at.
+    const saved = await asAdmin(
+      "POST",
+      "contact_ledger?select=id",
+      [1, 2, 3, 4, 5, 6].map((amount) => ({ ...line, amount })),
+    );
+    expect(saved.status).toBe(201);
+    const entries = await repoFor(ahmed).statement(shopA, id);
+    expect(entries.map((e) => e.amount)).toEqual([6, 5, 4, 3, 2, 1]);
+    expect(entries[0].ref).toEqual({ type: "invoice", id: invoice });
+    // So big that JavaScript could no longer add it up exactly: refused.
+    const huge = { ...line, amount: 2_000_000_000_001 };
+    expect((await asAdmin("POST", "contact_ledger", huge)).status).toBe(400);
+  });
+
   it("a contact with lines can't be deleted, not even by an admin", async () => {
     const id = await newContact(shopA);
     await open(ahmed, shopA, id);
