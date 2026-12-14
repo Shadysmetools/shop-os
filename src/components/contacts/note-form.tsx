@@ -4,12 +4,13 @@ import { useTranslations } from "next-intl";
 import {
   startTransition,
   useActionState,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type SubmitEvent,
 } from "react";
 
+import { useSendOnce } from "@/components/app/use-send-once";
 import { FormField } from "@/components/auth/form-field";
 import { useHydrated } from "@/components/auth/use-hydrated";
 import { Button } from "@/components/ui/button";
@@ -18,9 +19,8 @@ import { fieldErrors } from "@/lib/validation/auth";
 import { noteSchema } from "@/lib/validation/contacts";
 
 // "Add note" on a contact's page (T-CON-5). Checked here, again in the
-// Server Action, then by the database. Sent only by JavaScript, so a double
-// tap can't add the note twice; until the page is ready the button is off
-// (#167).
+// Server Action, then by the database. Sent only by JavaScript, once per tap
+// (useSendOnce); until the page is ready the button is off (#167).
 export function NoteForm({
   shopId,
   contactId,
@@ -39,19 +39,20 @@ export function NoteForm({
   > | null>(null);
   const errors = clientErrors ?? (pending ? {} : (state.errors ?? {}));
   const ready = useHydrated();
+  const canSend = useSendOnce(state);
 
   // After a success, empty the box. Only if it still holds what was sent:
-  // something typed while saving isn't thrown away.
+  // something typed while saving isn't thrown away. (Layout effect: see
+  // useSendOnce.)
   const input = useRef<HTMLInputElement>(null);
   const sent = useRef("");
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (state.saved && input.current?.value === sent.current)
       input.current.value = "";
   }, [state]);
 
   function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
     const data = new FormData(event.currentTarget);
     const body = String(data.get("body") ?? "");
     const parsed = noteSchema.safeParse({ body });
@@ -59,6 +60,7 @@ export function NoteForm({
       setClientErrors(fieldErrors(parsed));
       return;
     }
+    if (!canSend()) return;
     setClientErrors(null);
     sent.current = body;
     startTransition(() => formAction(data));
