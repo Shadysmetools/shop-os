@@ -13,6 +13,7 @@ import {
 
 import { SaveBar } from "@/components/app/save-bar";
 import { FormField } from "@/components/auth/form-field";
+import { useHydrated } from "@/components/auth/use-hydrated";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -89,6 +90,9 @@ export function ProductForm({
   const err = (field: string) =>
     errors[field] ? t(`errors.${errors[field]}`) : undefined;
   const isNew = !product;
+  // Off until the page is ready (#167): an early tap would reload the page
+  // and lose what was typed.
+  const ready = useHydrated();
 
   const money = (piastres?: number | null) =>
     piastres === undefined || piastres === null
@@ -96,6 +100,15 @@ export function ProductForm({
       : toMoneyInput(piastres, decimals);
   const [cost, setCost] = useState(money(product?.costPrice));
   const [price, setPrice] = useState(money(product?.salePrice));
+  // The boxes keep their own text (defaultValue); cost and price are copies,
+  // for the margin. With value={...}, React would empty what was typed
+  // before the page was ready (#167). So read the boxes once at the start.
+  const costBox = useRef<HTMLInputElement>(null);
+  const priceBox = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (costBox.current) setCost(costBox.current.value);
+    if (priceBox.current) setPrice(priceBox.current.value);
+  }, []);
   const costMinor = parseMoney(cost, decimals);
   const priceMinor = parseMoney(price, decimals);
   // No cost typed: no margin (an empty cost counts as 0, and "Margin:
@@ -151,7 +164,8 @@ export function ProductForm({
         label={t("form.salePrice")}
         dir="ltr"
         inputMode="decimal"
-        value={price}
+        ref={priceBox}
+        defaultValue={money(product?.salePrice)}
         onChange={(e) => setPrice(e.target.value)}
         error={err("salePrice")}
       />
@@ -269,7 +283,8 @@ export function ProductForm({
             label={t("form.costPrice")}
             dir="ltr"
             inputMode="decimal"
-            value={cost}
+            ref={costBox}
+            defaultValue={money(product?.costPrice)}
             onChange={(e) => setCost(e.target.value)}
             error={err("costPrice")}
           />
@@ -314,7 +329,7 @@ export function ProductForm({
       <SaveBar>
         <Button
           type="submit"
-          disabled={pending}
+          disabled={pending || !ready}
           className="h-12 flex-1 md:h-10 md:flex-none"
         >
           {t("form.save")}
