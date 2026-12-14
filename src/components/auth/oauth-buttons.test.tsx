@@ -20,7 +20,7 @@ describe("OAuthButtons", () => {
     expect(await html()).toContain("orEmail");
   });
 
-  it.each([undefined, "", "false"])(
+  it.each([undefined, "", "false", "TRUE", "1"])(
     "GOOGLE_SIGN_IN_ENABLED=%j: nothing at all, not even the line",
     async (value) => {
       vi.stubEnv("GOOGLE_SIGN_IN_ENABLED", value);

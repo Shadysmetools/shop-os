@@ -156,6 +156,7 @@ Names from `.env.example`:
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `shop-os-staging` publishable key | `shop-os-prod` publishable key | Yes (RLS protects the data) |
 | `SUPABASE_SECRET_KEY` | `shop-os-staging` secret key | `shop-os-prod` secret key | **No**, server only, never `NEXT_PUBLIC_` |
 | `APP_ENV` | `staging` | `production` | No |
+| `GOOGLE_SIGN_IN_ENABLED` | `true` once Google is on in Supabase, else leave it out | same | No |
 
 ## How to work
 
@@ -209,7 +210,7 @@ The SMTP password lives **only** in Supabase's settings: never in the repo, `.en
 1. **Google Cloud console:** APIs & Services → Credentials → Create OAuth client ID → *Web application*. Under **Authorized redirect URIs**, add the **Callback URL** that Supabase shows in step 2 (it ends in `/auth/v1/callback`). On the OAuth consent screen, use the app name Shop OS and the scopes `email`, `profile` and `openid` only.
 2. **Supabase:** Authentication → Sign In / Providers → **Google** → enable, then paste the Client ID and Client Secret.
 3. **Supabase:** Authentication → URL Configuration → **Redirect URLs**: add `https://<this environment's site>/auth/callback**`. Add `https://*-<team>.vercel.app/auth/callback**` too if you want Google sign-in on PR previews. Keep the `**` at the end: the app adds `?from=login` or `?from=signup`, and without `**` Supabase rejects that address and sends the person to the Site URL instead, where the sign-in silently fails.
-4. **Vercel:** only now, Settings → Environment Variables → `GOOGLE_SIGN_IN_ENABLED` = `true` for this environment, then redeploy. Until then the button is hidden, because Supabase would answer it with a raw error page. To switch Google off again, remove it and redeploy.
+4. **Vercel:** only now, Settings → Environment Variables → `GOOGLE_SIGN_IN_ENABLED` = `true` for this environment, then redeploy. For staging, limit the variable to the `staging` branch: PR previews share the Preview variables, and Google only works there if you also added their redirect URL in step 3. Until then the button is hidden, because Supabase would answer it with a raw error page. To switch Google off again, remove it and redeploy.
 5. Test: on the site, press "Continue with Google", pick an account, and you should land on `/welcome` (new account) or `/app`.
 
 The Client Secret lives **only** in Supabase: never in the repo, `.env` files, chat or screenshots.
