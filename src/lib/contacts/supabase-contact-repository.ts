@@ -5,8 +5,10 @@ import type {
   ContactChanges,
   ContactError,
   ContactInput,
+  ContactPage,
   ContactRepository,
   ContactResult,
+  ContactSearch,
   ContactType,
 } from "./contact-repository";
 import { normalizePhone } from "./normalize-phone";
@@ -95,6 +97,37 @@ export class SupabaseContactRepository implements ContactRepository {
     const { data, error } = await query;
     if (error) throw error;
     return (data as Row[]).map(toContact);
+  }
+
+  async search(shopId: string, search: ContactSearch): Promise<ContactPage> {
+    const from = (search.page - 1) * search.pageSize;
+    const { data, error, count } = await this.matching(shopId, search, false)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + search.pageSize - 1);
+
+    // Past the last page: PostgREST answers PGRST103 and no count. Ask for
+    // the count alone, so "Page 9 of 2" can say 2.
+    if (error?.code === "PGRST103") {
+      const counted = await this.matching(shopId, search, true);
+      if (counted.error) throw counted.error;
+      return { items: [], total: counted.count ?? 0 };
+    }
+    if (error) throw error;
+    return {
+      items: (data as unknown as Row[]).map(toContact),
+      total: count ?? 0,
+    };
+  }
+
+  // The search's filters, shared by the page query and the count query.
+  private matching(shopId: string, search: ContactSearch, head: boolean) {
+    const query = this.supabase
+      .from("contacts")
+      .select(head ? "id" : (columns as string), { count: "exact", head })
+      .eq("shop_id", shopId)
+      .eq("is_active", true);
+    return search.type ? query.in("type", [search.type, "both"]) : query;
   }
 
   async get(shopId: string, id: string) {
