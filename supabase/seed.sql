@@ -119,3 +119,13 @@ left join (
   group by shop_id, product_id
 ) s on s.shop_id = p.shop_id and s.product_id = p.id
 where p.is_active and p.min_stock > 0 and coalesce(s.on_hand, 0) <= p.min_stock;
+
+-- Contacts for both demo shops (T-CON-1). Made-up numbers.
+insert into public.contacts (shop_id, type, name, phone, address, credit_limit)
+values
+  ('5a000000-0000-4000-8000-00000000000a', 'customer', 'الأسطى محمود',
+   '+201000000011', 'Cairo, Ramses', 500000),
+  ('5a000000-0000-4000-8000-00000000000a', 'both', 'Delta Parts',
+   '+20220000012', null, null),
+  ('5b000000-0000-4000-8000-00000000000b', 'supplier', 'Nile Cosmetics',
+   '+201000000013', 'Giza, Dokki', null);
