@@ -60,6 +60,7 @@ This is the most important security milestone. If it is wrong, every later featu
 | `contacts.manage` (see, add, edit contacts) | Yes | Yes | Yes |
 | `contacts.creditLimit` | Yes | Yes | No |
 | `contacts.openingBalance` | Yes | Yes | No |
+| `contacts.deleteAnyNote` (everyone deletes their own) | Yes | Yes | No |
 | `discounts.approveOver20` (D1) | Yes | No | No |
 
 A shop always keeps at least one owner (ACC-4): the database refuses to demote or remove the last owner.
