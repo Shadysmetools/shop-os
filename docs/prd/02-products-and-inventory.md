@@ -72,7 +72,7 @@ The shop knows what it sells and exactly how much it has. Ahmed can import his 6
 | `products` | `id`, `shop_id`, `name_ar`, `name_en`, `sku`, `barcode`, `category_id`, `unit`, `sale_price`, `min_stock`, `is_active`, `created_at` | Unique (`shop_id`, `sku`) and (`shop_id`, `barcode`). Money as `numeric(12,2)`. |
 | `locations` | `id`, `shop_id`, `name` | One default location per shop in v1. Ready for branches later. |
 | `stock_movements` | `id`, `shop_id`, `product_id`, `location_id`, `qty` (signed), `reason` (`opening`/`sale`/`purchase`/`adjust_count`/`damaged`/`lost`/`returned`), `ref_type`, `ref_id`, `unit_cost`, `created_by`, `created_at` | Insert only. |
-| `stock_levels` (view) | `shop_id`, `product_id`, `on_hand`, `reserved`, `available` | `on_hand = SUM(qty)`. `reserved` comes from SO-M4. |
+| `stock_levels` (function) | `product_id`, `on_hand`, `reserved`, `available` | `on_hand = SUM(qty)`, `reserved` = `stock_reservations` not released. A function, not a view: a cashier can't read other sellers' reservations (D4) but must see what is left. |
 | `stock_alerts` | `id`, `shop_id`, `product_id`, `level`, `created_at`, `resolved_at` | One open alert per product. |
 | `import_jobs` | `id`, `shop_id`, `file_name`, `total_rows`, `ok_rows`, `error_rows`, `errors` (jsonb), `created_by` | |
 

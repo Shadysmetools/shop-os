@@ -12,7 +12,7 @@ import type { Product, Unit } from "@/lib/products/product-repository";
 import { ProductService } from "@/lib/products/product-service";
 import { SupabaseProductRepository } from "@/lib/products/supabase-product-repository";
 import { readQuotation } from "@/lib/sales/quotation-form";
-import type { InvoiceResult, SalesResult } from "@/lib/sales/sales-repository";
+import type { NextResult, SalesResult } from "@/lib/sales/sales-repository";
 import { SupabaseSalesRepository } from "@/lib/sales/supabase-sales-repository";
 import { formIsForAnotherShop } from "@/lib/shop/active-shop";
 import { createClient } from "@/lib/supabase/server";
@@ -92,7 +92,7 @@ export async function moveSaleAction(
   if (!parsed.success) return { formError: "notFound" };
   const { id, step } = parsed.data;
 
-  let result: InvoiceResult | SalesResult;
+  let result: NextResult | SalesResult;
   try {
     const repo = new SupabaseSalesRepository(await createClient());
     result = await repo[step](shopId, id);

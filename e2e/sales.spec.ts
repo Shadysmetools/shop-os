@@ -201,7 +201,6 @@ test("a cashier: only their own sales, not enough stock, no cancelled invoices",
   await quoteTea(karim, "12");
   const quotation = karim.url();
   await button(karim, "Confirm order").click();
-  await button(karim, "Create invoice").click();
   await expect(karim.getByText("Only 10 available for Tea.")).toBeVisible();
 
   await quoteTea(karim, "2");
@@ -226,6 +225,66 @@ test("a cashier: only their own sales, not enough stock, no cancelled invoices",
   const owner = await logIn(browser, shop.owner);
   await owner.goto(quotation);
   await expect(owner.getByText("Karim Nabil")).toBeVisible();
+});
+
+test("an order holds its stock: on the screens, and for the next order", async ({
+  browser,
+}) => {
+  const shop = await makeShop();
+  const karim = await logIn(browser, shop.karim, 390);
+  await quoteTea(karim, "4");
+  await button(karim, "Confirm order").click();
+  const title = karim.getByRole("heading", { level: 1 });
+  await expect(title).toContainText("SO-0001");
+  const order = karim.url();
+
+  // The product page. Sara didn't sell it, but must know what is left.
+  const sara = await logIn(browser, shop.sara);
+  const card = sara.getByRole("region", { name: "On hand" });
+  const teaCard = async (onHand: string, reserved: string, free: string) => {
+    await sara.goto(`/app/products/${shop.tea}`);
+    await expect(card.locator("p").first()).toContainText(onHand);
+    await expect(card.locator("dd")).toHaveText([reserved, free]);
+  };
+  await teaCard("10", "4", "6");
+  // The products list, on a computer and on a phone.
+  await sara.goto("/app/products");
+  await expect(
+    sara.getByRole("row", { name: /Tea/ }).getByRole("cell"),
+  ).toContainText(["Tea", "", "", "10.50", "10 Piece", "6 Piece"]);
+  await karim.goto("/app/products");
+  await expect(
+    karim.getByRole("listitem").filter({ hasText: "Tea" }),
+  ).toContainText("6 available");
+  await expect(
+    karim.getByRole("listitem").filter({ hasText: "Rice" }),
+  ).not.toContainText("available");
+
+  await quoteTea(sara, "7");
+  await button(sara, "Confirm order").click();
+  await expect(sara.getByText("Only 6 available for Tea.")).toBeVisible();
+
+  // The customer changed their mind: all 10 can be sold again.
+  await karim.goto(order);
+  await button(karim, "Cancel order").click();
+  await expect(karim.getByText(/free to sell again/)).toBeVisible();
+  await button(karim, "Yes, cancel it").click();
+  await expect(title).toHaveText(/Cancelled/);
+  await teaCard("10", "0", "10");
+
+  // Held stock got broken: the page says the orders need more than there is.
+  await quoteTea(karim, "10");
+  await button(karim, "Confirm order").click();
+  await expect(title).toContainText("SO-");
+  await asAdmin("POST", "stock_movements", {
+    shop_id: shop.shopId,
+    product_id: shop.tea,
+    qty: -3,
+    type: "adjustment",
+    reason: "damaged",
+  });
+  await teaCard("7", "10", "-3");
+  await expect(card.getByText(/need more than you have/)).toBeVisible();
 });
 
 test("two fast taps: one quotation, one order, one invoice", async ({

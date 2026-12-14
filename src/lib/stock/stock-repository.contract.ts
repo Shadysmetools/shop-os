@@ -28,16 +28,16 @@ export function stockRepositoryContract(
       expect(await repo.history(id)).toEqual([]);
     });
 
-    it("onHandMany: one answer per product of the shop, 0 without movements, none for another shop", async () => {
+    it("levels: one answer per product of the shop, 0 without movements, none for another shop", async () => {
       const { repo, shopId, newProduct, otherShopProductId } = setup();
       const a = await newProduct("piece");
       const b = await newProduct("piece");
       await repo.change(a, { type: "opening", qty: 7, note: null });
-      const got = await repo.onHandMany(shopId, [a, b, otherShopProductId]);
-      expect(got.get(a)).toBe(7);
-      expect(got.get(b)).toBe(0);
+      const got = await repo.levels(shopId, [a, b, otherShopProductId]);
+      expect(got.get(a)).toEqual({ onHand: 7, reserved: 0, available: 7 });
+      expect(got.get(b)).toEqual({ onHand: 0, reserved: 0, available: 0 });
       expect(got.has(otherShopProductId)).toBe(false);
-      expect((await repo.onHandMany(shopId, [])).size).toBe(0);
+      expect((await repo.levels(shopId, [])).size).toBe(0);
     });
 
     it("opening +20 gives on hand 20", async () => {

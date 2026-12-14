@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   StockChange,
   StockError,
+  StockLevel,
   StockMovement,
   StockRepository,
   StockResult,
@@ -24,6 +25,13 @@ type HistoryRow = {
   user_name: string | null;
   user_email: string | null;
   user_deleted: boolean;
+};
+
+type LevelRow = {
+  product_id: string;
+  on_hand: number | string;
+  reserved: number | string;
+  available: number | string;
 };
 
 // adjust_stock raises these message keys for expected problems.
@@ -48,20 +56,25 @@ export class SupabaseStockRepository implements StockRepository {
     return Number(data);
   }
 
-  async onHandMany(
+  async levels(
     shopId: string,
     productIds: string[],
-  ): Promise<Map<string, number>> {
+  ): Promise<Map<string, StockLevel>> {
     if (productIds.length === 0) return new Map();
-    const { data, error } = await this.supabase.rpc("stock_on_hand_many", {
+    const { data, error } = await this.supabase.rpc("stock_levels", {
       p_shop_id: shopId,
       p_product_ids: productIds,
     });
     if (error) throw error;
     return new Map(
-      (data as { product_id: string; on_hand: number | string }[]).map(
-        (row) => [row.product_id, Number(row.on_hand)],
-      ),
+      (data as LevelRow[]).map((row) => [
+        row.product_id,
+        {
+          onHand: Number(row.on_hand),
+          reserved: Number(row.reserved),
+          available: Number(row.available),
+        },
+      ]),
     );
   }
 

@@ -307,11 +307,13 @@
       "count": "{total, plural, =0 {No products} one {# product} other {# products}}",
       "categories": "Categories",
       "emptyBodyViewer": "The shop owner or a manager adds products here.",
-      "quantity": "In stock",
+      "quantity": "On hand",
       "lowBadge": "Running low",
       "importCsv": "Import from CSV",
       "noBarcode": "No product has the barcode {barcode}.",
-      "createWithBarcode": "Create product with this barcode"
+      "createWithBarcode": "Create product with this barcode",
+      "available": "Available",
+      "availableQty": "<n>{qty}</n> available"
     },
     "form": {
       "addTitle": "Add product",
@@ -458,7 +460,10 @@
       "reasonDirection": "That reason doesn't go with this choice. Pick one of the reasons shown.",
       "noAnswerCheck": "No answer, so it may be saved already. Check your internet, then look in a new tab before you save again."
     },
-    "someone": "Someone in the shop"
+    "someone": "Someone in the shop",
+    "reserved": "Reserved for orders",
+    "available": "Available to sell",
+    "overReserved": "Your confirmed orders need more than you have. Get more stock, or cancel an order."
   },
   "LowStock": {
     "title": "Low stock",
@@ -671,7 +676,7 @@
     "steps": {
       "edit": "Edit",
       "confirm": "Confirm order",
-      "confirmHint": "The customer said yes: this makes an order with the same products.",
+      "confirmHint": "The customer said yes: this makes an order and keeps its products for them.",
       "invoice": "Create invoice",
       "invoiceHint": "This takes the products out of your stock. The invoice can't be edited after.",
       "cancel": {
@@ -681,7 +686,7 @@
       },
       "cancelTitle": {
         "quotation": "Cancel this quotation?",
-        "order": "Cancel this order?",
+        "order": "Cancel this order? Its products are free to sell again.",
         "invoice": "Cancel this invoice? Its products go back to your stock, and you can make a new invoice from the order."
       },
       "cancelYes": "Yes, cancel it",

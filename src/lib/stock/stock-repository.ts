@@ -62,14 +62,22 @@ export type StockError =
 
 export type StockResult = { ok: true } | { ok: false; error: StockError };
 
+/** T-SAL-2. Reserved = held for confirmed orders. Available = on hand -
+ * reserved: what can still be sold. Below 0 when held stock was lost. */
+export type StockLevel = {
+  onHand: number;
+  reserved: number;
+  available: number;
+};
+
 export interface StockRepository {
   /** On hand: the sum of the product's movements (0 if none, or not yours). */
   onHand(productId: string): Promise<number>;
-  /** On hand for many products of this shop in one query (0 if no movements). */
-  onHandMany(
+  /** The levels of many products of this shop in one query (0 if none). */
+  levels(
     shopId: string,
     productIds: string[],
-  ): Promise<Map<string, number>>;
+  ): Promise<Map<string, StockLevel>>;
   /** The product's movements, newest first (at most `limit`). */
   history(productId: string, limit?: number): Promise<StockMovement[]>;
   /** Add one movement. Only owners and managers (products.manage). */

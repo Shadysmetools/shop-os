@@ -52,8 +52,8 @@ export default async function ProductsPage({
     service.search(shop.id, params),
     new SupabaseCategoryRepository(supabase).list(shop.id),
   ]);
-  // On hand for this page's products: one query, no N+1.
-  const onHand = await new SupabaseStockRepository(supabase).onHandMany(
+  // Stock of this page's products: one query, no N+1.
+  const levels = await new SupabaseStockRepository(supabase).levels(
     shop.id,
     result.items.map((p) => p.id),
   );
@@ -151,7 +151,7 @@ export default async function ProductsPage({
           categories={categories}
           currency={shop.currency}
           locale={locale}
-          onHand={onHand}
+          levels={levels}
         />
       )}
 

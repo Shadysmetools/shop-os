@@ -76,7 +76,7 @@ This is the milestone that makes Shop OS worth paying for. A cashier sells in se
 |---|---|---|
 | `sales_documents` | `id`, `shop_id`, `type` (`quotation`/`order`/`invoice`/`credit_note`), `number`, `contact_id`, `status`, `source_id` (quote → order → invoice), `subtotal`, `discount_total`, `tax_total`, `total`, `paid_total`, `created_by`, `created_at` | One table, many types. `number` unique per shop and type, e.g. `INV-0001`. Built so far (T-SAL-1): `type`, `number`, `status`, `contact_id`, `contact_name` (a copy), `source_id`, `total`, `created_by`. |
 | `sales_lines` | `id`, `shop_id`, `document_id`, `product_id`, the product's names and unit (copies), `qty`, `unit_price`, `discount_pct`, `unit_cost` (snapshot), `line_total` | Cost snapshot makes profit reports correct later. |
-| `stock_reservations` | `id`, `shop_id`, `order_id`, `product_id`, `qty`, `released_at` | Feeds `reserved` in the `stock_levels` view. |
+| `stock_reservations` | `id`, `shop_id`, `order_id`, `product_id`, `qty`, `released_at` | Feeds `reserved` in `stock_levels`. An order holds its products exactly while it's `confirmed`: invoicing or cancelling sets `released_at`, and cancelling the invoice holds them again in new rows. |
 | `approvals` | `id`, `shop_id`, `document_id`, `reason` (`discount_over_20`), `requested_by`, `status` (`pending`/`approved`/`rejected`), `decided_by`, `decided_at` | |
 | `payments` | from SO-M3, plus `document_id` | |
 | `doc_counters` | `shop_id`, `doc_type`, `last_number` | For gap-free numbers per shop: `Q-0001`, `SO-0001`, `INV-0001`. |
@@ -107,6 +107,7 @@ stateDiagram-v2
   invoiced --> posted: makes an invoice, stock goes out
 ```
 
+- Confirming holds the stock (D3): refused if less than that is available. Held stock can still be lost or broken, so on hand can go below reserved; available is then below 0 until stock arrives or an order is cancelled.
 - Only a draft quotation can be edited. A posted invoice is never edited: cancel it (its stock comes back with opposite movements) and make a new one from the same order.
 - The lines copy the product's name and price when it's added, so a later price change doesn't touch a quotation.
 - An order or invoice belongs to the seller who made the quotation, also when the owner confirmed it (D4). The stock movement says who really did it.

@@ -176,3 +176,32 @@ select d.shop_id, d.id, 1, p.id, p.name_ar, p.name_en, p.unit, 2, p.sale_price,
 from public.sales_documents d
 join public.products p
   on p.shop_id = d.shop_id and p.sku in ('CASE-IP15-BLK', 'LIP-RED');
+
+-- A confirmed order each (T-SAL-2): one of the same product, held for the
+-- customer. One statement: an order only takes lines while it is being made.
+insert into public.doc_counters (shop_id, doc_type, last_number)
+values
+  ('5a000000-0000-4000-8000-00000000000a', 'order', 1),
+  ('5b000000-0000-4000-8000-00000000000b', 'order', 1);
+
+with o as (
+  insert into public.sales_documents
+    (shop_id, type, number, status, contact_id, contact_name, total, created_by)
+  select d.shop_id, 'order', 'SO-0001', 'confirmed', d.contact_id,
+    d.contact_name, l.unit_price, d.created_by
+  from public.sales_documents d
+  join public.sales_lines l on l.document_id = d.id
+  where d.number = 'Q-0001'
+  returning shop_id, id
+), lines as (
+  insert into public.sales_lines
+    (shop_id, document_id, position, product_id, name_ar, name_en, unit, qty,
+     unit_price, line_total)
+  select o.shop_id, o.id, 1, l.product_id, l.name_ar, l.name_en, l.unit, 1,
+    l.unit_price, l.unit_price
+  from o
+  join public.sales_lines l on l.shop_id = o.shop_id
+  returning shop_id, document_id, product_id, qty
+)
+insert into public.stock_reservations (shop_id, order_id, product_id, qty)
+select shop_id, document_id, product_id, qty from lines;

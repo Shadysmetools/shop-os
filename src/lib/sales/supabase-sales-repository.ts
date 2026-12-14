@@ -1,7 +1,6 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 
 import type {
-  InvoiceResult,
   NextResult,
   QuotationInput,
   SalesDocument,
@@ -36,6 +35,18 @@ function refused(error: PostgrestError): { ok: false; error: SalesError } {
   const known = errors[error.message];
   if (!known) throw error;
   return { ok: false, error: known };
+}
+
+/** The answer of a step that makes a document. */
+function made(id: unknown, error: PostgrestError | null): NextResult {
+  if (!error) return { ok: true, id: id as string };
+  if (error.message !== "sale_not_enough_stock") return refused(error);
+  // The database says which product, and how many there are.
+  const short = JSON.parse(error.details) as {
+    productId: string;
+    available: number;
+  };
+  return { ok: false, error: "notEnoughStock", ...short };
 }
 
 const linkColumns = "id, type, number, status";
@@ -95,23 +106,15 @@ export class SupabaseSalesRepository implements SalesRepository {
       p_shop_id: shopId,
       p_id: quotationId,
     });
-    return error ? refused(error) : { ok: true, id: data as string };
+    return made(data, error);
   }
 
-  async invoice(shopId: string, orderId: string): Promise<InvoiceResult> {
+  async invoice(shopId: string, orderId: string): Promise<NextResult> {
     const { data, error } = await this.supabase.rpc("create_sales_invoice", {
       p_shop_id: shopId,
       p_order_id: orderId,
     });
-    if (error?.message === "sale_not_enough_stock") {
-      // The database says which product, and how many there are.
-      const short = JSON.parse(error.details) as {
-        productId: string;
-        available: number;
-      };
-      return { ok: false, error: "notEnoughStock", ...short };
-    }
-    return error ? refused(error) : { ok: true, id: data as string };
+    return made(data, error);
   }
 
   async cancel(shopId: string, id: string): Promise<SalesResult> {

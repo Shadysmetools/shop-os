@@ -13,22 +13,24 @@ import { formatMoney } from "@/lib/format-money";
 import { formatQty } from "@/lib/format-stock";
 import type { Category } from "@/lib/products/category-repository";
 import type { Product } from "@/lib/products/product-repository";
+import type { StockLevel } from "@/lib/stock/stock-repository";
 
-// The products table (T-UX-2): name, SKU, category, price and the quantity on
-// hand (red badge at or below min stock). No cost column: cost prices live
+// The products table (T-UX-2): name, SKU, category, price, the quantity on
+// hand (red badge at or below min stock) and what is available: on hand minus
+// what confirmed orders hold (T-SAL-2). No cost column: cost prices live
 // on the product page, for owners and managers.
 export async function ProductTable({
   products,
   categories,
   currency,
   locale,
-  onHand,
+  levels,
 }: {
   products: Product[];
   categories: Category[];
   currency: string;
   locale: "ar" | "en";
-  onHand: Map<string, number>; // product id -> quantity on hand
+  levels: Map<string, StockLevel>; // by product id
 }) {
   const t = await getTranslations("Products.list");
   const tUnits = await getTranslations("Products.form.units");
@@ -37,12 +39,15 @@ export async function ProductTable({
   const nameOf = (p: Product) =>
     (locale === "ar" ? (p.nameAr ?? p.nameEn) : (p.nameEn ?? p.nameAr)) ?? "";
 
+  const levelOf = (p: Product) =>
+    levels.get(p.id) ?? { onHand: 0, reserved: 0, available: 0 };
+
   return (
     <>
       {/* Phones: one card per product (the whole card opens the product). */}
       <ul aria-label={t("title")} className="flex flex-col gap-3 md:hidden">
         {products.map((p) => {
-          const qty = onHand.get(p.id) ?? 0;
+          const { onHand, reserved, available } = levelOf(p);
           return (
             <li
               key={p.id}
@@ -64,13 +69,25 @@ export async function ProductTable({
                   {formatMoney(p.salePrice, currency, locale)}
                 </span>
               </div>
-              <QuantityCell
-                qty={qty}
-                low={p.minStock > 0 && qty <= p.minStock}
-                label={t("lowBadge")}
-                unit={tUnits(p.unit)}
-                locale={locale}
-              />
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                <QuantityCell
+                  qty={onHand}
+                  low={p.minStock > 0 && onHand <= p.minStock}
+                  label={t("lowBadge")}
+                  unit={tUnits(p.unit)}
+                  locale={locale}
+                />
+                {/* Nothing held: available is the same number. */}
+                {reserved > 0 && (
+                  <span className="text-sm text-muted-foreground">
+                    {t.rich("availableQty", {
+                      qty: formatQty(available, locale, false),
+                      // Keeps the minus of "-3" on the left in Arabic.
+                      n: (chunks) => <bdi dir="ltr">{chunks}</bdi>,
+                    })}
+                  </span>
+                )}
+              </div>
             </li>
           );
         })}
@@ -86,6 +103,7 @@ export async function ProductTable({
               <TableHead>{t("category")}</TableHead>
               <TableHead className="text-end">{t("price")}</TableHead>
               <TableHead className="text-end">{t("quantity")}</TableHead>
+              <TableHead className="text-end">{t("available")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -117,14 +135,18 @@ export async function ProductTable({
                 </TableCell>
                 <TableCell className="text-end">
                   <QuantityCell
-                    qty={onHand.get(p.id) ?? 0}
-                    low={
-                      p.minStock > 0 && (onHand.get(p.id) ?? 0) <= p.minStock
-                    }
+                    qty={levelOf(p).onHand}
+                    low={p.minStock > 0 && levelOf(p).onHand <= p.minStock}
                     label={t("lowBadge")}
                     unit={tUnits(p.unit)}
                     locale={locale}
                   />
+                </TableCell>
+                <TableCell className="text-end">
+                  <bdi dir="ltr">
+                    {formatQty(levelOf(p).available, locale, false)}
+                  </bdi>{" "}
+                  {tUnits(p.unit)}
                 </TableCell>
               </TableRow>
             ))}

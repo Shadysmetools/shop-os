@@ -135,7 +135,7 @@ test("owner: empty state, then search, scan, filter and pages; cashier: no cost"
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(page.getByRole("columnheader", { name: "Cost" })).toHaveCount(0);
   await expect(
-    page.getByRole("columnheader", { name: "In stock" }),
+    page.getByRole("columnheader", { name: "On hand" }),
   ).toBeVisible();
   await expect(page.getByRole("row")).toHaveCount(3); // header + 2
   await page.getByRole("row").nth(1).click();
