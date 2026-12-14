@@ -2,13 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // T-CON-2: the Server Action's own checks, without a database or Next.
 const membership = vi.hoisted(() => ({ current: vi.fn() }));
+const requireUser = vi.hoisted(() => vi.fn());
 const saveContact = vi.hoisted(() => vi.fn());
 const redirect = vi.hoisted(() =>
   vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
   }),
 );
-vi.mock("@/lib/auth", () => ({ getMyMembership: membership.current }));
+vi.mock("@/lib/auth", () => ({
+  getMyMembership: membership.current,
+  requireUser,
+}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }));
 vi.mock("@/lib/contacts/contact-form", async (original) => ({
   ...(await original<object>()),
@@ -46,6 +50,15 @@ describe("saveContactAction", () => {
       "c-1",
     );
     expect(redirect).toHaveBeenCalledWith("/app/contacts/c-1");
+  });
+
+  // Logged out, or the email not confirmed: the same check as the pages,
+  // before anything else.
+  it("not logged in: goes to log in, nothing is read or saved", async () => {
+    requireUser.mockRejectedValueOnce(new Error("NEXT_REDIRECT /login"));
+    await expect(saveContactAction({}, form())).rejects.toThrow("/login");
+    expect(membership.current).not.toHaveBeenCalled();
+    expect(saveContact).not.toHaveBeenCalled();
   });
 
   it("no open shop, another shop's page, or an outage: nothing is saved", async () => {
