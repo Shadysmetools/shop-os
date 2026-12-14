@@ -3,41 +3,43 @@ import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
 
-// "Page 2 of 5" with Previous / Next links that keep the search and the
-// category. The database does the paging (range), not the browser.
-export async function ProductPager({
+// "30 contacts · Page 2 of 5" with Previous / Next links, for a list that
+// keeps its search in the address. The database does the paging.
+export async function Pager({
   page,
   pageSize,
   total,
-  query,
-  categoryId,
+  count,
+  path,
+  params,
 }: {
   page: number;
   pageSize: number;
   total: number;
-  query: string;
-  categoryId: string | null;
+  count: string; // already translated: "30 contacts"
+  path: string;
+  params: Record<string, string | null>; // what the links must keep
 }) {
-  const t = await getTranslations("Products.list");
+  const t = await getTranslations("App.pager");
   const pages = Math.max(1, Math.ceil(total / pageSize));
 
   const hrefFor = (target: number) => {
-    const params = new URLSearchParams();
-    if (query) params.set("q", query);
-    if (categoryId) params.set("category", categoryId);
-    if (target > 1) params.set("page", String(target));
-    const text = params.toString();
-    return text ? `/app/products?${text}` : "/app/products";
+    const kept = new URLSearchParams();
+    for (const [key, value] of Object.entries(params))
+      if (value) kept.set(key, value);
+    if (target > 1) kept.set("page", String(target));
+    const text = kept.toString();
+    return text ? `${path}?${text}` : path;
   };
   const link = buttonVariants({ variant: "outline", size: "sm" });
 
   return (
     <nav
-      aria-label={t("pages")}
+      aria-label={t("label")}
       className="flex flex-wrap items-center justify-between gap-2 text-sm"
     >
       <p className="text-muted-foreground">
-        {t("count", { total })} · {t("pageOf", { page, pages })}
+        {count} · {t("pageOf", { page, pages })}
       </p>
       <div className="flex gap-2">
         {page > 1 && (

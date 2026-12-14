@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { displayPhone, normalizePhone } from "./normalize-phone";
+import { displayPhone, hasWhatsApp, normalizePhone } from "./normalize-phone";
 
 const mobile = "+201001234567";
 
@@ -73,4 +73,11 @@ describe("displayPhone (T-CON-2): the way people here write it", () => {
     expect(displayPhone(saved)).toBe(shown);
     expect(normalizePhone(shown)).toBe(saved);
   });
+});
+
+it("hasWhatsApp: mobiles and other countries, not our landlines", () => {
+  expect(hasWhatsApp("+201001234567")).toBe(true);
+  expect(hasWhatsApp("+966501234567")).toBe(true);
+  expect(hasWhatsApp("+20227351234")).toBe(false);
+  expect(hasWhatsApp("+20133212345")).toBe(false); // Banha (013)
 });

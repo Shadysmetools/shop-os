@@ -40,6 +40,10 @@ export function normalizePhone(typed: string): string | null {
 /** A saved phone the way people here write it: +20100... -> 0100... */
 export const displayPhone = (phone: string) => phone.replace(/^\+20/, "0");
 
+/** Worth a WhatsApp button? Not for an Egyptian landline. */
+export const hasWhatsApp = (phone: string) =>
+  !phone.startsWith("+20") || /^\+201[0125]/.test(phone);
+
 // Another country: + and up to 15 digits (the international limit). +1 (USA,
 // Canada) and +21x are checked more closely: an Egyptian number with a 0 too
 // many or too few ("001001234567") looks like them.

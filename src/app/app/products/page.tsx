@@ -5,8 +5,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { NotAllowed } from "@/components/app/not-allowed";
+import { Pager } from "@/components/app/pager";
 import { ProductFilters } from "@/components/products/product-filters";
-import { ProductPager } from "@/components/products/product-pager";
 import { ProductTable } from "@/components/products/product-table";
 import { buttonVariants } from "@/components/ui/button";
 import { getMyMembership, requireUser } from "@/lib/auth";
@@ -155,12 +155,13 @@ export default async function ProductsPage({
         />
       )}
 
-      <ProductPager
+      <Pager
         page={result.page}
         pageSize={result.pageSize}
         total={result.total}
-        query={result.query}
-        categoryId={result.categoryId}
+        count={t("count", { total: result.total })}
+        path="/app/products"
+        params={{ q: result.query, category: result.categoryId }}
       />
     </Page>
   );

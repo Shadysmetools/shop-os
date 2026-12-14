@@ -4,6 +4,7 @@ import { contactInputSchema } from "@/lib/validation/contacts";
 
 import type {
   Contact,
+  ContactChanges,
   ContactInput,
   ContactRepository,
 } from "./contact-repository";
@@ -22,6 +23,39 @@ type Read =
 export type SaveContactResult =
   | { ok: true; contact: Contact }
   | { ok: false; errors: Record<string, string> };
+
+/** The form's fields. On edit, each also has a hidden "before.<field>". */
+export const contactFields = [
+  "name",
+  "phone",
+  "type",
+  "email",
+  "address",
+  "taxId",
+  "creditLimit",
+] as const;
+
+/** What was typed, to show again when the form comes back with an error. */
+export function typedValues(formData: FormData): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const field of contactFields)
+    for (const key of [field, `before.${field}`]) {
+      const value = formData.get(key);
+      if (typeof value === "string") values[key] = value;
+    }
+  return values;
+}
+
+// Only what I changed is saved: if the page was open for a while, the rest
+// may have been changed by someone else.
+function onlyChanged(input: FormInput, formData: FormData): ContactChanges {
+  const same = (field: string) =>
+    formData.has(`before.${field}`) &&
+    formData.get(`before.${field}`) === formData.get(field);
+  return Object.fromEntries(
+    Object.entries(input).filter(([field]) => !same(field)),
+  );
+}
 
 export function readContactForm(formData: FormData, decimals: number): Read {
   const value = (key: string) => String(formData.get(key) ?? "");
@@ -64,7 +98,7 @@ export async function saveContact(
   const read = readContactForm(formData, decimals);
   if (!read.ok) return read;
   const result = id
-    ? await repo.update(shopId, id, read.input)
+    ? await repo.update(shopId, id, onlyChanged(read.input, formData))
     : await repo.create(shopId, {
         ...read.input,
         creditLimit: read.input.creditLimit ?? null,
