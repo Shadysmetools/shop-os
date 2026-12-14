@@ -3,12 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { NoOpenShop } from "@/components/app/no-open-shop";
-import {
-  cardClass,
-  Page,
-  PageHeader,
-  Section,
-} from "@/components/app/page-layout";
+import { Page } from "@/components/app/page";
+import { cardClass, PageHeader, Section } from "@/components/app/page-layout";
 import { AdjustStockForm } from "@/components/products/adjust-stock-form";
 import { StockHistory } from "@/components/products/stock-history";
 import { buttonVariants } from "@/components/ui/button";

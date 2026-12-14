@@ -2,7 +2,8 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 
 import { NoOpenShop } from "@/components/app/no-open-shop";
-import { Page, PageHeader } from "@/components/app/page-layout";
+import { Page } from "@/components/app/page";
+import { PageHeader } from "@/components/app/page-layout";
 import { buttonVariants } from "@/components/ui/button";
 import { getMyMembership, getMyMemberships } from "@/lib/auth";
 

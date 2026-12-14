@@ -1,7 +1,8 @@
 import { getTranslations } from "next-intl/server";
 
 import { NotAllowed } from "@/components/app/not-allowed";
-import { Page, PageHeader, Section } from "@/components/app/page-layout";
+import { Page } from "@/components/app/page";
+import { PageHeader, Section } from "@/components/app/page-layout";
 
 import { ImportForm } from "@/components/products/import-form";
 import { getMyMembership, requireUser } from "@/lib/auth";

@@ -2,7 +2,8 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 
 import { NotAllowed } from "@/components/app/not-allowed";
-import { Card, Page, PageHeader } from "@/components/app/page-layout";
+import { Page } from "@/components/app/page";
+import { Card, PageHeader } from "@/components/app/page-layout";
 import { CategoryForm } from "@/components/products/category-form";
 import { getMyMembership, requireUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";

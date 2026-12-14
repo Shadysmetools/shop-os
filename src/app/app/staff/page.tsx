@@ -1,11 +1,11 @@
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { NotAllowed } from "@/components/app/not-allowed";
+import { Page } from "@/components/app/page";
 import {
   Card,
   cardClass,
   Chip,
-  Page,
   PageHeader,
   Section,
 } from "@/components/app/page-layout";
