@@ -180,10 +180,10 @@ test("a quotation becomes an order, then an invoice, and the stock goes out", as
   // Cancel the invoice: the stock is back, and the order can be invoiced again.
   await page.goto("/app/sales?type=invoice");
   await page.getByRole("link", { name: "INV-0001" }).click();
-  await button(page, "Cancel").click();
+  await button(page, "Cancel invoice").click();
   await button(page, "No, keep it").click();
   await expect(title).toHaveText(/Posted/);
-  await button(page, "Cancel").click();
+  await button(page, "Cancel invoice").click();
   await button(page, "Yes, cancel it").click();
   await expect(title).toHaveText(/INV-0001\s*Cancelled/);
   await page.getByRole("link", { name: /SO-0001/ }).click();
@@ -210,7 +210,7 @@ test("a cashier: only their own sales, not enough stock, no cancelled invoices",
   await expect(karim.getByRole("heading", { level: 1 })).toContainText(
     "INV-0001",
   );
-  await expect(button(karim, "Cancel")).toHaveCount(0);
+  await expect(button(karim, "Cancel invoice")).toHaveCount(0);
   // Nothing wider than the phone.
   expect(
     await karim.evaluate(() => document.documentElement.scrollWidth),

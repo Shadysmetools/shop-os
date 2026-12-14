@@ -109,7 +109,7 @@ export function SaleSteps({
               disabled={off}
               onClick={() => setAsking(true)}
             >
-              {t("steps.cancel")}
+              {t(`steps.cancel.${type}`)}
             </Button>
           )}
         </div>

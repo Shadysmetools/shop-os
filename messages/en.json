@@ -663,7 +663,11 @@
       "confirmHint": "The customer said yes: this makes an order with the same products.",
       "invoice": "Create invoice",
       "invoiceHint": "This takes the products out of your stock. The invoice can't be edited after.",
-      "cancel": "Cancel",
+      "cancel": {
+        "quotation": "Cancel quotation",
+        "order": "Cancel order",
+        "invoice": "Cancel invoice"
+      },
       "cancelTitle": {
         "quotation": "Cancel this quotation?",
         "order": "Cancel this order?",
