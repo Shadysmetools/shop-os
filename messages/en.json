@@ -559,7 +559,7 @@
       "openingRequired": "Enter an amount, or 0",
       "openingInvalid": "Enter an amount like 3200",
       "directionRequired": "Choose who owes who",
-      "openingChanged": "Someone else changed this opening balance. Reload the page to see it.",
+      "openingChanged": "Someone else changed this opening balance. Go back to the contact to see it.",
       "notFound": "This contact doesn't exist",
       "notAllowed": "Your role can't make this change.",
       "shopChanged": "This page is for another shop: you switched shop in another tab. Reload the page.",
