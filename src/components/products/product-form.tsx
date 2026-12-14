@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import { SaveBar } from "@/components/app/save-bar";
+import { useSendOnce } from "@/components/app/use-send-once";
 import { FormField } from "@/components/auth/form-field";
 import { useHydrated } from "@/components/auth/use-hydrated";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -93,6 +94,7 @@ export function ProductForm({
   // Off until the page is ready (#167): an early tap would reload the page
   // and lose what was typed.
   const ready = useHydrated();
+  const canSend = useSendOnce(state);
 
   const money = (piastres?: number | null) =>
     piastres === undefined || piastres === null
@@ -134,6 +136,7 @@ export function ProductForm({
       setClientErrors(found);
       return;
     }
+    if (!canSend()) return;
     setClientErrors(null);
     startTransition(() => formAction(data));
   }

@@ -4,13 +4,14 @@ import { useTranslations } from "next-intl";
 import {
   startTransition,
   useActionState,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type SubmitEvent,
 } from "react";
 
 import { formClass } from "@/components/app/page-layout";
+import { useSendOnce } from "@/components/app/use-send-once";
 import { FormField } from "@/components/auth/form-field";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -34,9 +35,12 @@ export function InviteForm({ shopId }: { shopId: string }) {
   const err = (field: string) =>
     errors[field] ? t(`errors.${errors[field]}`) : undefined;
 
-  // Sent: empty the form for the next invite.
+  const canSend = useSendOnce(state);
+
+  // Sent: empty the form for the next invite. (Layout effect: see
+  // useSendOnce.)
   const form = useRef<HTMLFormElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (state.sent) form.current?.reset();
   }, [state]);
 
@@ -51,6 +55,7 @@ export function InviteForm({ shopId }: { shopId: string }) {
       setClientErrors(fieldErrors(result));
       return;
     }
+    if (!canSend()) return;
     setClientErrors(null);
     startTransition(() => formAction(data));
   }

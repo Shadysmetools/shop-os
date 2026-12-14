@@ -100,10 +100,10 @@ test("a note, tapped 25 times while it is being saved", async ({ browser }) => {
       await page.waitForTimeout(15);
     }
     await Promise.all(taps);
-    await settled(page);
-    expect(await count(`contact_notes?select=id&shop_id=eq.${shopId}`)).toBe(
-      round,
-    );
+    const saved = () => count(`contact_notes?select=id&shop_id=eq.${shopId}`);
+    await expect.poll(saved).toBe(round);
+    await settled(page); // a second save would be in by now
+    expect(await saved()).toBe(round);
   }
   // The extra taps left "Write the note first". Writing one still saves it.
   await page.getByLabel("New note").fill("After the taps");
@@ -170,4 +170,16 @@ test("a CSV import", async ({ browser }) => {
   ).toBeVisible();
   await settled(page);
   expect(await count(`products?select=id&shop_id=eq.${shopId}`)).toBe(2);
+});
+
+test("an invite (and its email)", async ({ browser }) => {
+  const { page, shopId } = await ownerPage(browser);
+  await page.goto("/app/staff");
+  const email = page.getByLabel("Email");
+  await email.fill(`invited-${crypto.randomUUID().slice(0, 8)}@example.com`);
+  await page.getByLabel("Role").selectOption("cashier");
+  await tapTwice(page, "Send invite");
+  await expect(email).toHaveValue("");
+  await settled(page);
+  expect(await count(`invites?select=id&shop_id=eq.${shopId}`)).toBe(1);
 });
