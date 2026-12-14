@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request } from "@playwright/test";
 
 import { asAdmin, rowsOf, signUp } from "../src/test/local-supabase";
 
@@ -44,6 +44,12 @@ async function managerIn(page: Page, names: string[]) {
   return { shops, userId: user.user!.id };
 }
 
+/** Next fetching a page or a refresh, not a link it only prepares. */
+const isPageFetch = (r: Request) =>
+  r.url().includes("/app") &&
+  r.headers()["rsc"] === "1" &&
+  !r.headers()["next-router-prefetch"];
+
 const menuLink = (page: Page, name: string) =>
   page
     .getByRole("navigation", { name: "Main menu" })
@@ -64,18 +70,32 @@ test("two tabs: after a switch in the other tab, the next link updates the heade
     shops[1].id,
   );
 
+  // Hold back the refresh (the second fetch; the first is the page itself),
+  // like a slow phone.
+  let fetches = 0;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/app**", async (route) => {
+    if (isPageFetch(route.request()) && ++fetches > 1) await held;
+    await route.continue();
+  });
   await menuLink(page, "Products").click();
   await expect(
     page.getByText("Beta product").filter({ visible: true }).first(),
   ).toBeVisible();
+  // The header still says Alpha: until it follows, nothing on the page can
+  // be pressed or typed in.
+  await expect(page.getByRole("main").locator("[inert]")).toHaveCount(1);
+  release();
   await expect(page.getByLabel("Shop", { exact: true })).toHaveValue(
     shops[1].id,
   );
+  await expect(page.getByRole("main").locator("[inert]")).toHaveCount(0);
 
   // It settles: once they agree, no more refreshing.
   let requests = 0;
   page.on("request", (r) => {
-    if (r.url().includes("/app")) requests++;
+    if (isPageFetch(r)) requests++;
   });
   await page.waitForTimeout(1500);
   expect(requests).toBe(0);

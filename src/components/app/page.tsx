@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 
-import { SameShopCheck } from "@/components/app/same-shop";
+import { SameShop } from "@/components/app/same-shop";
 import { getMyMembership } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
@@ -26,12 +26,10 @@ export async function Page({
   const membership = await getMyMembership();
 
   return (
-    <>
-      <SameShopCheck shopId={membership?.shop.id ?? null} />
-      <div
-        className={cn("w-full space-y-6", pageWidth[size], className)}
-        {...props}
-      />
-    </>
+    <SameShop
+      shopId={membership?.shop.id ?? null}
+      className={cn("w-full space-y-6", pageWidth[size], className)}
+      {...props}
+    />
   );
 }
