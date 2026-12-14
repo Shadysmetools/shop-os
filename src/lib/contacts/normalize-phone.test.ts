@@ -29,6 +29,11 @@ describe("normalizePhone (T-CON-1)", () => {
     expect(normalizePhone(typed)).toBe(saved);
   });
 
+  it("a landline written with 20 and no +", () => {
+    expect(normalizePhone("20227351234")).toBe("+20227351234");
+    expect(normalizePhone("2034871234")).toBe("+2034871234");
+  });
+
   it("a number from another country keeps its own code", () => {
     expect(normalizePhone("+966 50 123 4567")).toBe("+966501234567");
     expect(normalizePhone("00971501234567")).toBe("+971501234567");
@@ -49,6 +54,10 @@ describe("normalizePhone (T-CON-1)", () => {
     ["0100123456a", "a letter"],
     ["100+1234567", "+ in the middle"],
     ["+0123456789", "no country code starts with 0"],
+    ["001001234567", "an Egyptian number with one 0 too many"],
+    ["+1001234567", "+ instead of the first 0"],
+    ["+21001234567", "+2 and a lost 0: no country has +210"],
+    ["19123", "a hotline (not supported, PRD 03)"],
     ["+1234567890123456", "too long for any country"],
   ])("%j is refused: %s", (typed) => {
     expect(normalizePhone(typed)).toBeNull();

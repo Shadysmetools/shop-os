@@ -22,6 +22,11 @@ create table public.contacts (
   phone text not null
     constraint contacts_phone_check check (
       phone ~ '^\+[1-9][0-9]{7,14}$'
+      -- Egyptian numbers with a 0 too many or too few would look like these:
+      -- +1 (USA, Canada) has 10 digits, the first 2 to 9; +210, +214, +215,
+      -- +217 and +219 are no country.
+      and (phone !~ '^\+1' or phone ~ '^\+1[2-9][0-9]{9}$')
+      and phone !~ '^\+21[04579]'
       and (
         phone !~ '^\+20'
         or phone ~ '^\+20(1[0125][0-9]{8}|2[0-9]{8}|3[0-9]{7}|13[0-9]{7}|[4-9][0-9]{8})$'
@@ -29,7 +34,8 @@ create table public.contacts (
     ),
   email text
     check (email = btrim(email, E' \t\r\n') and length(email) between 1 and 254),
-  address text check (length(address) between 1 and 200),
+  address text
+    check (address = btrim(address, E' \t\r\n') and length(address) between 1 and 200),
   tax_id text
     check (tax_id = btrim(tax_id, E' \t\r\n') and length(tax_id) between 1 and 50),
   -- Piastres (500000 = 5,000 EGP). null = no limit set, 0 = no credit.
@@ -75,7 +81,9 @@ create policy contacts_update_if_member on public.contacts
 -- Credit limit and archiving: owner or manager only. RLS decides per row,
 -- not per column, so a trigger compares the old and new values.
 -- Security invoker on purpose: current_user is then who is really writing,
--- and only people using the app (authenticated) are checked here.
+-- and only people using the app (authenticated) are checked here. So a
+-- future SECURITY DEFINER function that writes contacts (an import, the
+-- Telegram bot) must check private.has_role itself.
 -- ---------------------------------------------------------------------------
 create function private.guard_contact_fields()
 returns trigger

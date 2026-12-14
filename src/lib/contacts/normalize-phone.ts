@@ -1,8 +1,9 @@
 // T-CON-1: one way to write a phone number: +20 format, "+201001234567".
-// Use it on save AND on search, so 010..., 0020... and ٠١٠... are the same
-// person. The contacts table refuses any other format (contacts_phone_check).
+// Use it on save and to look up a WHOLE number, so 010..., 0020... and
+// ٠١٠... are the same person. (Part of a number, like "0100", gives null:
+// search as you type needs its own rule, T-CON-3.) The contacts table refuses any other format (contacts_phone_check).
 
-// What may follow +20. Change it together with contacts_phone_check.
+// What may follow +20. Not hotlines (19xxx) or 0800: PRD 03.
 const egyptian = new RegExp(
   "^(" +
     [
@@ -26,11 +27,20 @@ export function normalizePhone(typed: string): string | null {
     .replace(/^00/, "+");
   if (!/^\+?\d+$/.test(text)) return null;
 
-  // Another country: + and up to 15 digits (the international limit).
   if (text.startsWith("+") && !text.startsWith("+20"))
-    return /^\+[1-9]\d{7,14}$/.test(text) ? text : null;
+    return isForeign(text) ? text : null;
 
   // Egypt: +20100..., 20100..., 0100..., or 100... (Excel drops the 0).
-  const national = text.replace(/^(\+20|20(?=1\d{9}$))/, "").replace(/^0/, "");
-  return egyptian.test(national) ? `+20${national}` : null;
+  const national = text.replace(/^\+20/, "").replace(/^0/, "");
+  if (egyptian.test(national)) return `+20${national}`;
+  const without20 = text.replace(/^20/, "");
+  return egyptian.test(without20) ? `+20${without20}` : null;
+}
+
+// Another country: + and up to 15 digits (the international limit). +1 (USA,
+// Canada) and +21x are checked more closely: an Egyptian number with a 0 too
+// many or too few ("001001234567") looks like them.
+function isForeign(phone: string) {
+  if (phone.startsWith("+1")) return /^\+1[2-9]\d{9}$/.test(phone);
+  return /^\+[1-9]\d{7,14}$/.test(phone) && !/^\+21[04579]/.test(phone);
 }

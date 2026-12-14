@@ -22,7 +22,7 @@ Replace the credit notebook ("الدفتر"). Hany, the spare-parts owner, sells
 
 ## Business rules
 
-- Name and phone are required. Phone is stored in one normal format: `+20...` for Egypt (`+201001234567`), `+` and the country code for others (T-CON-1). One phone = one contact per shop.
+- Name and phone are required. Phone is stored in one normal format: `+20...` for Egypt (`+201001234567`), `+` and the country code for others (T-CON-1). One phone = one contact per shop. Hotlines (`19xxx`) and `0800` numbers are not supported: use the person's mobile.
 - A balance is never typed. It is the sum of ledger entries (opening, invoices, payments, returns, bills).
 - Positive balance means the contact owes the shop. Negative means the shop owes the contact.
 - Contacts with history are archived, never deleted.

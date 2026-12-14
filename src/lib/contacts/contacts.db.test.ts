@@ -116,6 +116,37 @@ describe("contacts: who can do what", () => {
     expect(born.status).toBe(403);
   });
 
+  it("an owner elsewhere who is a cashier here is a cashier here", async () => {
+    await asAdmin("POST", "shop_members", {
+      shop_id: shopB,
+      user_id: ahmed.id,
+      role: "cashier",
+    });
+    const id = await made(contact(shopB));
+    expect((await edit(ahmed, id, { credit_limit: 1 })).status).toBe(403);
+    expect((await edit(ahmed, id, { name: "Fixed" })).status).toBe(200);
+  });
+
+  it("an upsert on the phone can't get around the rules", async () => {
+    const phone = newPhone();
+    const id = await made(contact(shopA, { phone, credit_limit: 1000 }));
+    const res = await fetch(
+      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/contacts?on_conflict=shop_id,phone`,
+      {
+        method: "POST",
+        headers: {
+          apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+          Authorization: `Bearer ${karim.token}`,
+          "Content-Type": "application/json",
+          Prefer: "resolution=merge-duplicates",
+        },
+        body: JSON.stringify(contact(shopA, { phone, credit_limit: 9999 })),
+      },
+    );
+    expect(res.status).toBe(403);
+    expect((await rowOf(id)).credit_limit).toBe(1000);
+  });
+
   it("owner and manager set the credit limit and archive", async () => {
     for (const user of [ahmed, hoda]) {
       const res = await add(user, contact(shopA, { credit_limit: 500000 }));
@@ -183,6 +214,8 @@ describe("contacts: what can be saved", () => {
     "+201301234567",
     "+0123456789",
     "+1234567890123456",
+    "+1001234567",
+    "+21001234567",
     "+201001234567\n",
     "",
   ])("the phone %j is refused", async (phone) => {
@@ -197,8 +230,11 @@ describe("contacts: what can be saved", () => {
       "040 331 2345",
       "013 3212345",
       "+966 50 123 4567",
+      "+1 212 555 0123",
+      "+212 612 345 678",
     ]) {
       const phone = normalizePhone(typed);
+      expect(normalizePhone(phone ?? "")).toBe(phone);
       const res = await add(ahmed, contact(shopA, { phone }));
       expect(res.status, `${typed}: ${JSON.stringify(res.body)}`).toBe(201);
     }
@@ -214,6 +250,7 @@ describe("contacts: what can be saved", () => {
     [{ type: "friend" }],
     [{ email: "" }],
     [{ address: "x".repeat(201) }],
+    [{ address: "   " }],
     [{ tax_id: "x".repeat(51) }],
     [{ credit_limit: -1 }],
     [{ credit_limit: 12.5 }],
