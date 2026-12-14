@@ -82,6 +82,7 @@
   "App": {
     "logOut": "Log out",
     "noShop": "No shop yet",
+    "manyShops": "You're in {count} shops",
     "nav": {
       "label": "Main menu",
       "dashboard": "Dashboard",
