@@ -1,0 +1,65 @@
+import { z } from "zod";
+
+import { contactTypes } from "@/lib/contacts/contact-repository";
+import { normalizePhone } from "@/lib/contacts/normalize-phone";
+import {
+  firstValue,
+  pageParam,
+  searchParam,
+  withoutInvisible,
+} from "@/lib/validation/products";
+
+// T-CON-2: the contact rules, the same as the database's checks (migration
+// create_contacts), so the user gets a clear message instead of a database
+// error. Each message is a key under Contacts.errors in messages/*.json.
+
+const text = z.string().transform((value) => withoutInvisible(value).trim());
+
+// Optional: an empty box is saved as "none" (null).
+const optionalText = (max: number, tooLong: string) =>
+  text
+    .pipe(z.string().max(max, { error: tooLong }))
+    .transform((value) => value || null);
+
+export const contactInputSchema = z.object({
+  name: text.pipe(
+    z
+      .string()
+      .min(1, { error: "nameRequired" })
+      .max(200, { error: "nameTooLong" }),
+  ),
+  // Stays as typed: the repository saves it in +20 format.
+  phone: text.pipe(
+    z
+      .string()
+      .min(1, { error: "phoneRequired" })
+      .refine((phone) => normalizePhone(phone) !== null, {
+        error: "phoneInvalid",
+      }),
+  ),
+  type: z.enum(contactTypes, { error: "typeInvalid" }),
+  email: text.pipe(
+    z.union(
+      [
+        z.literal("").transform(() => null),
+        z.email({ error: "emailInvalid" }).max(254, { error: "emailInvalid" }),
+      ],
+      { error: "emailInvalid" },
+    ),
+  ),
+  address: optionalText(200, "addressTooLong"),
+  taxId: optionalText(50, "taxIdTooLong"),
+});
+
+// The list's address: ?type=customer|supplier&q=&page=. Anyone can type
+// anything there, so a bad value just falls back to everyone, page 1.
+export const CONTACT_PAGE_SIZE = 25;
+
+export const contactSearchSchema = z.object({
+  type: z.preprocess(
+    firstValue,
+    z.enum(["customer", "supplier"]).nullable().catch(null),
+  ),
+  q: searchParam,
+  page: pageParam,
+});

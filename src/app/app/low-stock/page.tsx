@@ -3,7 +3,8 @@ import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
 import { NotAllowed } from "@/components/app/not-allowed";
-import { Card, Page, PageHeader } from "@/components/app/page-layout";
+import { Page } from "@/components/app/page";
+import { Card, PageHeader } from "@/components/app/page-layout";
 import {
   Table,
   TableBody,

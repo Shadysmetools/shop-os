@@ -13,6 +13,8 @@ const expected: Record<Action, Record<Role, boolean>> = {
   "costPrices.view": { owner: true, manager: true, cashier: false },
   "sales.create": { owner: true, manager: true, cashier: true },
   "sales.viewAll": { owner: true, manager: true, cashier: false },
+  "contacts.manage": { owner: true, manager: true, cashier: true },
+  "contacts.creditLimit": { owner: true, manager: true, cashier: false },
   "discounts.approveOver20": { owner: true, manager: false, cashier: false },
 };
 

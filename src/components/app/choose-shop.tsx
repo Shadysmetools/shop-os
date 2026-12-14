@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 
-import { Page, PageHeader } from "@/components/app/page-layout";
+import { Page } from "@/components/app/page";
+import { PageHeader } from "@/components/app/page-layout";
 import { Button } from "@/components/ui/button";
 import type { Membership } from "@/lib/auth";
 import { chooseShopAction } from "@/lib/shop-actions";

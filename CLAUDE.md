@@ -51,7 +51,7 @@ src/components/       Our own shared components (e.g. language-switcher.tsx)
 src/i18n/             Languages: config.ts (pickLocale: your cookie, else your shop's language, else ar), request.ts, actions.ts (switch)
 src/lib/              Plain TypeScript logic: repositories, pricing, patterns. Not in pages.
 src/lib/supabase/     Supabase client for server code (publishable key + the user's cookies, RLS applies)
-src/lib/auth.ts       Data Access Layer: getUser, requireUser (use on every /app page; unconfirmed email -> /verify-email), getMyMemberships (all my shops), getMyMembership (the OPEN shop, T-ACC-15: filter every query by its id, RLS alone lets a 2-shop user read both)
+src/lib/auth.ts       Data Access Layer: getUser, requireUser (use on every /app page; unconfirmed email -> /verify-email), getMyMemberships (all my shops), getMyMembership (the OPEN shop, T-ACC-15: filter every query by its id, RLS alone lets a 2-shop user read both). Both THROW when the database can't answer (never "no shop"): pages show src/app/error.tsx, a form action with a message does `.catch(() => "failed" as const)` and returns generic. A page without an open shop shows NoOpenShop (NotAllowed does it for you)
 src/lib/auth-actions.ts  Server Actions: sign up, log in, log out, forgot password, set a new password
 src/lib/permissions.ts  Roles: can(role, action), the one map of who may do what (PRD 01 Roles). DB side: private.has_role
 src/lib/validation/   zod schemas, shared by forms and Server Actions; messages are keys in messages/*.json
@@ -63,6 +63,7 @@ src/lib/signup-guard.ts  T-ACC-13: a repeat sign-up with another password blanks
 src/lib/proxy-route.ts  Where the proxy sends people (logged out -> /login, waiting for the code -> /verify-email, in -> /app)
 src/lib/navigation.ts  T-UX-3: the phone tab bar (Home, Products, Stock, More) and the More page links, by role. Phones (< md) get TabBar at the bottom + /app/more (language, Log out); desktop keeps AppNav at the top
 src/components/app/   /app menu (filtered by can()), the Not allowed view, NoShop (no shop any more), ChooseShop + ShopSwitcher (2+ shops, T-ACC-15)
+src/components/app/page.tsx  `Page`: put every /app page in it. Width and spacing, plus SameShop (same-shop.tsx): refreshes, and blocks the page meanwhile, when the kept header is for another shop than the page
 src/lib/shop/active-shop.ts  T-ACC-15: the active_shop cookie and pickMembership (the cookie only chooses among shops I'm in now); src/lib/shop-actions.ts sets it
 src/components/settings/  Shop settings form (T-ACC-7)
 src/lib/settings-actions.ts  Server Action: save settings + upload the logo to Storage (<shop_id>/logo)
@@ -73,7 +74,7 @@ src/lib/member-actions.ts  Server Actions: change a member's role (manager/cashi
 src/lib/invites.ts    Invite tokens: random token in the email link, only its SHA-256 hash in the DB
 src/lib/invite-actions.ts  Server Actions: send, cancel, accept an invite; send again (expired), fresh link (old email link) (T-ACC-16)
 src/lib/invite-email.ts  T-ACC-16: sends every invite email (DB invite_email() says what it says; 20 a day per shop, DB trigger)
-src/lib/oauth.ts      T-ACC-9: "Continue with Google" rules (providers list, from, error keys, passwordUnproven: the pre-account-takeover check after a first link). src/lib/oauth-actions.ts: the button + /welcome (create_my_shop). src/app/auth/callback/: the way back from Google (no shop -> /welcome). README "Sign in with Google" has the hosted setup
+src/lib/oauth.ts      T-ACC-9: "Continue with Google" rules (providers list, enabledProviders: hidden unless GOOGLE_SIGN_IN_ENABLED=true, from, error keys, passwordUnproven: the pre-account-takeover check after a first link). src/lib/oauth-actions.ts: the button + /welcome (create_my_shop). src/app/auth/callback/: the way back from Google (no shop -> /welcome). README "Sign in with Google" has the hosted setup
 src/app/auth/confirm/ Email links land here: verifyOtp logs the person in on their own device, then safeNext()
 supabase/templates/   Supabase Auth email templates: confirmation (sign-up), magic link (staff invite), recovery (forgot password). Links go to /auth/confirm; README "Email" has the hosted setup
 src/lib/products/     ProductRepository (interface), the Supabase one (the ONLY code that queries products), an in-memory fake, shared contract tests both must pass, ProductService (T-INV-1). Cost price is NOT on products: it lives in `product_costs` (owner and manager only, T-INV-8); `costPrice` is null for a cashier
@@ -87,6 +88,7 @@ src/lib/stock/*alert*  T-INV-4: StockAlertRepository (one open alert while on ha
 src/lib/stock/low-stock-observer.ts  T-INV-4: listens to stock.changed / product.saved and syncs the product's alert
 src/app/app/low-stock/ T-INV-4: the Low stock page (owner, manager), from the DB function open_stock_alerts (today's on hand); the menu badge counts open alerts in app/layout.tsx
 src/lib/home/         T-UX-2: the /app home cards. ShopSummaryRepository (one SQL function shop_home_summary: product count, low-stock count, stock value at cost for owner/manager only) + homeCards() rules. The products list gets on hand from stock_on_hand_many (one query)
+src/lib/contacts/     T-CON-1: customers and suppliers, one `contacts` table with a type. normalize-phone.ts: every phone is +20 format, use it on save and to look up a whole number (not for part of one); the table's contacts_phone_check is the same rule (change both together). Any member adds and edits; credit limit and archiving are owner/manager only (DB trigger). ContactRepository (interface), the Supabase one (the ONLY code that queries contacts), a fake, shared contract tests. contact-form.ts (T-CON-2): the add/edit form -> repository, also used in the browser. Screens: src/app/app/contacts/, every role sees everything (the credit limit too, PRD 03); only owner/manager get the box to set it. An edit saves only the fields that changed. contact-search.ts (T-CON-3): search by part of a name or phone; its SQL twin is the generated column contacts.search_text (change both, recompute the column). The search goes through the DB function search_contacts (security definer, checks is_member once): under RLS Postgres can't use a trigram index for ILIKE
 src/lib/events/       T-INV-4: event-bus.ts (Observer, ADR 0004), app-events.ts (the event names), request-events.ts (one bus per request, every listener signed up)
 src/lib/pricing.ts    The only place for money math (from SO-M4)
 src/**/*.test.ts      Vitest unit tests, next to the code they test

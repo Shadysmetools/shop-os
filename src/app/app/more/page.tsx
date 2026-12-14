@@ -1,7 +1,8 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 
-import { Page, PageHeader } from "@/components/app/page-layout";
+import { Page } from "@/components/app/page";
+import { PageHeader } from "@/components/app/page-layout";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { Button } from "@/components/ui/button";
 import { getMyMembership, requireUser } from "@/lib/auth";
@@ -9,7 +10,7 @@ import { logOutAction } from "@/lib/auth-actions";
 import { moreLinks } from "@/lib/navigation";
 
 // T-UX-3: "More" on the phone tab bar. The pages without a tab of their
-// own (Staff, Settings: by role), the language switch and Log out, which
+// own (Contacts, Staff, Settings: by role), the language switch and Log out, which
 // left the phone header so the shop name fits.
 export default async function MorePage() {
   await requireUser();

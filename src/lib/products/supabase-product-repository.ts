@@ -1,6 +1,6 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 
-import { normalizeSearch } from "./normalize-search";
+import { containsPattern, normalizeSearch } from "./normalize-search";
 
 import type {
   Product,
@@ -118,15 +118,6 @@ function toError(error: PostgrestError): ProductError {
 // database would answer with an error (22P02) instead of "no row".
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Search text -> an ILIKE pattern on products.search_text (T-INV-9: names,
-// SKU and barcode, normalised by the database the same way as
-// normalizeSearch, so "ايفون" finds "أيفون"). \, % and _ are escaped: the
-// text is matched as plain text. (PostgREST still treats * as "anything";
-// harmless, it only widens a search inside the user's own shop.)
-function containsPattern(text: string) {
-  return `%${normalizeSearch(text).replace(/[\\%_]/g, "\\$&")}%`;
-}
-
 export class SupabaseProductRepository implements ProductRepository {
   constructor(private readonly supabase: SupabaseClient) {}
 
@@ -179,7 +170,15 @@ export class SupabaseProductRepository implements ProductRepository {
       .eq("is_active", true);
     if (search.categoryId) query = query.eq("category_id", search.categoryId);
     const text = search.query?.trim();
-    if (text) query = query.ilike("search_text", containsPattern(text));
+    // search_text (T-INV-9): names, SKU and barcode, normalised by the
+    // database the same way as normalizeSearch, so "ايفون" finds "أيفون".
+    // (PostgREST treats * as "anything"; harmless, it only widens a search
+    // inside the user's own shop.)
+    if (text)
+      query = query.ilike(
+        "search_text",
+        containsPattern(normalizeSearch(text)),
+      );
     return query;
   }
 

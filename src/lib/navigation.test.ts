@@ -31,15 +31,16 @@ describe("tabs", () => {
 });
 
 describe("moreLinks", () => {
-  it("owner: Staff and Settings", () => {
+  it("owner: Contacts, Staff and Settings", () => {
     expect(moreLinks("owner").map((l) => l.label)).toEqual([
+      "contacts",
       "staff",
       "settings",
     ]);
   });
-  it("manager and cashier: neither (owner only today)", () => {
-    expect(moreLinks("manager")).toEqual([]);
-    expect(moreLinks("cashier")).toEqual([]);
+  it("manager and cashier: Contacts only", () => {
+    for (const role of ["manager", "cashier"] as const)
+      expect(moreLinks(role).map((l) => l.label)).toEqual(["contacts"]);
   });
 });
 
@@ -53,6 +54,7 @@ describe("tabIsActive", () => {
     // Pages opened from More light up More.
     ["/app/staff", "/app/more", true],
     ["/app/settings", "/app/more", true],
+    ["/app/contacts/abc/edit", "/app/more", true],
     ["/app/products", "/app/more", false],
   ])("%s lights up %s: %s", (pathname, href, expected) => {
     expect(tabIsActive(pathname, href)).toBe(expected);

@@ -82,6 +82,7 @@
   "App": {
     "logOut": "Log out",
     "noShop": "No shop yet",
+    "manyShops": "You're in {count} shops",
     "nav": {
       "label": "Main menu",
       "dashboard": "Dashboard",
@@ -89,7 +90,8 @@
       "settings": "Settings",
       "products": "Products",
       "lowStock": "Low stock",
-      "lowStockCount": "Low stock: {count, plural, one {# product} other {# products}}"
+      "lowStockCount": "Low stock: {count, plural, one {# product} other {# products}}",
+      "contacts": "Contacts"
     },
     "notAllowed": {
       "title": "Not allowed",
@@ -118,11 +120,21 @@
     "morePage": {
       "title": "More",
       "language": "Language"
+    },
+    "pager": {
+      "label": "Pages",
+      "previous": "Previous",
+      "next": "Next",
+      "pageOf": "Page {page} of {pages}"
     }
+  },
+  "ErrorPage": {
+    "title": "The page didn't load",
+    "body": "Something went wrong on our side. Your data is safe. Try again in a moment.",
+    "retry": "Try again"
   },
   "Dashboard": {
     "greeting": "Hi {name}, how is the shop today?",
-    "noShop": "No shop yet",
     "lowStock": "Running low",
     "lowStockNone": "Nothing is running low",
     "products": "Products",
@@ -286,10 +298,6 @@
       "addFirst": "Add your first product",
       "noMatches": "No products match your search.",
       "clear": "Clear search",
-      "pages": "Pages",
-      "previous": "Previous",
-      "next": "Next",
-      "pageOf": "Page {page} of {pages}",
       "count": "{total, plural, =0 {No products} one {# product} other {# products}}",
       "categories": "Categories",
       "emptyBodyViewer": "The shop owner or a manager adds products here.",
@@ -347,6 +355,9 @@
       "templateAr": "Template with Arabic headers",
       "templateEn": "Template with English headers",
       "file": "2. Choose your CSV file",
+      "fileChoose": "Choose file",
+      "fileChange": "Change file",
+      "fileNone": "No file chosen yet",
       "preview": "Preview",
       "previewing": "Reading the file…",
       "previewCaption": "The first 20 rows of the file",
@@ -454,5 +465,68 @@
     "title": "Name your shop",
     "subtitle": "One last step: what's your shop called? You can change it later in Settings.",
     "invited": "Invited to work in someone else's shop? Don't create one: open the invite link in your email."
+  },
+  "Contacts": {
+    "types": {
+      "customer": "Customer",
+      "supplier": "Supplier",
+      "both": "Customer and supplier"
+    },
+    "list": {
+      "title": "Contacts",
+      "add": "Add contact",
+      "tabsLabel": "Show",
+      "tabs": {
+        "all": "All",
+        "customers": "Customers",
+        "suppliers": "Suppliers"
+      },
+      "emptyTitle": "No contacts yet",
+      "emptyBody": "Keep the people you sell to and buy from in one place, instead of a notebook.",
+      "addFirst": "Add your first contact",
+      "noneHere": "Nobody here yet.",
+      "count": "{total, plural, =0 {No contacts} one {# contact} other {# contacts}}",
+      "searchLabel": "Search by name or phone",
+      "searching": "Searching...",
+      "noMatches": "Nobody matches this name or number.",
+      "clear": "Clear search"
+    },
+    "form": {
+      "addTitle": "Add contact",
+      "editTitle": "Edit contact",
+      "name": "Name",
+      "phone": "Phone",
+      "type": "Type",
+      "moreDetails": "More details",
+      "email": "Email",
+      "address": "Address",
+      "taxId": "Tax number",
+      "creditLimit": "Credit limit",
+      "creditLimitHint": "The most they may owe you. Leave it empty for no limit.",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "detail": {
+      "back": "All contacts",
+      "edit": "Edit",
+      "call": "Call",
+      "whatsApp": "WhatsApp"
+    },
+    "errors": {
+      "nameRequired": "Enter a name",
+      "nameTooLong": "Name must be 200 characters or less",
+      "phoneRequired": "Enter a phone number",
+      "phoneInvalid": "This phone number isn't right. Type it like 01001234567",
+      "phoneTaken": "Phone already used by another contact",
+      "typeInvalid": "Choose a type from the list",
+      "emailInvalid": "This email isn't right",
+      "addressTooLong": "Address must be 200 characters or less",
+      "taxIdTooLong": "Tax number must be 50 characters or less",
+      "creditLimitInvalid": "Enter an amount like 5000",
+      "notFound": "This contact doesn't exist",
+      "notAllowed": "Your role can't make this change.",
+      "shopChanged": "This page is for another shop: you switched shop in another tab. Reload the page.",
+      "generic": "Something went wrong. Nothing was saved. Try again."
+    }
   }
 }

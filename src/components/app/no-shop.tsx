@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
-import { Page, PageHeader } from "@/components/app/page-layout";
+import { Page } from "@/components/app/page";
+import { PageHeader } from "@/components/app/page-layout";
 
 // Shown on every /app page to someone who belongs to no shop (T-ACC-14):
 // an owner removed them, or they were invited and haven't accepted yet. The

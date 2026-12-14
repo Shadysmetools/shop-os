@@ -22,11 +22,11 @@ Replace the credit notebook ("الدفتر"). Hany, the spare-parts owner, sells
 
 ## Business rules
 
-- Name and phone are required. Phone is stored in one normal format (`01XXXXXXXXX` for Egypt).
+- Name and phone are required. Phone is stored in one normal format: `+20...` for Egypt (`+201001234567`), `+` and the country code for others (T-CON-1). One phone = one contact per shop. Hotlines (`19xxx`) and `0800` numbers are not supported: use the person's mobile.
 - A balance is never typed. It is the sum of ledger entries (opening, invoices, payments, returns, bills).
 - Positive balance means the contact owes the shop. Negative means the shop owes the contact.
 - Contacts with history are archived, never deleted.
-- Everyone can view contacts. Only owners and managers can record opening balances and set credit limits.
+- Everyone can view contacts. Only owners and managers can record opening balances, set credit limits and archive a contact.
 
 ## User stories
 
@@ -43,8 +43,8 @@ Replace the credit notebook ("الدفتر"). Hany, the spare-parts owner, sells
 
 **CON-1**
 - Given I add "Ustaz Mahmoud" with phone `01001234567`, When I save, Then he appears in the contacts list as a customer.
-- Given a contact with phone `01001234567` exists, When I add another with the same phone, Then I see "Possible duplicate: Ustaz Mahmoud" and can still save or open the existing one.
-- Given I enter phone `+20 100 123 4567`, When I save, Then it is stored as `01001234567` (normalized).
+- Given a contact with phone `01001234567` exists, When I add another with the same phone, Then it is not saved and I see "phone already used" (T-CON-1).
+- Given I enter phone `+20 100 123 4567`, When I save, Then it is stored as `+201001234567` (normalized), the same as `01001234567`.
 
 **CON-2**
 - Given I type "محم" or "0100", When results load, Then matching contacts appear within 300 ms for a shop with 2,000 contacts.
@@ -67,7 +67,7 @@ Replace the credit notebook ("الدفتر"). Hany, the spare-parts owner, sells
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `contacts` | `id`, `shop_id`, `name`, `phone`, `email`, `type` (`customer`/`supplier`/`both`), `address`, `tax_number`, `credit_limit`, `is_active`, `created_at` | Index on (`shop_id`, `phone`). Trigram index on `name` for search. |
+| `contacts` | `id`, `shop_id`, `name`, `phone`, `email`, `type` (`customer`/`supplier`/`both`), `address`, `tax_id`, `credit_limit`, `is_active`, `created_at` | Unique on (`shop_id`, `phone`). Trigram index on `name` for search. |
 | `contact_ledger` | `id`, `shop_id`, `contact_id`, `amount` (signed), `entry_type` (`opening`/`invoice`/`payment`/`bill`/`supplier_payment`/`return`), `ref_type`, `ref_id`, `created_by`, `created_at` | Insert only. Positive = they owe us more. |
 | `contact_balances` (view) | `shop_id`, `contact_id`, `balance` | `SUM(amount)`. |
 | `contact_notes` | `id`, `shop_id`, `contact_id`, `body`, `created_by`, `created_at` | |

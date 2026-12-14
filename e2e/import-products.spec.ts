@@ -185,3 +185,61 @@ test("a SKU taken after the preview: checked again at import; a new preview clea
   await expect(page.getByText("0 of 1 rows are ready.")).toBeVisible();
   await expect(nothing).toHaveCount(0);
 });
+
+test("the file box is ours, in Arabic: no 'No file chosen' from the browser", async ({
+  page,
+}) => {
+  const longName = `${"products-december-".repeat(5)}(2).csv`;
+  await ownerOnImportPage(page, crypto.randomUUID().slice(0, 8));
+  await page
+    .context()
+    .addCookies([
+      { name: "NEXT_LOCALE", value: "ar", url: "http://localhost:3000" },
+    ]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/app/products/import");
+  await expect(page.getByText("لسه مختارتش ملف")).toBeVisible();
+  // The browser's own box (always in the browser's language) is hidden.
+  await expect(page.locator("#import-file")).toBeHidden();
+
+  const choose = page.getByRole("button", { name: "اختار ملف", exact: true });
+  expect((await choose.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // Keyboard: one stop, our button, right after the template links.
+  await page.getByRole("link", { name: "نموذج بعناوين إنجليزي" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(choose).toBeFocused();
+  await expect(choose).toHaveAccessibleDescription(/لسه مختارتش ملف/);
+
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    choose.click(),
+  ]);
+  await chooser.setFiles({
+    name: longName,
+    mimeType: "text/csv",
+    buffer: Buffer.from(bom + header, "utf8"),
+  });
+  await expect(page.getByText(longName)).toBeVisible();
+  const change = page.getByRole("button", { name: "غيّر الملف", exact: true });
+  await expect(change).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  // The whole long name shows, not "products-dec…".
+  expect(
+    await page
+      .getByText(longName)
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
+
+  // The file really goes to the preview.
+  await page.getByRole("button", { name: "معاينة", exact: true }).click();
+  await expect(page.getByText("مفيش منتجات تحت سطر العناوين.")).toBeVisible();
+
+  // "Change file" forgets the old pick first: without that the browser
+  // ignores the same file, fixed in Excel and picked again.
+  await Promise.all([page.waitForEvent("filechooser"), change.click()]);
+  expect(await page.locator("#import-file").inputValue()).toBe("");
+});

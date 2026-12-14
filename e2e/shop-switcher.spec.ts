@@ -78,6 +78,21 @@ test("two shops: choose, switch, and see only the open shop's data", async ({
   await expect(page.getByRole("navigation", { name: "Main menu" })).toHaveCount(
     0,
   );
+  // The header says I'm in 2 shops, not "No shop yet".
+  const header = page.getByRole("banner");
+  await expect(header.getByText("You're in 2 shops")).toBeVisible();
+  await expect(header.getByText("No shop yet")).toHaveCount(0);
+  const setLocale = (value: string) =>
+    page
+      .context()
+      .addCookies([
+        { name: "NEXT_LOCALE", value, url: "http://localhost:3000" },
+      ]);
+  await setLocale("ar");
+  await page.reload();
+  await expect(header.getByText("إنت في محلين")).toBeVisible();
+  await expect(header.getByText("لسه مفيش محل")).toHaveCount(0);
+  await setLocale("en");
   await page.goto("/app/products");
   await expect(
     page.getByRole("heading", { name: "Choose a shop" }),
@@ -133,10 +148,30 @@ test("two shops: choose, switch, and see only the open shop's data", async ({
   await page.getByLabel("Shop name").fill("Renamed in a stale tab");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText(/This page is for another shop/)).toBeVisible();
+  // Refused, but what was typed is still there.
+  await expect(page.getByLabel("Shop name")).toHaveValue(
+    "Renamed in a stale tab",
+  );
   const names = rowsOf(
     await asAdmin("GET", `shops?select=name&id=in.(${shopA},${shopB})`),
   ).map((r) => r.name);
   expect(names.sort()).toEqual([nameA, nameB].sort());
+
+  // The same on the invite form (Alpha's staff page, Beta opened meanwhile).
+  await page.goto("/app/staff");
+  await again.getByLabel("Shop", { exact: true }).selectOption(shopB);
+  await Promise.all([
+    again.waitForResponse((r) => r.request().method() === "POST"),
+    again.getByRole("button", { name: "Open" }).click(),
+  ]);
+  await expect(again.getByLabel("Shop", { exact: true })).toHaveValue(shopB);
+  const invitee = `stale-${id}@example.com`;
+  await page.getByLabel("Email").fill(invitee);
+  await page.getByLabel("Role").first().selectOption("manager");
+  await page.getByRole("button", { name: "Send invite" }).click();
+  await expect(page.getByText(/This page is for another shop/)).toBeVisible();
+  await expect(page.getByLabel("Email")).toHaveValue(invitee);
+  await expect(page.getByLabel("Role").first()).toHaveValue("manager");
 
   // Removed from Beta: the choice no longer counts, and with one shop left
   // there is nothing to choose: Alpha opens, with no switcher. (Beta gets a
@@ -177,3 +212,48 @@ test("one shop: no switcher, no choosing", async ({ page }) => {
     page.getByRole("heading", { name: "Choose a shop" }),
   ).toHaveCount(0);
 });
+
+for (const link of ["Dashboard", "Low stock"])
+  test(`removed from the open shop, then ${link}: asks which shop, never 'No shop yet'`, async ({
+    page,
+  }) => {
+    const id = crypto.randomUUID().slice(0, 8);
+    const worker = await signUp(`removed-${id}@example.com`, {}, password);
+    const shops: string[] = [];
+    for (const name of ["One", "Two", "Three"]) {
+      const [shop] = rowsOf(
+        await asAdmin("POST", "shops", { name: `${name} ${id}` }),
+      );
+      shops.push(shop.id as string);
+      await asAdmin("POST", "shop_members", {
+        shop_id: shop.id,
+        user_id: worker.user!.id,
+        role: "manager",
+      });
+    }
+    await logIn(page, worker.user!.email!);
+    await page.getByRole("button", { name: new RegExp(`Two ${id}`) }).click();
+    const menu = page.getByRole("navigation", { name: "Main menu" });
+    await menu.getByRole("link", { name: "Products" }).click();
+    await expect(page).toHaveURL(/\/app\/products$/);
+
+    const removed = await asAdmin(
+      "DELETE",
+      `shop_members?shop_id=eq.${shops[1]}&user_id=eq.${worker.user!.id}`,
+    );
+    expect(removed.status, JSON.stringify(removed.body)).toBeLessThan(300);
+
+    // A link, not a page load: Next first fetches only the page. It asks
+    // which shop (not "No shop yet" or "Not allowed"), and the header follows.
+    await menu.getByRole("link", { name: link }).click();
+    await expect(
+      page.getByRole("heading", { name: "Choose a shop" }),
+    ).toBeVisible();
+    await expect(page.getByRole("banner")).toContainText("You're in 2 shops");
+    await expect(menu).toHaveCount(0);
+    await expect(page.getByText("No shop yet")).toHaveCount(0);
+    await page.getByRole("button", { name: new RegExp(`Three ${id}`) }).click();
+    await expect(page.getByLabel("Shop", { exact: true })).toHaveValue(
+      shops[2],
+    );
+  });

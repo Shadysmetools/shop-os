@@ -1,0 +1,112 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// T-CON-2: the Server Action's own checks, without a database or Next.
+const membership = vi.hoisted(() => ({ current: vi.fn() }));
+const saveContact = vi.hoisted(() => vi.fn());
+const redirect = vi.hoisted(() =>
+  vi.fn(() => {
+    throw new Error("NEXT_REDIRECT");
+  }),
+);
+vi.mock("@/lib/auth", () => ({ getMyMembership: membership.current }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }));
+vi.mock("@/lib/contacts/contact-form", async (original) => ({
+  ...(await original<object>()),
+  saveContact,
+}));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect }));
+
+const { saveContactAction } = await import("./contact-actions");
+
+const form = (fields: Record<string, string> = {}) => {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(fields)) data.set(key, value);
+  return data;
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  membership.current.mockResolvedValue({
+    role: "cashier",
+    shop: { id: "shop-a", currency: "KWD" },
+  });
+});
+
+describe("saveContactAction", () => {
+  it("saves in the open shop, with its currency's decimals, then opens the contact", async () => {
+    saveContact.mockResolvedValue({ ok: true, contact: { id: "c-1" } });
+    const data = form({ id: "c-1", shopId: "shop-a" });
+    await expect(saveContactAction({}, data)).rejects.toThrow("NEXT_REDIRECT");
+    expect(saveContact).toHaveBeenCalledWith(
+      expect.anything(),
+      "shop-a",
+      data,
+      3,
+      "c-1",
+    );
+    expect(redirect).toHaveBeenCalledWith("/app/contacts/c-1");
+  });
+
+  it("no open shop, another shop's page, or an outage: nothing is saved", async () => {
+    expect(
+      await saveContactAction({}, form({ shopId: "shop-b" })),
+    ).toMatchObject({
+      formError: "shopChanged",
+    });
+    membership.current.mockResolvedValueOnce(null);
+    expect(await saveContactAction({}, form())).toMatchObject({
+      formError: "notAllowed",
+    });
+    membership.current.mockRejectedValueOnce(new Error("down"));
+    expect(await saveContactAction({}, form())).toMatchObject({
+      formError: "generic",
+    });
+    expect(saveContact).not.toHaveBeenCalled();
+  });
+
+  it("field errors stay on their fields; 'form' is for the whole form", async () => {
+    saveContact.mockResolvedValueOnce({
+      ok: false,
+      errors: { phone: "phoneTaken" },
+    });
+    expect(await saveContactAction({}, form())).toMatchObject({
+      errors: { phone: "phoneTaken" },
+    });
+    saveContact.mockResolvedValueOnce({
+      ok: false,
+      errors: { form: "notAllowed" },
+    });
+    expect(await saveContactAction({}, form())).toMatchObject({
+      formError: "notAllowed",
+    });
+  });
+
+  // T-ACC-17: before the page is ready, only the server can put back what was
+  // typed.
+  it("every error answers with what was typed", async () => {
+    saveContact.mockResolvedValueOnce({
+      ok: false,
+      errors: { phone: "phoneTaken" },
+    });
+    const typed = form({ name: "Mona", phone: "0100", "before.name": "M" });
+    expect(await saveContactAction({}, typed)).toEqual({
+      errors: { phone: "phoneTaken" },
+      values: { name: "Mona", phone: "0100", "before.name": "M" },
+    });
+    membership.current.mockRejectedValueOnce(new Error("down"));
+    expect(await saveContactAction({}, typed)).toMatchObject({
+      formError: "generic",
+      values: { name: "Mona" },
+    });
+  });
+
+  it("an unexpected error is logged and says 'try again'", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    saveContact.mockRejectedValueOnce(new Error("down"));
+    expect(await saveContactAction({}, form())).toMatchObject({
+      formError: "generic",
+    });
+    expect(log).toHaveBeenCalled();
+  });
+});

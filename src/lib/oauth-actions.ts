@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import type { AuthFormState } from "@/lib/auth-actions";
-import { OAUTH_PROVIDERS, oauthFrom } from "@/lib/oauth";
+import { enabledProviders, oauthFrom } from "@/lib/oauth";
 import { createClient } from "@/lib/supabase/server";
 import { fieldErrors, shopNameSchema } from "@/lib/validation/auth";
 
@@ -21,7 +21,9 @@ import { fieldErrors, shopNameSchema } from "@/lib/validation/auth";
 export async function continueWithProviderAction(formData: FormData) {
   const from = oauthFrom(formData.get("from"));
   const failed = `/${from}?oauth=oauthFailed`;
-  const provider = OAUTH_PROVIDERS.find((p) => p === formData.get("provider"));
+  const provider = enabledProviders().find(
+    (p) => p === formData.get("provider"),
+  );
   // The way back must be this site: the address the form was sent from.
   const origin = (await headers()).get("origin");
   if (!provider || !origin) redirect(failed);

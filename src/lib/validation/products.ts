@@ -57,26 +57,32 @@ export const productInputSchema = productFields.refine(
 // Control characters (a NUL makes Postgres refuse the text) and invisible
 // zero-width spaces: nobody means to type them, so they're removed.
 const invisible = /[\u0000-\u001f\u007f\u200b\u2060\ufeff]/g;
-const withoutInvisible = (text: string) => text.replace(invisible, "");
+export const withoutInvisible = (text: string) => text.replace(invisible, "");
 
-const firstValue = (value: unknown) =>
+export const firstValue = (value: unknown) =>
   Array.isArray(value) ? value[0] : value;
+
+// ?page=: 1 when missing or not a page number.
+export const pageParam = z.preprocess((value) => {
+  const text = firstValue(value);
+  return typeof text === "string" && /^\d+$/.test(text) ? Number(text) : 1;
+}, z.int().min(1).max(100_000).catch(1));
+
+// ?q=: the search box, at most 100 characters.
+export const searchParam = z.preprocess(
+  firstValue,
+  z
+    .string()
+    .catch("")
+    .transform((q) => withoutInvisible(q).trim().slice(0, 100)),
+);
 
 export const PRODUCT_PAGE_SIZE = 25;
 
 export const productSearchSchema = z.object({
-  q: z.preprocess(
-    firstValue,
-    z
-      .string()
-      .catch("")
-      .transform((q) => withoutInvisible(q).trim().slice(0, 100)),
-  ),
+  q: searchParam,
   category: z.preprocess(firstValue, z.uuid().nullable().catch(null)),
-  page: z.preprocess((value) => {
-    const text = firstValue(value);
-    return typeof text === "string" && /^\d+$/.test(text) ? Number(text) : 1;
-  }, z.int().min(1).max(100_000).catch(1)),
+  page: pageParam,
 });
 
 // T-INV-2: the "Add category" form. Same rules as the database (trimmed,

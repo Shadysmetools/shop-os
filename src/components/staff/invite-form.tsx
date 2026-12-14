@@ -1,7 +1,14 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useActionState, useState, type SubmitEvent } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  type SubmitEvent,
+} from "react";
 
 import { formClass } from "@/components/app/page-layout";
 import { FormField } from "@/components/auth/form-field";
@@ -27,19 +34,30 @@ export function InviteForm({ shopId }: { shopId: string }) {
   const err = (field: string) =>
     errors[field] ? t(`errors.${errors[field]}`) : undefined;
 
+  // Sent: empty the form for the next invite.
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (state.sent) form.current?.reset();
+  }, [state]);
+
+  // We submit by hand: React empties a <form action> even when the server
+  // answers with an error, and what was typed must stay. (action= is for a
+  // tap before the page is ready.)
   function onSubmit(event: SubmitEvent<HTMLFormElement>) {
-    const data = Object.fromEntries(new FormData(event.currentTarget));
-    const result = inviteSchema.safeParse(data);
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const result = inviteSchema.safeParse(Object.fromEntries(data));
     if (!result.success) {
-      event.preventDefault();
       setClientErrors(fieldErrors(result));
       return;
     }
     setClientErrors(null);
+    startTransition(() => formAction(data));
   }
 
   return (
     <form
+      ref={form}
       action={formAction}
       onSubmit={onSubmit}
       noValidate

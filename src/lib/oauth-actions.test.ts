@@ -33,6 +33,7 @@ const form = (fields: Record<string, string>) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv("GOOGLE_SIGN_IN_ENABLED", "true");
   origin.value = "https://shop.test";
   auth.signInWithOAuth.mockResolvedValue({
     data: { url: "https://supabase.test/auth/v1/authorize?provider=google" },
@@ -63,6 +64,14 @@ describe("continueWithProviderAction", () => {
     expect(auth.signInWithOAuth.mock.calls[0][0].options.redirectTo).toBe(
       "https://shop.test/auth/callback?from=login",
     );
+  });
+
+  it("Google switched off: a form sent by hand (or a page opened before) gets a message, nothing is called", async () => {
+    vi.stubEnv("GOOGLE_SIGN_IN_ENABLED", "");
+    await expect(
+      continueWithProviderAction(form({ provider: "google", from: "signup" })),
+    ).rejects.toThrow("REDIRECT /signup?oauth=oauthFailed");
+    expect(auth.signInWithOAuth).not.toHaveBeenCalled();
   });
 
   it("a provider without a button is refused, nothing is called", async () => {

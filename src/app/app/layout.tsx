@@ -2,8 +2,8 @@ import { getTranslations } from "next-intl/server";
 
 import { AppNav } from "@/components/app/app-nav";
 import { Container } from "@/components/app/container";
-import { ChooseShop } from "@/components/app/choose-shop";
-import { NoShop } from "@/components/app/no-shop";
+import { NoOpenShop } from "@/components/app/no-open-shop";
+import { HeaderShopProvider } from "@/components/app/same-shop";
 import { ShopLogo } from "@/components/app/shop-logo";
 import { ShopSwitcher } from "@/components/app/shop-switcher";
 import { TabBar } from "@/components/app/tab-bar";
@@ -57,9 +57,13 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
               </>
             ) : (
               // On a phone the name gets the whole row and wraps (T-UX-3);
-              // from md up it shares the row with the buttons.
+              // from md up it shares the row with the buttons. With 2+ shops
+              // and none picked yet, it says so (not "No shop yet").
               <p className="font-semibold break-words md:truncate">
-                {shop?.name ?? t("noShop")}
+                {shop?.name ??
+                  (memberships.length > 1
+                    ? t("manyShops", { count: memberships.length })
+                    : t("noShop"))}
               </p>
             )}
           </div>
@@ -82,9 +86,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
         </Container>
       </header>
       {/* No open shop: no menu, and the same page on every /app address
-          instead of empty pages. With 2+ shops: choose one (T-ACC-15);
-          with none: an owner removed you, or your invite isn't accepted
-          yet (T-ACC-14). */}
+          instead of empty pages (NoOpenShop). */}
       {membership && (
         <>
           <AppNav role={membership.role} lowStockCount={lowStockCount} />
@@ -101,13 +103,9 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
         }
       >
         <main className="flex flex-1 flex-col">
-          {membership ? (
-            children
-          ) : memberships.length > 1 ? (
-            <ChooseShop memberships={memberships} />
-          ) : (
-            <NoShop />
-          )}
+          <HeaderShopProvider shopId={shop?.id ?? null}>
+            {membership ? children : <NoOpenShop memberships={memberships} />}
+          </HeaderShopProvider>
         </main>
       </Container>
     </>

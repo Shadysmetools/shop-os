@@ -1,8 +1,10 @@
-import { Page, PageHeader } from "@/components/app/page-layout";
+import { Page } from "@/components/app/page";
+import { PageHeader } from "@/components/app/page-layout";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { HomeCardsView } from "@/components/home/home-cards";
-import { getMyMembership, requireUser } from "@/lib/auth";
+import { NoOpenShop } from "@/components/app/no-open-shop";
+import { getMyMembership, getMyMemberships, requireUser } from "@/lib/auth";
 import { homeCards } from "@/lib/home/home-cards";
 import { SupabaseShopSummaryRepository } from "@/lib/home/supabase-shop-summary-repository";
 import { can } from "@/lib/permissions";
@@ -14,7 +16,10 @@ export default async function AppHome() {
   const user = await requireUser();
   const membership = await getMyMembership();
   const t = await getTranslations("Dashboard");
-  if (!membership) return <PageHeader title={t("noShop")} />;
+  // The layout normally shows this. But after a link click Next keeps the
+  // old layout and fetches only this page: if I was removed from the open
+  // shop meanwhile, the page itself must say what's next.
+  if (!membership) return <NoOpenShop memberships={await getMyMemberships()} />;
 
   const locale = (await getLocale()) as "ar" | "en";
   const { shop, role } = membership;

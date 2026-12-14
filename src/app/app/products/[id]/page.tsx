@@ -2,16 +2,13 @@ import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import {
-  cardClass,
-  Page,
-  PageHeader,
-  Section,
-} from "@/components/app/page-layout";
+import { NoOpenShop } from "@/components/app/no-open-shop";
+import { Page } from "@/components/app/page";
+import { cardClass, PageHeader, Section } from "@/components/app/page-layout";
 import { AdjustStockForm } from "@/components/products/adjust-stock-form";
 import { StockHistory } from "@/components/products/stock-history";
 import { buttonVariants } from "@/components/ui/button";
-import { getMyMembership, requireUser } from "@/lib/auth";
+import { getMyMembership, getMyMemberships, requireUser } from "@/lib/auth";
 import { formatQty } from "@/lib/format-stock";
 import { can } from "@/lib/permissions";
 import { ProductService } from "@/lib/products/product-service";
@@ -31,7 +28,7 @@ export default async function ProductPage({
 }: PageProps<"/app/products/[id]">) {
   await requireUser();
   const membership = await getMyMembership();
-  if (!membership) notFound();
+  if (!membership) return <NoOpenShop memberships={await getMyMemberships()} />;
 
   const { id } = await params;
   const supabase = await createClient();
