@@ -8,14 +8,17 @@ import { getMyMembership, requireUser } from "@/lib/auth";
 import { saveContact, typedValues } from "@/lib/contacts/contact-form";
 import { saveOpening } from "@/lib/contacts/ledger/opening-form";
 import { SupabaseContactLedgerRepository } from "@/lib/contacts/ledger/supabase-contact-ledger-repository";
+import { SupabaseContactNoteRepository } from "@/lib/contacts/notes/supabase-contact-note-repository";
 import { SupabaseContactRepository } from "@/lib/contacts/supabase-contact-repository";
 import { can } from "@/lib/permissions";
 import { moneyDecimals } from "@/lib/pricing";
 import { formIsForAnotherShop } from "@/lib/shop/active-shop";
 import { createClient } from "@/lib/supabase/server";
+import { fieldErrors } from "@/lib/validation/auth";
+import { noteSchema } from "@/lib/validation/contacts";
 
-// Server Actions for a contact: the add/edit form (T-CON-2) and the opening
-// balance (T-CON-4, at the end). Runs with the
+// Server Actions for a contact: the add/edit form (T-CON-2), the opening
+// balance (T-CON-4) and notes (T-CON-5, at the end). Runs with the
 // user's own session, so RLS (members of the shop) and the database's
 // credit-limit rule (owner/manager) are the real checks. Errors come back as
 // keys under Contacts.errors.
@@ -107,4 +110,76 @@ export async function saveOpeningBalanceAction(
 
   revalidatePath("/app/contacts");
   redirect(`/app/contacts/${id.data}`);
+}
+
+export type NoteFormState = {
+  errors?: Record<string, string>; // field -> key
+  formError?: string;
+  saved?: true;
+};
+
+/** The checks both note actions start with: my open shop and the contact. */
+async function noteContext(formData: FormData) {
+  const membership = await getMyMembership().catch(() => "failed" as const);
+  if (membership === "failed") return { formError: "generic" };
+  if (!membership || !can(membership.role, "contacts.manage"))
+    return { formError: "notAllowed" };
+  if (formIsForAnotherShop(formData, membership.shop.id))
+    return { formError: "shopChanged" };
+  const contactId = z.uuid().safeParse(formData.get("contactId"));
+  if (!contactId.success) return { formError: "notFound" };
+  return { shopId: membership.shop.id, contactId: contactId.data };
+}
+
+/** Add a note to a contact (T-CON-5). Every role. */
+export async function addNoteAction(
+  _prev: NoteFormState,
+  formData: FormData,
+): Promise<NoteFormState> {
+  await requireUser();
+  const context = await noteContext(formData);
+  if ("formError" in context) return context;
+  const { shopId, contactId } = context;
+  const parsed = noteSchema.safeParse({
+    body: String(formData.get("body") ?? ""),
+  });
+  if (!parsed.success) return { errors: fieldErrors(parsed) };
+
+  try {
+    const result = await new SupabaseContactNoteRepository(
+      await createClient(),
+    ).add(shopId, contactId, parsed.data.body);
+    if (!result.ok) return { formError: result.error };
+  } catch (error) {
+    console.error("addNoteAction failed", error);
+    return { formError: "generic" };
+  }
+  revalidatePath(`/app/contacts/${contactId}`);
+  return { saved: true };
+}
+
+/** Delete a note: my own, or any for an owner or manager. RLS is the real
+ * check; a note it doesn't let me delete comes back as "not deleted". */
+export async function deleteNoteAction(
+  _prev: NoteFormState,
+  formData: FormData,
+): Promise<NoteFormState> {
+  await requireUser();
+  const context = await noteContext(formData);
+  if ("formError" in context) return context;
+  const { shopId, contactId } = context;
+  const noteId = z.uuid().safeParse(formData.get("noteId"));
+  if (!noteId.success) return { formError: "notFound" };
+
+  try {
+    const result = await new SupabaseContactNoteRepository(
+      await createClient(),
+    ).remove(shopId, noteId.data);
+    if (!result.ok) return { formError: result.error };
+  } catch (error) {
+    console.error("deleteNoteAction failed", error);
+    return { formError: "generic" };
+  }
+  revalidatePath(`/app/contacts/${contactId}`);
+  return { saved: true };
 }

@@ -127,6 +127,9 @@ describe("contact_notes: who may do what", () => {
     expect((await asUser(mona, "GET", path)).body).toEqual([]);
     expect((await asUser(null, "GET", path)).status).toBe(401);
     expect(await notesOf(mona, id)).toEqual([]);
+    const list = { p_shop_id: shopA, p_contact_id: id };
+    const anon = await asUser(null, "POST", "rpc/contact_notes_list", list);
+    expect(anon.status).toBe(401);
     const add = { shop_id: shopA, contact_id: id, body: "x" };
     expect(
       (await asUser(mona, "POST", "contact_notes", add, "return=minimal"))

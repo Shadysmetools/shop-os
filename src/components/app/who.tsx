@@ -20,7 +20,7 @@ export function Who({
 }) {
   const { userName, userEmail, userDeleted } = by;
   return (
-    <span className="flex flex-col">
+    <span className="flex flex-col items-start">
       <bdi>{userName ?? (userDeleted ? deleted : someone)}</bdi>
       {userEmail && <bdi className="text-xs break-all">{userEmail}</bdi>}
       {userName && userDeleted && <span className="text-xs">{deleted}</span>}

@@ -6,26 +6,30 @@ import type { ReactNode } from "react";
 import { NotAllowed } from "@/components/app/not-allowed";
 import { Page } from "@/components/app/page";
 import { cardClass, PageHeader, Section } from "@/components/app/page-layout";
+import { ContactNotes } from "@/components/contacts/contact-notes";
 import { ContactStatement } from "@/components/contacts/contact-statement";
 import { buttonVariants } from "@/components/ui/button";
 import { getMyMembership, requireUser } from "@/lib/auth";
 import { displayPhone, hasWhatsApp } from "@/lib/contacts/normalize-phone";
 import { SupabaseContactLedgerRepository } from "@/lib/contacts/ledger/supabase-contact-ledger-repository";
+import { SupabaseContactNoteRepository } from "@/lib/contacts/notes/supabase-contact-note-repository";
 import { SupabaseContactRepository } from "@/lib/contacts/supabase-contact-repository";
 import { formatMoney } from "@/lib/format-money";
 import { can } from "@/lib/permissions";
 import { overCreditLimitBy } from "@/lib/pricing";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
+import { notesShownParam } from "@/lib/validation/contacts";
 
 // A contact's page (T-CON-2, PRD 03 "Contact detail"). Every role. Only what
-// was filled in is shown. Then the balance and its statement (T-CON-4). The
-// notes (T-CON-5) get their own section here when their table exists. Another shop's contact,
-// or a made-up id, is "not found" (RLS hides other shops' rows).
+// was filled in is shown. Then the balance (T-CON-4), the
+// notes (T-CON-5) and the statement: notes first, because a long statement
+// would push them out of sight. Another shop's contact, or a made-up id, is "not found" (RLS hides other shops' rows).
 const STATEMENT_LIMIT = 50;
 
 export default async function ContactPage({
   params,
+  searchParams,
 }: PageProps<"/app/contacts/[id]">) {
   await requireUser();
   const membership = await getMyMembership();
@@ -33,6 +37,7 @@ export default async function ContactPage({
     return <NotAllowed />;
 
   const { id } = await params;
+  const notesShown = notesShownParam.parse((await searchParams).notes);
   const { shop, role } = membership;
   const supabase = await createClient();
   const contact = await new SupabaseContactRepository(supabase).get(
@@ -41,9 +46,14 @@ export default async function ContactPage({
   );
   if (!contact) notFound();
   const ledger = new SupabaseContactLedgerRepository(supabase);
-  const [{ balance, opening }, entries] = await Promise.all([
+  const [{ balance, opening }, entries, { notes, more }] = await Promise.all([
     ledger.balance(shop.id, contact.id),
     ledger.statement(shop.id, contact.id, STATEMENT_LIMIT),
+    new SupabaseContactNoteRepository(supabase).list(
+      shop.id,
+      contact.id,
+      notesShown,
+    ),
   ]);
   // 0 = no sale now, just what they owe.
   const overLimit = overCreditLimitBy(balance, 0, contact.creditLimit);
@@ -157,6 +167,18 @@ export default async function ContactPage({
           )}
         </div>
       </section>
+
+      <Section title={t("notes.title")} titleId="notes">
+        <ContactNotes
+          notes={notes}
+          more={more}
+          shown={notesShown}
+          shopId={shop.id}
+          contactId={contact.id}
+          canDeleteAny={can(role, "contacts.deleteAnyNote")}
+          locale={locale}
+        />
+      </Section>
 
       <Section title={t("statement.title")} titleId="statement">
         <ContactStatement
