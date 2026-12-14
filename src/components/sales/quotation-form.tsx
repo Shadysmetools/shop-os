@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import { cardClass } from "@/components/app/page-layout";
+import { orNoAnswer } from "@/components/app/or-no-answer";
 import { SaveBar } from "@/components/app/save-bar";
 import { useSendOnce } from "@/components/app/use-send-once";
 import { FormField } from "@/components/auth/form-field";
@@ -41,6 +42,9 @@ type Line = {
   qty: string; // as typed
 };
 
+// After a lost answer, saving again is safe: same id, so one quotation.
+const save = orNoAnswer(saveQuotationAction, { formError: "noAnswer" });
+
 // Add or edit a quotation (T-SAL-1): pick the customer, then the products.
 // The total here is only to see it: the browser sends products and
 // quantities, and the database takes the prices from the products. Sent only
@@ -60,13 +64,18 @@ export function QuotationForm({
   const [state, formAction, pending] = useActionState<
     QuotationFormState,
     FormData
-  >(saveQuotationAction, {});
+  >(save, {});
   const canSend = useSendOnce(state);
   const ready = useHydrated();
   // The quotation's id is made here, once: trying again after a lost answer
-  // saves the same quotation, not a second one.
+  // saves the same quotation, not a second one. (A new visit makes a new id.
+  // If Next's cacheComponents is ever turned on, Back would bring this form
+  // back with its old id, and Save would change the first quotation.)
   const newId = useRef<string>(undefined);
 
+  const [scanning, setScanning] = useState(0); // scans without an answer
+  const [missed, setMissed] = useState<string[]>([]); // scans not found
+  const [changing, setChanging] = useState(false); // tapped "Change customer"
   const [customer, setCustomer] = useState(
     quotation?.contactId
       ? { id: quotation.contactId, name: quotation.contactName ?? "" }
@@ -105,8 +114,13 @@ export function QuotationForm({
         ?.focus();
   }, [refusals]);
 
+  const focusProducts = () =>
+    form.current?.querySelector<HTMLElement>("#productSearch")?.focus();
+
   function addProduct(product: FoundProduct) {
     const name = productName(product, locale);
+    // Removed and added again: the database keeps the price it was quoted.
+    const quoted = quotation?.lines.find((l) => l.productId === product.id);
     setClientError(null);
     setAdded(t("form.added", { name }));
     setLines((now) => {
@@ -118,15 +132,18 @@ export function QuotationForm({
             productId: product.id,
             name,
             unit: product.unit,
-            unitPrice: product.salePrice,
+            unitPrice: quoted?.unitPrice ?? product.salePrice,
             qty: "1",
           },
         ];
       // Picked or scanned again: one more.
       const qty = readQty(there.qty, there.unit);
       return now.map((line) =>
-        line === there && qty.ok
-          ? { ...line, qty: String(Number((qty.qty + 1).toFixed(3))) }
+        line === there
+          ? {
+              ...line,
+              qty: qty.ok ? String(Number((qty.qty + 1).toFixed(3))) : "1",
+            }
           : line,
       );
     });
@@ -160,6 +177,7 @@ export function QuotationForm({
   const error = clientError ?? (pending ? undefined : state.formError);
   const texts = {
     searching: t("form.searching"),
+    found: t("form.found"),
     failed: t("errors.searchFailed"),
   };
   return (
@@ -182,7 +200,10 @@ export function QuotationForm({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => setCustomer(null)}
+              onClick={() => {
+                setChanging(true);
+                setCustomer(null);
+              }}
             >
               {t("form.change")}
             </Button>
@@ -196,10 +217,12 @@ export function QuotationForm({
                 ? t("errors.contactRequired")
                 : undefined
             }
+            autoFocus={changing}
             find={findCustomersAction}
             onPick={(contact) => {
               setCustomer(contact);
               setClientError(null);
+              focusProducts(); // this box is gone; products come next
             }}
             texts={{ ...texts, none: t("form.noCustomers") }}
           >
@@ -227,6 +250,10 @@ export function QuotationForm({
           hint={t("form.findProductHint")}
           find={findProductsAction}
           onPick={addProduct}
+          onScanning={(change) => setScanning((n) => n + change)}
+          onMissed={(text) =>
+            setMissed((now) => (now.includes(text) ? now : [...now, text]))
+          }
           texts={{ ...texts, none: t("form.noProducts") }}
         >
           {(product) => (
@@ -243,6 +270,27 @@ export function QuotationForm({
         <p role="status" className="sr-only">
           {added}
         </p>
+        {missed.length > 0 && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-3 rounded-xl border border-destructive px-4 py-2 text-sm text-destructive"
+          >
+            <span className="min-w-0 wrap-anywhere">
+              {t("form.missed", { codes: missed.join(", ") })}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setMissed([]);
+                focusProducts();
+              }}
+            >
+              {t("form.missedOk")}
+            </Button>
+          </div>
+        )}
 
         {lines.length === 0 ? (
           <p className="text-muted-foreground">{t("form.empty")}</p>
@@ -261,7 +309,10 @@ export function QuotationForm({
                         <bdi>{line.name}</bdi>
                       </p>
                       <p className="text-sm text-muted-foreground">
-                        {t("form.each", { price: money(line.unitPrice) })}
+                        {t("form.each", {
+                          price: money(line.unitPrice),
+                          unit: t(`units.${line.unit}`),
+                        })}
                       </p>
                     </div>
                     <Button
@@ -275,9 +326,7 @@ export function QuotationForm({
                         );
                         setClientError(null);
                         // This button is gone: don't lose the focus.
-                        form.current
-                          ?.querySelector<HTMLElement>("#productSearch")
-                          ?.focus();
+                        focusProducts();
                       }}
                     >
                       {t("form.remove")}
@@ -342,7 +391,8 @@ export function QuotationForm({
         </p>
       )}
       <SaveBar>
-        <Button type="submit" disabled={pending || !ready}>
+        {/* Not while a scan is unanswered: it would be left out. */}
+        <Button type="submit" disabled={pending || !ready || scanning > 0}>
           {t("form.save")}
         </Button>
         <Link

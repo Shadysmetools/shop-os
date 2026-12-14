@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { FormField } from "@/components/auth/form-field";
 import { useHydrated } from "@/components/auth/use-hydrated";
+import { looksLikeBarcode } from "@/lib/products/product-service";
 import type { Found } from "@/lib/sales-actions";
 
 const WAIT_MS = 250;
@@ -18,6 +19,9 @@ export function SearchPicker<T extends { id: string }>({
   error,
   find,
   onPick,
+  onScanning,
+  onMissed,
+  autoFocus,
   children,
   texts,
 }: {
@@ -27,8 +31,14 @@ export function SearchPicker<T extends { id: string }>({
   error?: string;
   find: (text: string) => Promise<Found<T>>;
   onPick: (item: T) => void;
+  // A scan was sent (+1) or answered (-1).
+  onScanning?: (change: 1 | -1) => void;
+  // A scan found nothing: say so until somebody sees it, because the next
+  // scan may already be on its way.
+  onMissed?: (text: string) => void;
+  autoFocus?: boolean;
   children: (item: T) => ReactNode; // what a match looks like
-  texts: { searching: string; none: string; failed: string };
+  texts: { searching: string; none: string; failed: string; found: string };
 }) {
   const ready = useHydrated();
   const input = useRef<HTMLInputElement>(null);
@@ -58,17 +68,28 @@ export function SearchPicker<T extends { id: string }>({
     if (!text) return close();
     const mine = ++latest.current;
     setFound("searching");
+    if (scanned) onScanning?.(1);
     const result = await find(text).catch((): Found<T> => ({
       ok: false,
       error: "searchFailed",
     }));
+    if (scanned) onScanning?.(-1);
+    // Scans can come faster than the answers. Somebody is typing the next one
+    // if the box doesn't hold this text any more: then leave the box alone.
+    const replaced = input.current?.value.trim() !== text;
     const newest = mine === latest.current;
     if (scanned && result.ok && result.exact) {
-      // Scans can come faster than the answers: each one counts, and the
-      // box is only emptied if it still holds this one.
-      if (newest) pick(result.items[0]);
-      else onPick(result.items[0]);
-    } else if (newest) setFound(result);
+      // Every scan counts, also a late one. No focus() here: the person may
+      // be typing a quantity by now.
+      if (!replaced && input.current) input.current.value = "";
+      if (newest) close();
+      onPick(result.items[0]);
+      return;
+    }
+    if (newest) setFound(result);
+    const nothing = !result.ok || result.items.length === 0;
+    if (scanned && (replaced || (nothing && looksLikeBarcode(text))))
+      onMissed?.(text);
   }
 
   const items = found && found !== "searching" && found.ok ? found.items : [];
@@ -83,6 +104,7 @@ export function SearchPicker<T extends { id: string }>({
         type="search"
         enterKeyHint="search"
         autoComplete="off"
+        autoFocus={autoFocus}
         maxLength={100}
         readOnly={!ready} // nobody is listening yet (#167)
         onChange={() => {
@@ -117,6 +139,9 @@ export function SearchPicker<T extends { id: string }>({
           ))}
         </ul>
       )}
+      <p role="status" className="sr-only">
+        {items.length > 0 && texts.found}
+      </p>
       <p role="status" className="text-sm text-muted-foreground empty:hidden">
         {found === "searching"
           ? texts.searching

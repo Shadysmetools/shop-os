@@ -255,3 +255,91 @@ test("two fast taps: one quotation, one order, one invoice", async ({
   );
   expect(rowsOf(rows)).toHaveLength(3);
 });
+
+// The connection of a busy shop: every answer takes a while.
+async function slowAnswers(page: Page, ms: number) {
+  await page.route("**/app/sales/**", async (route) => {
+    if (route.request().method() === "POST")
+      await new Promise((done) => setTimeout(done, ms));
+    await route.continue();
+  });
+}
+
+test("scans faster than the answers: none is cut off, lost or left out", async ({
+  browser,
+}) => {
+  const shop = await makeShop();
+  const page = await logIn(browser, shop.owner);
+  await page.goto("/app/sales/new");
+  await pickCustomer(page);
+  await expect(scanBox(page)).toBeFocused();
+  await slowAnswers(page, 700);
+
+  // A scanner types into whatever has the focus, then Enter. The answer to
+  // the first one arrives in the middle of the second.
+  const scan = async (code: string, delay = 5) => {
+    await page.keyboard.type(code, { delay });
+    await page.keyboard.press("Enter");
+  };
+  await scan("6221000000017");
+  await scan("6221000000017", 100);
+  // Nobody knows this one; the next scan doesn't wait for it.
+  await scan("6229999999999");
+  await scan("6221000000017");
+  // Save waits for the last scan.
+  await expect(button(page, "Save quotation")).toBeDisabled();
+  await expect(page.getByLabel("Quantity of Tea")).toHaveValue("3");
+  await expect(page.getByText("Not found: 6229999999999")).toBeVisible();
+  await button(page, "OK").click();
+  await expect(page.getByText(/Not found/)).toHaveCount(0);
+  await button(page, "Save quotation").click();
+  await expect(page.getByText("EGP 31.50").first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Q-0001");
+});
+
+test("the connection drops on Save: nothing typed is lost, one quotation", async ({
+  browser,
+}) => {
+  const shop = await makeShop();
+  const page = await logIn(browser, shop.owner);
+  await page.goto("/app/sales/new");
+  await pickCustomer(page);
+  await scanBox(page).fill("6221000000017");
+  await scanBox(page).press("Enter");
+  await page.getByLabel("Quantity of Tea").fill("7");
+
+  // The worst case: it was saved, and only the answer got lost.
+  await page.route("**/app/sales/new", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await route.fetch({ maxRedirects: 0 });
+    await route.abort();
+  });
+  await button(page, "Save quotation").click();
+  await expect(page.getByText(/No answer/)).toBeVisible();
+  await expect(page.getByLabel("Quantity of Tea")).toHaveValue("7");
+  await page.unroute("**/app/sales/new");
+  await button(page, "Save quotation").click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Q-0001");
+  const rows = await asAdmin(
+    "GET",
+    `sales_documents?shop_id=eq.${shop.shopId}&select=id`,
+  );
+  expect(rowsOf(rows)).toHaveLength(1);
+});
+
+test("a product removed and added again keeps its quoted price, as saved", async ({
+  browser,
+}) => {
+  const shop = await makeShop();
+  const page = await logIn(browser, shop.owner);
+  await quoteTea(page, "2");
+  await asAdmin("PATCH", `products?id=eq.${shop.tea}`, { sale_price: 9900 });
+  await page.getByRole("link", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Remove Tea" }).click();
+  await scanBox(page).fill("6221000000017");
+  await scanBox(page).press("Enter");
+  await expect(page.getByText("EGP 10.50 / piece")).toBeVisible();
+  await button(page, "Save quotation").click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Q-0001");
+  await expect(page.getByText("EGP 10.50").first()).toBeVisible();
+});

@@ -127,7 +127,8 @@ export default async function SalePage({
                     dir="ltr"
                     className="text-sm text-muted-foreground tabular-nums rtl:text-end"
                   >
-                    {formatQty(line.qty, locale, false)} ×{" "}
+                    {formatQty(line.qty, locale, false)}{" "}
+                    <bdi>{t(`units.${line.unit}`)}</bdi> ×{" "}
                     <bdi>{money(line.unitPrice)}</bdi>
                   </p>
                 </div>

@@ -4,16 +4,20 @@ import { useTranslations } from "next-intl";
 import {
   startTransition,
   useActionState,
+  useEffect,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 
+import { orNoAnswer } from "@/components/app/or-no-answer";
 import { useSendOnce } from "@/components/app/use-send-once";
 import { useHydrated } from "@/components/auth/use-hydrated";
 import { Button } from "@/components/ui/button";
 import { moveSaleAction, type StepFormState } from "@/lib/sales-actions";
 import type { SalesType } from "@/lib/sales/sales-status";
+
+const move = orNoAnswer(moveSaleAction, { formError: "noAnswerStep" });
 
 // The buttons of a sales document (T-SAL-1): the next step, and Cancel with a
 // question first. The page decides which ones show; the database refuses a
@@ -37,13 +41,25 @@ export function SaleSteps({
 }) {
   const t = useTranslations("Sales");
   const [state, action, pending] = useActionState<StepFormState, FormData>(
-    moveSaleAction,
+    move,
     {},
   );
   const canSend = useSendOnce(state);
   const ready = useHydrated();
   const [asking, setAsking] = useState(false);
   const cancelButton = useRef<HTMLButtonElement>(null);
+
+  // After a cancel these buttons are gone, and the focus with them: move it to
+  // the title, which says the new status.
+  useEffect(
+    () => () => {
+      if (document.activeElement !== document.body) return;
+      const title = document.querySelector<HTMLElement>("main h1");
+      title?.setAttribute("tabindex", "-1");
+      title?.focus();
+    },
+    [],
+  );
 
   function send(step: "confirm" | "invoice" | "cancel") {
     if (!canSend()) return;

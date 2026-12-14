@@ -637,12 +637,15 @@
       "empty": "No products yet.",
       "qty": "Quantity",
       "qtyOf": "Quantity of {name}",
-      "each": "{price} each",
+      "each": "{price} / {unit}",
       "remove": "Remove",
       "removeOf": "Remove {name}",
       "total": "Total",
       "save": "Save quotation",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "found": "Matches found. Choose one.",
+      "missed": "Not found: {codes}",
+      "missedOk": "OK"
     },
     "detail": {
       "back": "All sales",
@@ -651,11 +654,7 @@
       "seller": "Sold by",
       "lines": "Products",
       "total": "Total",
-      "related": "Linked documents",
-      "product": "Product",
-      "qty": "Quantity",
-      "price": "Price",
-      "lineTotal": "Total"
+      "related": "Linked documents"
     },
     "steps": {
       "edit": "Edit",
@@ -695,7 +694,15 @@
       "notAllowed": "Your role can't make this change.",
       "shopChanged": "This page is for another shop: you switched shop in another tab. Reload the page.",
       "searchFailed": "The search didn't work. Try again.",
-      "generic": "Something went wrong. Nothing was saved. Try again."
+      "generic": "Something went wrong. Nothing was saved. Try again.",
+      "noAnswer": "No answer. Check your internet, then save again. It won't be saved twice.",
+      "noAnswerStep": "No answer. Check your internet, then reload the page to see if it worked."
+    },
+    "units": {
+      "piece": "piece",
+      "box": "box",
+      "kg": "kg",
+      "liter": "liter"
     }
   }
 }
