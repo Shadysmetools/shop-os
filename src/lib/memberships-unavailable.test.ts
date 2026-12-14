@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // replaced.
 const createClient = vi.hoisted(() => vi.fn(async () => ({})));
 vi.mock("@/lib/auth", () => ({
+  requireUser: async () => {}, // logged in
   getMyMembership: async () => {
     throw new Error("Could not read shop_members");
   },

@@ -26,8 +26,7 @@ export async function saveContactAction(
   _prev: ContactFormState,
   formData: FormData,
 ): Promise<ContactFormState> {
-  // The same check as the pages. The proxy normally stops a logged-out
-  // person earlier; it must not be the only check.
+  // Logged out while the form was open: go to log in.
   await requireUser();
   const values = typedValues(formData);
   const membership = await getMyMembership().catch(() => "failed" as const);

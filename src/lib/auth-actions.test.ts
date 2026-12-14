@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // Next or a database. Supabase Auth, cookies and redirect() are replaced.
 const jar = vi.hoisted(() => new Map<string, string>());
 const auth = vi.hoisted(() => ({
+  getUser: vi.fn(),
   signInWithPassword: vi.fn(),
   resend: vi.fn(),
   signOut: vi.fn(),
@@ -47,6 +48,7 @@ const oldCookie = JSON.stringify({ email: "old@example.com", sentAt: 0 });
 beforeEach(() => {
   vi.clearAllMocks();
   jar.clear();
+  auth.getUser.mockResolvedValue({ data: { user: null } });
   auth.signInWithPassword.mockResolvedValue({ error: null });
   auth.resend.mockResolvedValue({ error: null });
   auth.signOut.mockResolvedValue({ error: null });
@@ -64,6 +66,15 @@ describe("an old pending-email cookie is cleared", () => {
     await expect(logInAction({}, loginForm())).rejects.toThrow("REDIRECT /app");
     expect(jar.has(PENDING_EMAIL_COOKIE)).toBe(false);
   });
+});
+
+// The form was left open in one tab and I logged in from another.
+it("signing up while logged in opens my shop, no second account", async () => {
+  auth.getUser.mockResolvedValue({
+    data: { user: { id: "me", email_confirmed_at: "2026-01-01" } },
+  });
+  await expect(signUpAction({}, loginForm())).rejects.toThrow("REDIRECT /app");
+  expect(auth.signUp).not.toHaveBeenCalled();
 });
 
 describe("logging in before confirming", () => {

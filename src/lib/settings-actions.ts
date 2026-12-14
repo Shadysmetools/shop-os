@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { getMyMembership } from "@/lib/auth";
+import { getMyMembership, requireUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { formIsForAnotherShop } from "@/lib/shop/active-shop";
 import { createClient } from "@/lib/supabase/server";
@@ -23,6 +23,7 @@ export async function saveSettingsAction(
   _prev: SettingsFormState,
   formData: FormData,
 ): Promise<SettingsFormState> {
+  await requireUser();
   const membership = await getMyMembership().catch(() => "failed" as const);
   // My shops can't be read (an outage): say "try again", keep the form.
   if (membership === "failed") return { formError: "generic" };
