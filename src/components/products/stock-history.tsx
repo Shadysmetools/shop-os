@@ -38,7 +38,14 @@ export async function StockHistory({
     );
 
   const why = (m: StockMovement) =>
-    m.reason ? t(`reasons.${m.reason}`) : t(`types.${m.type}`);
+    m.reason
+      ? t(`reasons.${m.reason}`)
+      : // Stock a sale put back: its invoice was cancelled (T-SAL-1).
+        t(
+          m.type === "sale" && m.qty > 0
+            ? "types.saleCancelled"
+            : `types.${m.type}`,
+        );
   const who = (m: StockMovement) => (
     <Who by={m} deleted={t("deletedUser")} someone={t("someone")} />
   );

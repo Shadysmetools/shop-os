@@ -23,6 +23,7 @@ const files: Record<string, Action> = Object.assign(
   await import("./invite-actions"),
   await import("./member-actions"),
   await import("./product-actions"),
+  await import("./sales-actions"),
   await import("./settings-actions"),
   await import("./shop-actions"),
   await import("./stock-actions"),
@@ -39,7 +40,7 @@ beforeEach(() => {
 });
 
 it("finds the actions", () => {
-  expect(names.length).toBeGreaterThanOrEqual(13);
+  expect(names.length).toBeGreaterThanOrEqual(17);
 });
 
 // An empty form: the login is checked before what was typed.

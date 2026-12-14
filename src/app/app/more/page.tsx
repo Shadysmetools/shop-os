@@ -10,7 +10,7 @@ import { logOutAction } from "@/lib/auth-actions";
 import { moreLinks } from "@/lib/navigation";
 
 // T-UX-3: "More" on the phone tab bar. The pages without a tab of their
-// own (Contacts, Staff, Settings: by role), the language switch and Log out, which
+// own (Sales, Contacts, Staff, Settings: by role), the language switch and Log out, which
 // left the phone header so the shop name fits.
 export default async function MorePage() {
   await requireUser();
