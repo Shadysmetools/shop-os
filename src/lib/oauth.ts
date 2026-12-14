@@ -6,6 +6,19 @@
 export const OAUTH_PROVIDERS = ["google"] as const;
 export type OAuthProvider = (typeof OAUTH_PROVIDERS)[number];
 
+/**
+ * The providers switched on in this environment. A provider that Supabase
+ * doesn't have yet answers with a raw error page, so its button stays
+ * hidden until GOOGLE_SIGN_IN_ENABLED is exactly "true" (README "Sign in
+ * with Google"). Off by default. Read on the server, at each request.
+ */
+export function enabledProviders(): OAuthProvider[] {
+  const on: Record<OAuthProvider, boolean> = {
+    google: process.env.GOOGLE_SIGN_IN_ENABLED === "true",
+  };
+  return OAUTH_PROVIDERS.filter((provider) => on[provider]);
+}
+
 /** Which page the button was on: only these two, anything else = log in. */
 export function oauthFrom(value: unknown): "login" | "signup" {
   return value === "signup" ? "signup" : "login";
