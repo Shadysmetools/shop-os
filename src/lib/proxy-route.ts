@@ -5,6 +5,7 @@
 type Who = {
   user: { verified: boolean } | null;
   hasPendingEmail: boolean; // the "pending email" cookie from sign-up/log-in
+  isAction?: boolean; // a form's Save (Server Action), not a page visit
 };
 
 function isApp(path: string) {
@@ -12,6 +13,10 @@ function isApp(path: string) {
 }
 
 export function proxyRedirect(path: string, who: Who): string | null {
+  // An action checks the login itself (requireUser), and can send the person
+  // to log in. Next can't follow a redirect from here: they'd get "The page
+  // didn't load".
+  if (who.isAction) return null;
   const verified = who.user?.verified === true;
 
   if (isApp(path) && !verified) {

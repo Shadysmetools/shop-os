@@ -27,6 +27,12 @@ const rules = {
   "contacts.manage": ["owner", "manager", "cashier"],
   // Set a contact's credit limit (the database: trigger contacts_guard_fields)
   "contacts.creditLimit": ["owner", "manager"],
+  // Set or fix a contact's opening balance (the database:
+  // set_contact_opening_balance)
+  "contacts.openingBalance": ["owner", "manager"],
+  // Delete a note someone else wrote (the database: policy
+  // contact_notes_delete_own_or_manager). Everyone deletes their own.
+  "contacts.deleteAnyNote": ["owner", "manager"],
   // Approve a discount over 20% (D1)
   "discounts.approveOver20": ["owner"],
 } as const satisfies Record<string, readonly Role[]>;

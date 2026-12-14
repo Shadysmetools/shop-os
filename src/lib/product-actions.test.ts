@@ -13,6 +13,7 @@ const addCategory = vi.hoisted(() => vi.fn());
 const createClient = vi.hoisted(() => vi.fn(async () => ({})));
 
 vi.mock("@/lib/auth", () => ({
+  requireUser: async () => {}, // logged in; login-ended.test.ts has the rest
   getMyMembership: async () => membership.current,
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient }));

@@ -32,3 +32,22 @@ describe("formatMoney", () => {
     expect(currencies).toContain("SAR");
   });
 });
+
+describe("formatMoney, with a sign (a line of a statement)", () => {
+  it.each([
+    [32000, "+EGP 320.00"],
+    [-20000, "-EGP 200.00"],
+  ])("%s is %s", (amount, text) => {
+    expect(clean(formatMoney(amount, "EGP", "en", true))).toBe(text);
+  });
+
+  // The invisible mark (U+200E) keeps the sign on the left of the number on
+  // an Arabic page.
+  it("has the sign in front in Arabic too", () => {
+    expect(formatMoney(320000, "EGP", "ar", true)).toContain("\u200e+3,200.00");
+    expect(formatMoney(-320000, "EGP", "ar", true)).toContain(
+      "\u200e-3,200.00",
+    );
+    expect(formatMoney(0, "EGP", "ar", true)).toBe(formatMoney(0, "EGP", "ar"));
+  });
+});

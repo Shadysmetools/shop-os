@@ -12,6 +12,7 @@ const repo = vi.hoisted(() => ({
 const revalidatePath = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/auth", () => ({
+  requireUser: async () => {}, // logged in; login-ended.test.ts has the rest
   getMyMembership: async () => membership.current,
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }));

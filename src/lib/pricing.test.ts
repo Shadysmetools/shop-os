@@ -6,6 +6,7 @@ import {
   moneyDecimals,
   parseMoney,
   toMoneyInput,
+  overCreditLimitBy,
 } from "./pricing";
 
 describe("moneyDecimals", () => {
@@ -94,5 +95,20 @@ describe("isBelowCost", () => {
     expect(isBelowCost(1000, 999)).toBe(true);
     expect(isBelowCost(1000, 1000)).toBe(false);
     expect(isBelowCost(0, 0)).toBe(false);
+  });
+});
+
+// T-CON-4 (PRD 03, CON-6). The sale screen (SAL-4) uses it to warn.
+describe("overCreditLimitBy", () => {
+  it.each([
+    ["limit 5,000, owes 4,500, buys 1,000", 450000, 100000, 500000, 50000],
+    ["exactly at the limit", 400000, 100000, 500000, 0],
+    ["under the limit", 0, 100, 500000, 0],
+    ["no limit set", 900000, 100000, null, 0],
+    ["limit 0 = no credit", 0, 100, 0, 100],
+    ["we owe them 200, they buy 300, limit 0", -20000, 30000, 0, 10000],
+    ["already over, buying nothing", 600000, 0, 500000, 100000],
+  ])("%s", (_, balance, sale, limit, over) => {
+    expect(overCreditLimitBy(balance, sale, limit)).toBe(over);
   });
 });

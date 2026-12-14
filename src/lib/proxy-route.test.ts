@@ -24,6 +24,17 @@ describe("proxyRedirect", () => {
     expect(proxyRedirect(path, who)).toBe(to);
   });
 
+  // A form's Save (Server Action) does its own check, and Next can't follow
+  // a redirect from the proxy there ("The page didn't load").
+  it.each([
+    ["logged out", out, "/app/contacts/new"],
+    ["waiting for a code", waiting, "/app/settings"],
+    ["unverified with a session", unverified, "/app/products/new"],
+    ["verified (logged in from another tab)", verified, "/login"],
+  ])("an action, %s on %s: goes through", (_, who, path) => {
+    expect(proxyRedirect(path, { ...who, isAction: true })).toBeNull();
+  });
+
   it.each([
     ["logged out", out, "/login"],
     ["logged out", out, "/signup"],

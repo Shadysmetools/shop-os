@@ -142,8 +142,15 @@ test("owner adds opening stock, adjusts with a reason, and a cashier only reads"
     "Opening stock",
   );
 
+  // With the keyboard: the arrow moves from Add to Remove, and its reasons
+  // show.
+  await add.focus();
+  await page.keyboard.press("Space");
+  await expect(chip("Damaged")).toHaveCount(0);
+  await page.keyboard.press("ArrowRight");
+  await expect(remove).toBeChecked();
+
   // Never below zero: nothing changes, what was typed stays.
-  await remove.check();
   await chip("Lost").check();
   await qty.fill("50");
   await save.click();

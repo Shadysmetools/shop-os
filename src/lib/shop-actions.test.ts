@@ -13,6 +13,7 @@ const redirect = vi.hoisted(() =>
 const revalidatePath = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/auth", () => ({
+  requireUser: async () => {}, // logged in; login-ended.test.ts has the rest
   getMyMemberships: async () => memberships.current,
 }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ set }) }));

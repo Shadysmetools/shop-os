@@ -5,22 +5,20 @@ import {
   startTransition,
   useActionState,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type SubmitEvent,
 } from "react";
 
+import { choiceClass } from "@/components/app/choice-class";
+import { useSendOnce } from "@/components/app/use-send-once";
 import { FormField } from "@/components/auth/form-field";
+import { useHydrated } from "@/components/auth/use-hydrated";
 import { Button } from "@/components/ui/button";
 import { readStockForm, reasonsFor } from "@/lib/stock/stock-form";
 import { cn } from "@/lib/utils";
 import { adjustStockAction, type StockFormState } from "@/lib/stock-actions";
-
-// A radio that looks like a button: the real radio is invisible and covers
-// its label (so a tap hits it; still a radio for keyboards and screen
-// readers). The label shows it's picked and the focus ring.
-const choiceClass =
-  "relative flex cursor-pointer items-center justify-center rounded-lg border border-input text-center font-medium has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/50";
 
 // "Adjust stock" (T-INV-3, PRD 02): owners and managers. The quantity is
 // always typed as a positive number. T-UX-4: big "Add" / "Remove" first,
@@ -43,9 +41,21 @@ export function AdjustStockForm({
     string,
     string
   > | null>(null);
+  const form = useRef<HTMLFormElement>(null);
   // Add or remove first; it decides which reasons show.
   const [direction, setDirection] = useState<"" | "add" | "remove">("");
-  const [reason, setReason] = useState("");
+  // Off until the page is ready (#167): an early tap would reload the page
+  // and lose what was typed.
+  const ready = useHydrated();
+  const canSend = useSendOnce(state);
+  // The radios keep what is picked themselves: with checked={...}, React
+  // would clear a tap made before the page was ready (#167). So read it once
+  // at the start. (A reason that doesn't fit a new direction disappears
+  // with its button.)
+  useEffect(() => {
+    const picked = new FormData(form.current!).get("direction");
+    if (picked === "add" || picked === "remove") setDirection(picked);
+  }, []);
   // Old server errors hide while saving again.
   const errors = clientErrors ?? (pending ? {} : (state.errors ?? {}));
   const err = (field: string) =>
@@ -62,10 +72,9 @@ export function AdjustStockForm({
   };
 
   // After a save, empty the form for the next change. Only then: after an
-  // error, what you typed stays.
-  const form = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    if (state.saved) form.current?.reset(); // onReset below clears the reason
+  // error, what you typed stays. (Layout effect: see useSendOnce.)
+  useLayoutEffect(() => {
+    if (state.saved) form.current?.reset(); // onReset below hides the reasons
   }, [state]);
 
   // On an error, move to the first wrong field (on a phone it may be
@@ -87,6 +96,7 @@ export function AdjustStockForm({
       setClientErrors(read.errors);
       return;
     }
+    if (!canSend()) return;
     setClientErrors(null);
     startTransition(() => formAction(data));
   }
@@ -97,10 +107,7 @@ export function AdjustStockForm({
     <form
       ref={form}
       onSubmit={onSubmit}
-      onReset={() => {
-        setDirection("");
-        setReason("");
-      }}
+      onReset={() => setDirection("")}
       noValidate
       className="flex flex-col gap-4"
       aria-labelledby="adjust-stock-title"
@@ -126,13 +133,12 @@ export function AdjustStockForm({
                 type="radio"
                 name="direction"
                 value={d}
-                checked={direction === d}
-                onChange={() => {
+                // onClick, not onChange: after a save empties the form, React
+                // still thinks the last one is picked and skips onChange
+                // when it's picked again. (The arrow keys click too.)
+                onClick={() => {
                   setDirection(d);
                   clearError("direction");
-                  // A reason that doesn't fit the new direction is cleared.
-                  if (!reasonsFor(d, hasMovements).includes(reason as never))
-                    setReason("");
                 }}
                 className="absolute inset-0 cursor-pointer opacity-0"
               />
@@ -169,11 +175,7 @@ export function AdjustStockForm({
                   type="radio"
                   name="reason"
                   value={r}
-                  checked={reason === r}
-                  onChange={() => {
-                    setReason(r);
-                    clearError("reason");
-                  }}
+                  onChange={() => clearError("reason")}
                   className="absolute inset-0 cursor-pointer opacity-0"
                 />
                 {t(`adjust.${r}`)}
@@ -210,7 +212,7 @@ export function AdjustStockForm({
       <div className="flex flex-col gap-2">
         <Button
           type="submit"
-          disabled={pending}
+          disabled={pending || !ready}
           className="h-12 w-full text-base"
         >
           {t("adjust.save")}

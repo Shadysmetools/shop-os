@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { getMyMembership } from "@/lib/auth";
+import { getMyMembership, requireUser } from "@/lib/auth";
 import {
   acceptInviteSchema,
   cancelInviteSchema,
@@ -32,6 +32,7 @@ export async function createInviteAction(
   _prev: InviteFormState,
   formData: FormData,
 ): Promise<InviteFormState> {
+  await requireUser();
   const membership = await getMyMembership().catch(() => "failed" as const);
   // My shops can't be read (an outage): say "try again", keep the form.
   if (membership === "failed") return { formError: "generic" };
@@ -104,6 +105,7 @@ export async function resendInviteAction(
   _prev: ResendState,
   formData: FormData,
 ): Promise<ResendState> {
+  await requireUser();
   const membership = await getMyMembership().catch(() => "failed" as const);
   // My shops can't be read (an outage): say "try again", keep the form.
   if (membership === "failed") return { formError: "generic" };
@@ -167,6 +169,7 @@ export async function sendFreshLinkAction(
 }
 
 export async function cancelInviteAction(formData: FormData) {
+  await requireUser();
   const parsed = cancelInviteSchema.safeParse({
     id: String(formData.get("id") ?? ""),
   });

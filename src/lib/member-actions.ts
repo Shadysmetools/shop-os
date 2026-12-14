@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { getMyMembership } from "@/lib/auth";
+import { getMyMembership, requireUser } from "@/lib/auth";
 import type { MemberResult } from "@/lib/members/member-repository";
 import { SupabaseMemberRepository } from "@/lib/members/supabase-member-repository";
 import { can } from "@/lib/permissions";
@@ -55,6 +55,7 @@ export async function changeRoleAction(
   _prev: MemberFormState,
   formData: FormData,
 ): Promise<MemberFormState> {
+  await requireUser();
   const input = changeRoleSchema.safeParse({
     memberId: formData.get("memberId"),
     role: formData.get("role"),
@@ -73,6 +74,7 @@ export async function removeMemberAction(
   _prev: MemberFormState,
   formData: FormData,
 ): Promise<MemberFormState> {
+  await requireUser();
   const input = removeSchema.safeParse({ memberId: formData.get("memberId") });
   if (!input.success) return { formError: "generic" };
 

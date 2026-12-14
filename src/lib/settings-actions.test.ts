@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 // switching to shop B in another tab, must not overwrite shop B.
 const from = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth", () => ({
+  requireUser: async () => {}, // logged in; login-ended.test.ts has the rest
   getMyMembership: async () => ({ role: "owner", shop: { id: "shop-b" } }),
 }));
 vi.mock("@/lib/supabase/server", () => ({

@@ -1,4 +1,4 @@
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -9,8 +9,11 @@ import { Pager } from "@/components/app/pager";
 import { ContactSearchBox } from "@/components/contacts/contact-search-box";
 import { buttonVariants } from "@/components/ui/button";
 import { getMyMembership, requireUser } from "@/lib/auth";
+import type { ContactPage } from "@/lib/contacts/contact-repository";
 import { displayPhone } from "@/lib/contacts/normalize-phone";
+import { SupabaseContactLedgerRepository } from "@/lib/contacts/ledger/supabase-contact-ledger-repository";
 import { SupabaseContactRepository } from "@/lib/contacts/supabase-contact-repository";
+import { formatMoney } from "@/lib/format-money";
 import { can } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -22,6 +25,7 @@ const tabs = [
   { type: null, label: "all" },
   { type: "customer", label: "customers" },
   { type: "supplier", label: "suppliers" },
+  { type: "owing", label: "owing" },
 ] as const;
 
 // The list's address. The search stays when I change tab.
@@ -34,8 +38,9 @@ function listHref(type: string | null, q: string, page = 1) {
 }
 
 // Customers and suppliers (T-CON-2, PRD 03 "Contacts list"). Every role. The
-// tab, the search (T-CON-3) and the page are in the address (?type=&q=&page=). Someone who is both
-// shows under both tabs.
+// tab, the search (T-CON-3) and the page are in the address (?type=&q=&page=).
+// Someone who is both shows under both tabs. Each row has the balance
+// (T-CON-4); "Who owes me" lists only those who owe, the biggest debt first.
 export default async function ContactsPage({
   searchParams,
 }: PageProps<"/app/contacts">) {
@@ -46,14 +51,33 @@ export default async function ContactsPage({
 
   const t = await getTranslations("Contacts");
   const { type, q, page } = contactSearchSchema.parse(await searchParams);
-  const { items, total } = await new SupabaseContactRepository(
-    await createClient(),
-  ).search(membership.shop.id, {
-    type,
-    query: q,
-    page,
-    pageSize: CONTACT_PAGE_SIZE,
-  });
+  const locale = (await getLocale()) === "en" ? "en" : "ar";
+  const { shop } = membership;
+  const supabase = await createClient();
+  const ledger = new SupabaseContactLedgerRepository(supabase);
+  const search = { query: q, page, pageSize: CONTACT_PAGE_SIZE };
+  const { items, total } =
+    type === "owing"
+      ? await ledger.owing(shop.id, search)
+      : await withBalances(
+          await new SupabaseContactRepository(supabase).search(shop.id, {
+            ...search,
+            type,
+          }),
+        );
+  async function withBalances({ items, total }: ContactPage) {
+    const balances = await ledger.balances(
+      shop.id,
+      items.map((contact) => contact.id),
+    );
+    return {
+      items: items.map((contact) => ({
+        ...contact,
+        balance: balances.get(contact.id) ?? 0,
+      })),
+      total,
+    };
+  }
 
   // An old link past the end: go to the last page.
   if (items.length === 0 && total > 0)
@@ -119,7 +143,7 @@ export default async function ContactsPage({
 
       {items.length === 0 && q ? (
         <p className="text-muted-foreground">
-          {t("list.noMatches")}{" "}
+          {t(type === "owing" ? "list.noDebtMatches" : "list.noMatches")}{" "}
           <Link
             href={listHref(type, "")}
             className="inline-flex min-h-11 items-center underline underline-offset-4"
@@ -128,7 +152,9 @@ export default async function ContactsPage({
           </Link>
         </p>
       ) : items.length === 0 ? (
-        <p className="text-muted-foreground">{t("list.noneHere")}</p>
+        <p className="text-muted-foreground">
+          {t(type === "owing" ? "list.nobodyOwes" : "list.noneHere")}
+        </p>
       ) : (
         <ul
           aria-label={t("list.title")}
@@ -151,7 +177,23 @@ export default async function ContactsPage({
                   <bdi dir="ltr">{displayPhone(contact.phone)}</bdi>
                 </p>
               </div>
-              <Chip className="shrink-0">{t(`types.${contact.type}`)}</Chip>
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                {contact.balance !== 0 && (
+                  <p className="text-end text-sm">
+                    <span className="text-muted-foreground">
+                      {t(contact.balance > 0 ? "list.theyOwe" : "list.weOwe")}
+                    </span>{" "}
+                    <bdi className="font-semibold tabular-nums">
+                      {formatMoney(
+                        Math.abs(contact.balance),
+                        shop.currency,
+                        locale,
+                      )}
+                    </bdi>
+                  </p>
+                )}
+                <Chip>{t(`types.${contact.type}`)}</Chip>
+              </div>
             </li>
           ))}
         </ul>
