@@ -30,7 +30,7 @@ end;
 $fn$;
 select matches(
   pg_temp.plan_of($$
-    select c.* from public.contacts c
+    select c.id from public.contacts c
     where c.shop_id = '5a000000-0000-4000-8000-00000000000a'
       and c.is_active
       and c.search_text ilike '%اشر%'

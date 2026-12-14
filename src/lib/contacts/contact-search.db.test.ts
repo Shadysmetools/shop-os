@@ -51,6 +51,12 @@ it("search_text (SQL) = contactSearchText (TypeScript)", async () => {
   const names = [
     ...normalizeSearchExamples.map(([typed]) => typed),
     "محل ٢٤ - ۲۵",
+    // Every mark removed and every space made plain, between two letters.
+    ...[
+      0x061c, 0x200b, 0x200c, 0x200d, 0x200e, 0x200f, 0x202a, 0x202e, 0x2060,
+      0x2069, 0xfeff, 0x0009, 0x000a, 0x00a0, 0x2000, 0x200a, 0x202f, 0x205f,
+      0x3000,
+    ].map((code) => `أ${String.fromCodePoint(code)}  ب`),
   ].filter((name) => name.trim());
   const made = await asAdmin(
     "POST",

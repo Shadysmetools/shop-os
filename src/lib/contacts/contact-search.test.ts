@@ -15,6 +15,11 @@ describe("contact search", () => {
     ["DELTA", "Delta Parts"],
     ["٢٤", "محل 24"],
     ["24", "محل ٢٤"],
+    // Pasted from WhatsApp: an invisible direction mark, a hard space.
+    ["احمد علي", "أحمد\u200f علي"],
+    ["\u202bاحمد علي\u202c", "أحمد علي"],
+    ["منى حسن", "منى\u00a0حسن"],
+    ["منى  حسن", "منى   حسن"],
   ])("name: %j finds %j", (typed, name) => {
     expect(finds(typed, name)).toBe(true);
   });
@@ -26,6 +31,7 @@ describe("contact search", () => {
     "0020 100-123-4567",
     "201001234567",
     "+20 0100 123",
+    "20 0100 123",
     "0100 12",
     "010",
     "4567", // the last digits
