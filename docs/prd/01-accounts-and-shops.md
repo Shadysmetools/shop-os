@@ -57,6 +57,7 @@ This is the most important security milestone. If it is wrong, every later featu
 | `costPrices.view` (cost prices, profit) | Yes | Yes | No |
 | `sales.create` (sell) | Yes | Yes | Yes |
 | `sales.viewAll` (see all sales; a cashier sees own only, D4) | Yes | Yes | No |
+| `sales.cancelInvoice` (cancel an invoice; its stock comes back) | Yes | Yes | No |
 | `contacts.manage` (see, add, edit contacts) | Yes | Yes | Yes |
 | `contacts.creditLimit` | Yes | Yes | No |
 | `contacts.openingBalance` | Yes | Yes | No |

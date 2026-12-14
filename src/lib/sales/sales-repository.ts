@@ -1,0 +1,100 @@
+import type { Product } from "@/lib/products/product-repository";
+
+import type { SalesStatus, SalesType } from "./sales-status";
+
+// T-SAL-1: quotations, orders and invoices (PRD 04). One table, three types;
+// each step makes a NEW document with its own number and the same lines:
+//   quotation Q-0001 → order SO-0001 → invoice INV-0001
+//
+// The app talks to sales ONLY through this interface (ADR 0004):
+//   - supabase-sales-repository.ts: the real one (RLS applies)
+//   - fake-sales-repository.ts: in memory, for unit tests
+// Both must pass sales-repository.contract.ts.
+
+/** A copy of the product when it was quoted: later changes don't touch it. */
+export type SalesLine = {
+  productId: string;
+  nameAr: string | null;
+  nameEn: string | null;
+  unit: Product["unit"];
+  qty: number;
+  unitPrice: number; // piastres
+  lineTotal: number; // piastres
+};
+
+export type SalesLink = {
+  id: string;
+  type: SalesType;
+  number: string;
+  status: SalesStatus;
+};
+
+export type SalesSummary = SalesLink & {
+  contactName: string | null;
+  total: number; // piastres
+  createdAt: string;
+  sellerName: string | null; // who made the quotation
+};
+
+export type SalesDocument = SalesSummary & {
+  contactId: string | null;
+  lines: SalesLine[];
+  // The document it came from, and the ones made from it.
+  related: SalesLink[];
+};
+
+export type QuotationInput = {
+  // Made by the app before saving: sending the same quotation twice (a lost
+  // answer, a retry) saves one.
+  id: string;
+  contactId: string;
+  lines: { productId: string; qty: number }[];
+};
+
+/** Expected problems, returned (not thrown) so callers must handle them. */
+export type SalesError =
+  | "notFound"
+  | "illegalMove" // not in the status map
+  | "locked" // only a draft quotation can be edited
+  | "contactNotFound"
+  | "productNotFound"
+  | "invalidLines" // none, too many, the same product twice, a bad quantity
+  | "wholeUnits" // half a piece
+  | "totalTooBig"
+  | "managerOnly"; // a cashier cancelling an invoice
+export type SalesResult = { ok: true } | { ok: false; error: SalesError };
+export type NextResult =
+  { ok: true; id: string } | { ok: false; error: SalesError };
+export type InvoiceResult =
+  | NextResult
+  | {
+      ok: false;
+      error: "notEnoughStock";
+      productId: string;
+      available: number;
+    };
+
+// Same as the database.
+export const MAX_SALES_LINES = 200;
+export const MAX_SALES_QTY = 999_999_999;
+export const MAX_SALES_TOTAL = 1_000_000_000_000; // 10 billion EGP
+
+export interface SalesRepository {
+  /** Add a draft quotation, or change it (same id). Prices come from the
+   * products; a line that was already there keeps its price. */
+  saveQuotation(shopId: string, input: QuotationInput): Promise<SalesResult>;
+  /** Quotation → order. Returns the order's id. */
+  confirm(shopId: string, quotationId: string): Promise<NextResult>;
+  /** Order → invoice, and the stock goes out. Returns the invoice's id. */
+  invoice(shopId: string, orderId: string): Promise<InvoiceResult>;
+  /** Cancel a draft quotation, a confirmed order, or (owner, manager) an
+   * invoice: its stock comes back and its order can be invoiced again. */
+  cancel(shopId: string, id: string): Promise<SalesResult>;
+  /** Null if there is none, or it's not mine to see (D4). */
+  get(shopId: string, id: string): Promise<SalesDocument | null>;
+  /** One type, newest first, one page at a time; and how many there are. */
+  list(
+    shopId: string,
+    search: { type: SalesType; page: number; pageSize: number },
+  ): Promise<{ items: SalesSummary[]; total: number }>;
+}

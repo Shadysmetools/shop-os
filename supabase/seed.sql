@@ -149,3 +149,30 @@ from (values
   ('+201000000013', 'Delivers on Sundays', 'b0000000-0000-4000-8000-000000000002')
 ) as v (phone, body, created_by)
 join public.contacts c on c.phone = v.phone;
+
+-- A draft quotation each (T-SAL-1): two of the shop's first product. Straight
+-- into the tables, because the database functions need someone logged in.
+insert into public.doc_counters (shop_id, doc_type, last_number)
+values
+  ('5a000000-0000-4000-8000-00000000000a', 'quotation', 1),
+  ('5b000000-0000-4000-8000-00000000000b', 'quotation', 1);
+
+insert into public.sales_documents
+  (shop_id, type, number, status, contact_id, contact_name, total, created_by)
+select p.shop_id, 'quotation', 'Q-0001', 'draft', c.id, c.name, 2 * p.sale_price,
+  v.created_by::uuid
+from (values
+  ('CASE-IP15-BLK', '+201000000011', 'a0000000-0000-4000-8000-000000000001'),
+  ('LIP-RED', '+201000000013', 'b0000000-0000-4000-8000-000000000002')
+) as v (sku, phone, created_by)
+join public.products p on p.sku = v.sku
+join public.contacts c on c.shop_id = p.shop_id and c.phone = v.phone;
+
+insert into public.sales_lines
+  (shop_id, document_id, position, product_id, name_ar, name_en, unit, qty,
+   unit_price, line_total)
+select d.shop_id, d.id, 1, p.id, p.name_ar, p.name_en, p.unit, 2, p.sale_price,
+  2 * p.sale_price
+from public.sales_documents d
+join public.products p
+  on p.shop_id = d.shop_id and p.sku in ('CASE-IP15-BLK', 'LIP-RED');

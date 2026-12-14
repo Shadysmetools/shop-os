@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  documentTotal,
   isBelowCost,
+  lineTotal,
   marginPercent,
   moneyDecimals,
   parseMoney,
@@ -110,5 +112,30 @@ describe("overCreditLimitBy", () => {
     ["already over, buying nothing", 600000, 0, 500000, 100000],
   ])("%s", (_, balance, sale, limit, over) => {
     expect(overCreditLimitBy(balance, sale, limit)).toBe(over);
+  });
+});
+
+// T-SAL-1.
+describe("lineTotal and documentTotal", () => {
+  it.each([
+    [1, 15000, 15000],
+    [3, 3333, 9999],
+    [2.5, 9550, 23875],
+    [0.001, 500, 1], // half a piastre goes up
+    [0.001, 499, 0],
+    [1.005, 100, 101], // exact: 1.005 * 100 is 100.49999999999999 in floats
+    [999999999, 1000, 999999999000],
+  ])("%d × %d = %d", (qty, price, total) => {
+    expect(lineTotal(qty, price)).toBe(total);
+  });
+
+  it("the document is the sum of the rounded lines", () => {
+    expect(
+      documentTotal([
+        { qty: 0.5, unitPrice: 1 },
+        { qty: 0.5, unitPrice: 1 },
+      ]),
+    ).toBe(2);
+    expect(documentTotal([])).toBe(0);
   });
 });
