@@ -30,7 +30,7 @@ async function openAs(
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/app$/);
-  await page.goto(path);
+  await page.goto(path, { waitUntil: "networkidle" });
   const endLogin = async () => {
     await context.clearCookies();
     await english();
@@ -50,11 +50,14 @@ for (const [path, fields, button] of forms)
     for (const [label, value] of Object.entries(fields))
       await page.getByLabel(label).fill(value);
     await endLogin();
+    // React sends it (not the browser's own form, tested below).
+    const saved = page.waitForRequest((r) => r.method() === "POST");
     await page
       .getByRole("main")
       .getByRole("button", { name: button })
       .first()
       .click();
+    expect((await saved).headers()["next-action"]).toBeTruthy();
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
   });

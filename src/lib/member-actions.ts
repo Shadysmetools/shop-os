@@ -35,7 +35,6 @@ async function run(
     shopId: string,
   ) => Promise<MemberResult>,
 ): Promise<MemberResult | { ok: false; error: "notAllowed" | "generic" }> {
-  await requireUser();
   const membership = await getMyMembership().catch(() => "failed" as const);
   // My shops can't be read (an outage): say "try again", keep the form.
   if (membership === "failed") return { ok: false, error: "generic" };
@@ -56,6 +55,7 @@ export async function changeRoleAction(
   _prev: MemberFormState,
   formData: FormData,
 ): Promise<MemberFormState> {
+  await requireUser();
   const input = changeRoleSchema.safeParse({
     memberId: formData.get("memberId"),
     role: formData.get("role"),
@@ -74,6 +74,7 @@ export async function removeMemberAction(
   _prev: MemberFormState,
   formData: FormData,
 ): Promise<MemberFormState> {
+  await requireUser();
   const input = removeSchema.safeParse({ memberId: formData.get("memberId") });
   if (!input.success) return { formError: "generic" };
 

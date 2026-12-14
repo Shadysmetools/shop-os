@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { getUser, isVerified } from "@/lib/auth";
 import { guardRepeatSignUp } from "@/lib/signup-guard";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -44,6 +45,11 @@ export async function signUpAction(
   _prev: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
+  // Logged in from another tab while this form was open: open my shop, don't
+  // make a second account. (Can't tell because of an outage? Go on.)
+  const user = await getUser().catch(() => null);
+  if (user && isVerified(user)) redirect("/app");
+
   const input = readForm(formData, [
     "fullName",
     "shopName",
