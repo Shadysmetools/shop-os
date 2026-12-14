@@ -11,6 +11,7 @@ import {
 } from "react";
 
 import { FormField } from "@/components/auth/form-field";
+import { useHydrated } from "@/components/auth/use-hydrated";
 import { Button } from "@/components/ui/button";
 import {
   addCategoryAction,
@@ -33,6 +34,9 @@ export function CategoryForm({ shopId }: { shopId: string }) {
     string
   > | null>(null);
   const errors = clientErrors ?? state.errors ?? {};
+  // Off until the page is ready (#167): an early tap would reload the page
+  // and lose what was typed.
+  const ready = useHydrated();
 
   // After a success, empty the box for the next one. Only then: after an
   // error, what you typed stays. And only if it still holds the saved name:
@@ -77,7 +81,7 @@ export function CategoryForm({ shopId }: { shopId: string }) {
           error={errors.name ? t(`errors.${errors.name}`) : undefined}
         />
       </div>
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending || !ready}>
         {t("categories.add")}
       </Button>
       {state.added && !clientErrors && !state.errors && (
