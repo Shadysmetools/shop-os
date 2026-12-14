@@ -6,6 +6,7 @@ import { NotAllowed } from "@/components/app/not-allowed";
 import { Page } from "@/components/app/page";
 import { Chip, PageHeader } from "@/components/app/page-layout";
 import { Pager } from "@/components/app/pager";
+import { ContactSearchBox } from "@/components/contacts/contact-search-box";
 import { buttonVariants } from "@/components/ui/button";
 import { getMyMembership, requireUser } from "@/lib/auth";
 import { displayPhone } from "@/lib/contacts/normalize-phone";
@@ -23,8 +24,17 @@ const tabs = [
   { type: "supplier", label: "suppliers" },
 ] as const;
 
+// The list's address. The search stays when I change tab.
+function listHref(type: string | null, q: string, page = 1) {
+  const params = new URLSearchParams();
+  if (type) params.set("type", type);
+  if (q) params.set("q", q);
+  if (page > 1) params.set("page", String(page));
+  return params.size ? `/app/contacts?${params}` : "/app/contacts";
+}
+
 // Customers and suppliers (T-CON-2, PRD 03 "Contacts list"). Every role. The
-// tab and the page are in the address (?type=&page=). Someone who is both
+// tab, the search (T-CON-3) and the page are in the address (?type=&q=&page=). Someone who is both
 // shows under both tabs.
 export default async function ContactsPage({
   searchParams,
@@ -35,22 +45,22 @@ export default async function ContactsPage({
     return <NotAllowed />;
 
   const t = await getTranslations("Contacts");
-  const { type, page } = contactSearchSchema.parse(await searchParams);
+  const { type, q, page } = contactSearchSchema.parse(await searchParams);
   const { items, total } = await new SupabaseContactRepository(
     await createClient(),
-  ).search(membership.shop.id, { type, page, pageSize: CONTACT_PAGE_SIZE });
+  ).search(membership.shop.id, {
+    type,
+    query: q,
+    page,
+    pageSize: CONTACT_PAGE_SIZE,
+  });
 
   // An old link past the end: go to the last page.
-  if (items.length === 0 && total > 0) {
-    const query = new URLSearchParams();
-    if (type) query.set("type", type);
-    const last = Math.ceil(total / CONTACT_PAGE_SIZE);
-    if (last > 1) query.set("page", String(last));
-    redirect(query.size ? `/app/contacts?${query}` : "/app/contacts");
-  }
+  if (items.length === 0 && total > 0)
+    redirect(listHref(type, q, Math.ceil(total / CONTACT_PAGE_SIZE)));
 
   // Nobody yet: one clear step, no tabs.
-  if (total === 0 && type === null)
+  if (total === 0 && type === null && !q)
     return (
       <Page>
         <PageHeader
@@ -85,7 +95,7 @@ export default async function ContactsPage({
         {tabs.map((tab) => (
           <Link
             key={tab.label}
-            href={tab.type ? `/app/contacts?type=${tab.type}` : "/app/contacts"}
+            href={listHref(tab.type, q)}
             aria-current={tab.type === type ? "page" : undefined}
             className={buttonVariants({
               variant: tab.type === type ? "default" : "outline",
@@ -96,7 +106,28 @@ export default async function ContactsPage({
         ))}
       </nav>
 
-      {items.length === 0 ? (
+      <ContactSearchBox
+        query={q}
+        type={type}
+        label={t("list.searchLabel")}
+        searching={t("list.searching")}
+      />
+      {/* For screen readers: how many were found, after each search. */}
+      <p role="status" className="sr-only">
+        {q && t("list.count", { total })}
+      </p>
+
+      {items.length === 0 && q ? (
+        <p className="text-muted-foreground">
+          {t("list.noMatches")}{" "}
+          <Link
+            href={listHref(type, "")}
+            className="inline-flex min-h-11 items-center underline underline-offset-4"
+          >
+            {t("list.clear")}
+          </Link>
+        </p>
+      ) : items.length === 0 ? (
         <p className="text-muted-foreground">{t("list.noneHere")}</p>
       ) : (
         <ul
@@ -132,7 +163,7 @@ export default async function ContactsPage({
         total={total}
         count={t("list.count", { total })}
         path="/app/contacts"
-        params={{ type }}
+        params={{ type, q }}
       />
     </Page>
   );

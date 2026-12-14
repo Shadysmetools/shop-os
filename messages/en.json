@@ -485,7 +485,11 @@
       "emptyBody": "Keep the people you sell to and buy from in one place, instead of a notebook.",
       "addFirst": "Add your first contact",
       "noneHere": "Nobody here yet.",
-      "count": "{total, plural, =0 {No contacts} one {# contact} other {# contacts}}"
+      "count": "{total, plural, =0 {No contacts} one {# contact} other {# contacts}}",
+      "searchLabel": "Search by name or phone",
+      "searching": "Searching...",
+      "noMatches": "Nobody matches this name or number.",
+      "clear": "Clear search"
     },
     "form": {
       "addTitle": "Add contact",
