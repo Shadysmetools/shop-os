@@ -4,7 +4,6 @@ import {
   MAX_SALES_LINES,
   MAX_SALES_QTY,
   MAX_SALES_TOTAL,
-  type InvoiceResult,
   type NextResult,
   type QuotationInput,
   type SalesDocument,
@@ -108,18 +107,36 @@ export class FakeSalesRepository implements SalesRepository {
     return { ok: true };
   }
 
+  /** What the confirmed orders hold, like stock_reservations. */
+  reserved(id: string) {
+    return [...this.documents.values()]
+      .filter((d) => d.type === "order" && d.status === "confirmed")
+      .flatMap((d) => d.lines)
+      .filter((l) => l.productId === id)
+      .reduce((sum, l) => sum + l.qty, 0);
+  }
+  breakStock(id: string, qty: number) {
+    this.products.get(id)!.stock -= qty;
+  }
+
   async confirm(shopId: string, quotationId: string): Promise<NextResult> {
+    const quotation = this.find(shopId, quotationId);
+    if (quotation && transition(quotation, "converted").ok) {
+      const short = this.short(
+        quotation.lines,
+        (id) => this.onHand(id) - this.reserved(id),
+      );
+      if (short) return short;
+    }
     return this.next(shopId, quotationId, "converted", "order");
   }
 
-  async invoice(shopId: string, orderId: string): Promise<InvoiceResult> {
+  async invoice(shopId: string, orderId: string): Promise<NextResult> {
     const order = this.find(shopId, orderId);
-    if (order && transition(order, "invoiced").ok)
-      for (const { productId, qty } of order.lines) {
-        const available = this.onHand(productId);
-        if (available < qty)
-          return { ok: false, error: "notEnoughStock", productId, available };
-      }
+    if (order && transition(order, "invoiced").ok) {
+      const short = this.short(order.lines, (id) => this.onHand(id));
+      if (short) return short;
+    }
     const result = this.next(shopId, orderId, "invoiced", "invoice");
     if (result.ok) this.move(order!.lines, -1);
     return result;
@@ -161,6 +178,19 @@ export class FakeSalesRepository implements SalesRepository {
       items: structuredClone(all.slice(start, start + pageSize)),
       total: all.length,
     };
+  }
+
+  /** The first line there isn't enough of. */
+  private short(lines: SalesLine[], stockOf: (productId: string) => number) {
+    const line = lines.find((l) => stockOf(l.productId) < l.qty);
+    return (
+      line && {
+        ok: false as const,
+        error: "notEnoughStock" as const,
+        productId: line.productId,
+        available: Math.max(stockOf(line.productId), 0),
+      }
+    );
   }
 
   private find(shopId: string, id: string) {

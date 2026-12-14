@@ -65,6 +65,29 @@ const movementsOf = async (productId: string) =>
 const onHand = async (productId: string) =>
   (await movementsOf(productId)).reduce((sum, m) => sum + Number(m.qty), 0);
 
+type Level = {
+  product_id: string;
+  on_hand: number;
+  reserved: number;
+  available: number;
+};
+const levels = async (user: TestUser | null, shopId: string, ids: string[]) =>
+  asUser(user, "POST", "rpc/stock_levels", {
+    p_shop_id: shopId,
+    p_product_ids: ids,
+  });
+const reserved = async (productId: string) =>
+  ((await levels(ahmed, shopA, [productId])).body as Level[])[0].reserved;
+const breakStock = async (productId: string, qty: number) => {
+  await insert("stock_movements?select=id", {
+    shop_id: shopA,
+    product_id: productId,
+    qty: -qty,
+    type: "adjustment",
+    reason: "damaged",
+  });
+};
+
 const repoFor = (user: TestUser) =>
   new SupabaseSalesRepository(
     createClient(
@@ -148,6 +171,8 @@ salesContract("supabase", () => ({
     await asAdmin("PATCH", `products?id=eq.${id}`, { sale_price: price });
   },
   onHand,
+  reserved,
+  breakStock,
   other: { contactId: monasContact, productId: monasProduct },
 }));
 
@@ -440,23 +465,132 @@ describe("sales: the database holds the rules, whoever writes", () => {
   });
 });
 
-describe("sales: at the same moment", () => {
-  it("two orders for the last pieces: one invoice", async () => {
-    const productId = await newProduct(shopA, { price: 100, stock: 5 });
-    const orders = [
-      await step(ahmed, "confirm", await quote(ahmed, productId, 5)),
-      await step(karim, "confirm", await quote(karim, productId, 5)),
+describe("stock reservations (T-SAL-2)", () => {
+  it("everyone in the shop sees what is available, also from another seller's order", async () => {
+    const productId = await newProduct(shopA, { price: 100, stock: 10 });
+    const order = await step(
+      karim,
+      "confirm",
+      await quote(karim, productId, 4),
+    );
+    const expected = [
+      { product_id: productId, on_hand: 10, reserved: 4, available: 6 },
     ];
-    const results = await Promise.all([
-      repoFor(ahmed).invoice(shopA, orders[0]),
-      repoFor(karim).invoice(shopA, orders[1]),
-    ]);
-    expect(results.filter((r) => r.ok)).toHaveLength(1);
-    expect(results.find((r) => !r.ok)).toMatchObject({
-      error: "notEnoughStock",
-      available: 0,
+    for (const user of [ahmed, hoda, karim, sara])
+      expect((await levels(user, shopA, [productId])).body).toEqual(expected);
+    // Another shop: nothing, whichever shop id is asked for.
+    for (const shopId of [shopA, shopB])
+      expect((await levels(mona, shopId, [productId])).body).toEqual([]);
+    expect((await levels(null, shopA, [productId])).status).toBe(401);
+
+    // Whose order holds it: only who may see the order (D4).
+    const rows = `stock_reservations?select=qty&order_id=eq.${order}`;
+    for (const user of [ahmed, hoda, karim])
+      expect((await asUser(user, "GET", rows)).body).toEqual([{ qty: 4 }]);
+    for (const user of [sara, mona])
+      expect((await asUser(user, "GET", rows)).body).toEqual([]);
+  });
+
+  it("nobody writes a reservation directly", async () => {
+    const productId = await newProduct(shopA, { price: 100, stock: 10 });
+    const order = await step(
+      ahmed,
+      "confirm",
+      await quote(ahmed, productId, 4),
+    );
+    const rows = `stock_reservations?order_id=eq.${order}`;
+    const row = {
+      shop_id: shopA,
+      order_id: order,
+      product_id: productId,
+      qty: 1,
+    };
+    for (const res of [
+      await asUser(ahmed, "POST", "stock_reservations", row),
+      await asUser(ahmed, "PATCH", rows, { qty: 1 }),
+      await asUser(ahmed, "DELETE", rows),
+    ])
+      expect(res.status).toBe(403);
+    expect(await reserved(productId)).toBe(4);
+  });
+
+  it("a held product can still be adjusted: the shelf is the truth", async () => {
+    const productId = await newProduct(shopA, { price: 100, stock: 5 });
+    await step(ahmed, "confirm", await quote(ahmed, productId, 5));
+    const res = await asUser(ahmed, "POST", "rpc/adjust_stock", {
+      p_product_id: productId,
+      p_type: "adjustment",
+      p_qty: -2,
+      p_reason: "lost",
     });
-    expect(await onHand(productId)).toBe(0);
+    expect(res.status).toBe(200);
+    expect((await levels(ahmed, shopA, [productId])).body).toEqual([
+      { product_id: productId, on_hand: 3, reserved: 5, available: -2 },
+    ]);
+  });
+});
+
+describe("sales: at the same moment", () => {
+  it("two cashiers confirm the last pieces: one order", async () => {
+    for (let round = 0; round < 5; round++) {
+      const productId = await newProduct(shopA, { price: 100, stock: 1 });
+      const quotations = [
+        await quote(karim, productId),
+        await quote(sara, productId),
+      ];
+      const results = await Promise.all([
+        repoFor(karim).confirm(shopA, quotations[0]),
+        repoFor(sara).confirm(shopA, quotations[1]),
+      ]);
+      expect(results.filter((r) => r.ok)).toHaveLength(1);
+      expect(results.find((r) => !r.ok)).toEqual({
+        ok: false,
+        error: "notEnoughStock",
+        productId,
+        available: 0,
+      });
+      expect(await reserved(productId)).toBe(1);
+    }
+  });
+
+  it("confirmed, invoiced and cancelled all at once: only open orders hold", async () => {
+    const productId = await newProduct(shopA, { price: 100, stock: 50 });
+    const other = await newProduct(shopA, { price: 100, stock: 50 });
+    const contactId = await newContact(shopA);
+    const drafts = await Promise.all(
+      Array.from({ length: 12 }, async (_, i) => {
+        const id = crypto.randomUUID();
+        const lines = [productId, other].map((p) => ({ productId: p, qty: 2 }));
+        await repoFor(ahmed).saveQuotation(shopA, {
+          id,
+          contactId,
+          lines: i % 2 ? lines : lines.reverse(),
+        });
+        return id;
+      }),
+    );
+    const [toInvoice, toCancel, toUndo] = [0, 4, 8].map((n) =>
+      drafts.slice(n, n + 4),
+    );
+    // A deadlock would throw.
+    await Promise.all([
+      ...toInvoice.map(async (id) =>
+        step(ahmed, "invoice", await step(ahmed, "confirm", id)),
+      ),
+      ...toCancel.map(async (id) =>
+        repoFor(hoda).cancel(shopA, await step(ahmed, "confirm", id)),
+      ),
+      ...toUndo.map(async (id) =>
+        repoFor(hoda).cancel(
+          shopA,
+          await step(ahmed, "invoice", await step(ahmed, "confirm", id)),
+        ),
+      ),
+    ]);
+    for (const id of [productId, other]) {
+      expect(await onHand(id)).toBe(42); // 4 invoices of 2
+      expect(await reserved(id)).toBe(8); // 4 orders open again
+    }
   });
 
   it("the same step twice: done once", async () => {

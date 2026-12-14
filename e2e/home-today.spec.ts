@@ -116,7 +116,7 @@ test("empty shop shows one step; with stock the owner sees cards, a cashier no m
   // From md up: the table.
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(
-    page.getByRole("columnheader", { name: "الكمية" }),
+    page.getByRole("columnheader", { name: "الموجود" }),
   ).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "التكلفة" })).toHaveCount(
     0,

@@ -12,6 +12,8 @@ const fake = {
     repo.newProduct("shop-a", product),
   setPrice: async (id: string, price: number) => repo.setPrice(id, price),
   onHand: async (id: string) => repo.onHand(id),
+  reserved: async (id: string) => repo.reserved(id),
+  breakStock: async (id: string, qty: number) => repo.breakStock(id, qty),
   other: {
     contactId: repo.newContact("shop-b", "Other"),
     productId: repo.newProduct("shop-b", { price: 1 }),

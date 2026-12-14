@@ -38,10 +38,16 @@ export default async function ProductPage({
   if (!product) notFound();
 
   const stock = new SupabaseStockRepository(supabase);
-  const [onHand, movements] = await Promise.all([
-    stock.onHand(id),
+  const [levels, movements] = await Promise.all([
+    stock.levels(membership.shop.id, [id]),
     stock.history(id, HISTORY_LIMIT),
   ]);
+
+  const { onHand, reserved, available } = levels.get(id) ?? {
+    onHand: 0,
+    reserved: 0,
+    available: 0,
+  };
 
   const t = await getTranslations("Stock");
   const tUnits = await getTranslations("Products.form.units");
@@ -94,6 +100,26 @@ export default async function ProductPage({
           {formatQty(onHand, locale, false)}{" "}
           <span className="text-base font-normal">{tUnits(product.unit)}</span>
         </p>
+        {/* T-SAL-2: held for confirmed orders, and what is left to sell. */}
+        <dl className="mt-2 grid grid-cols-2 gap-3 border-t pt-3">
+          {(
+            [
+              ["reserved", reserved],
+              ["available", available],
+            ] as const
+          ).map(([key, qty]) => (
+            <div key={key} className="flex flex-col">
+              <dt className="text-sm text-muted-foreground">{t(key)}</dt>
+              <dd className="text-lg font-semibold tabular-nums">
+                {/* Keeps the minus of "-3" on the left in Arabic. */}
+                <bdi dir="ltr">{formatQty(qty, locale, false)}</bdi>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {available < 0 && (
+          <p className="mt-1 text-sm text-destructive">{t("overReserved")}</p>
+        )}
       </section>
 
       {canManage && (

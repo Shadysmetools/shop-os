@@ -63,10 +63,10 @@ export type SalesError =
   | "totalTooBig"
   | "managerOnly"; // a cashier cancelling an invoice
 export type SalesResult = { ok: true } | { ok: false; error: SalesError };
+/** A step that makes a new document: its id. */
 export type NextResult =
-  { ok: true; id: string } | { ok: false; error: SalesError };
-export type InvoiceResult =
-  | NextResult
+  | { ok: true; id: string }
+  | { ok: false; error: SalesError }
   | {
       ok: false;
       error: "notEnoughStock";
@@ -83,12 +83,16 @@ export interface SalesRepository {
   /** Add a draft quotation, or change it (same id). Prices come from the
    * products; a line that was already there keeps its price. */
   saveQuotation(shopId: string, input: QuotationInput): Promise<SalesResult>;
-  /** Quotation → order. Returns the order's id. */
+  /** Quotation → order, which holds its products (T-SAL-2): available goes
+   * down, on hand doesn't. Refused if less is available. Returns the order's
+   * id. */
   confirm(shopId: string, quotationId: string): Promise<NextResult>;
-  /** Order → invoice, and the stock goes out. Returns the invoice's id. */
-  invoice(shopId: string, orderId: string): Promise<InvoiceResult>;
-  /** Cancel a draft quotation, a confirmed order, or (owner, manager) an
-   * invoice: its stock comes back and its order can be invoiced again. */
+  /** Order → invoice: the stock goes out, and the order holds nothing any
+   * more. Returns the invoice's id. */
+  invoice(shopId: string, orderId: string): Promise<NextResult>;
+  /** Cancel a draft quotation, a confirmed order (its products are free
+   * again), or (owner, manager) an invoice: its stock comes back, and its
+   * order holds it and can be invoiced again. */
   cancel(shopId: string, id: string): Promise<SalesResult>;
   /** Null if there is none, or it's not mine to see (D4). */
   get(shopId: string, id: string): Promise<SalesDocument | null>;

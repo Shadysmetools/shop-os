@@ -3,6 +3,7 @@ import type { Unit } from "@/lib/products/product-repository";
 import {
   adjustmentReasons,
   type StockChange,
+  type StockLevel,
   type StockMovement,
   type StockRepository,
   type StockResult,
@@ -70,11 +71,14 @@ export class FakeStockRepository implements StockRepository {
     return this.mine(productId) ? this.onHandMilli(productId) / 1000 : 0;
   }
 
-  async onHandMany(shopId: string, productIds: string[]) {
-    const result = new Map<string, number>();
+  /** No orders here, so nothing is reserved: see FakeSalesRepository. */
+  async levels(shopId: string, productIds: string[]) {
+    const result = new Map<string, StockLevel>();
     for (const id of productIds)
-      if (this.products.get(id)?.shopId === shopId)
-        result.set(id, this.onHandMilli(id) / 1000);
+      if (this.products.get(id)?.shopId === shopId) {
+        const onHand = this.onHandMilli(id) / 1000;
+        result.set(id, { onHand, reserved: 0, available: onHand });
+      }
     return result;
   }
 

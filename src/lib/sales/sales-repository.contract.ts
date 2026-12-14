@@ -18,6 +18,10 @@ export type SalesContractSetup = {
   newProduct(product: NewProduct): Promise<string>;
   setPrice(productId: string, price: number): Promise<void>;
   onHand(productId: string): Promise<number>;
+  /** Held for confirmed orders (T-SAL-2). */
+  reserved(productId: string): Promise<number>;
+  /** Something broke on the shelf: on hand goes down. */
+  breakStock(productId: string, qty: number): Promise<void>;
   /** A contact and a product of ANOTHER shop. */
   other: { contactId: string; productId: string };
 };
@@ -208,10 +212,72 @@ export function salesContract(name: string, setup: () => SalesContractSetup) {
       }
     });
 
-    it("not enough stock: no invoice, nothing moves, and it says how many", async () => {
-      const { repo, shopId, newProduct, onHand } = setup();
+    it("confirming holds the stock; another order can't take it", async () => {
+      const { repo, shopId, newProduct, onHand, reserved } = setup();
+      const plenty = await newProduct({ price: 100, stock: 20 });
+      const productId = await newProduct({ price: 100, stock: 10 });
+      const first = await quote([{ productId, qty: 4 }]);
+      expect(await reserved(productId)).toBe(0); // a quotation holds nothing
+      await next("confirm", first);
+      expect(await reserved(productId)).toBe(4);
+      expect(await onHand(productId)).toBe(10);
+
+      const second = await quote([
+        { productId: plenty, qty: 1 },
+        { productId, qty: 7 },
+      ]);
+      expect(await repo.confirm(shopId, second)).toEqual({
+        ok: false,
+        error: "notEnoughStock",
+        productId,
+        available: 6,
+      });
+      // All or nothing: still a draft, and it holds none of its products.
+      expect((await get(second)).status).toBe("draft");
+      expect(await reserved(plenty)).toBe(0);
+
+      const rest = await quote([{ productId, qty: 6 }]); // exactly what is left
+      await next("confirm", rest);
+      expect(await reserved(productId)).toBe(10);
+    });
+
+    it("cancelling an order, or invoicing it, lets its stock go", async () => {
+      const { repo, shopId, newProduct, onHand, reserved } = setup();
+      const productId = await newProduct({ price: 100, stock: 5, unit: "kg" });
+      const a = await next("confirm", await quote([{ productId, qty: 1.5 }]));
+      const b = await next("confirm", await quote([{ productId, qty: 3.5 }]));
+      expect(await reserved(productId)).toBe(5);
+      expect(await repo.cancel(shopId, a)).toEqual({ ok: true });
+      expect(await reserved(productId)).toBe(3.5);
+
+      // Its own order holds these, so they can be invoiced.
+      const invoice = await next("invoice", b);
+      expect(await reserved(productId)).toBe(0);
+      expect(await onHand(productId)).toBe(1.5);
+
+      // The invoice is cancelled: the order is open again, and holds again.
+      expect(await repo.cancel(shopId, invoice)).toEqual({ ok: true });
+      expect(await onHand(productId)).toBe(5);
+      expect(await reserved(productId)).toBe(3.5);
+      expect(await repo.cancel(shopId, b)).toEqual({ ok: true });
+      expect(await reserved(productId)).toBe(0);
+    });
+
+    it("more was promised than there is: 0 available, never less", async () => {
+      const { repo, shopId, newProduct, breakStock } = setup();
+      const productId = await newProduct({ price: 100, stock: 5 });
+      await next("confirm", await quote([{ productId, qty: 5 }]));
+      await breakStock(productId, 2);
+      expect(
+        await repo.confirm(shopId, await quote([{ productId, qty: 1 }])),
+      ).toMatchObject({ error: "notEnoughStock", available: 0 });
+    });
+
+    it("stock lost after the order: no invoice, nothing moves, and it says how many", async () => {
+      const { repo, shopId, newProduct, onHand, reserved, breakStock } =
+        setup();
       const plenty = await newProduct({ price: 100, stock: 9 });
-      const short = await newProduct({ price: 100, stock: 6 });
+      const short = await newProduct({ price: 100, stock: 10 });
       const order = await next(
         "confirm",
         await quote([
@@ -219,6 +285,7 @@ export function salesContract(name: string, setup: () => SalesContractSetup) {
           { productId: short, qty: 10 },
         ]),
       );
+      await breakStock(short, 4);
       expect(await repo.invoice(shopId, order)).toEqual({
         ok: false,
         error: "notEnoughStock",
@@ -226,6 +293,7 @@ export function salesContract(name: string, setup: () => SalesContractSetup) {
         available: 6,
       });
       expect(await onHand(plenty)).toBe(9);
+      expect(await reserved(short)).toBe(10); // still promised
       expect((await get(order)).status).toBe("confirmed");
     });
 
