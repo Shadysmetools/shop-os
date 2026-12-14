@@ -238,6 +238,16 @@ test("the list shows balances; 'Who owes me' shows who owes, the biggest first",
   await page.getByRole("searchbox").fill("mahm");
   await expect(rows).toHaveCount(1);
   await expect(page).toHaveURL(/type=owing&q=mahm$/);
+  // A contact I have, who owes nothing: not "nobody matches this name".
+  await page.getByRole("searchbox").fill("zero");
+  await expect(
+    page.getByText("Nobody with this name or number owes you money."),
+  ).toBeVisible();
+
+  // An old link past the end: the last page of the same tab.
+  await page.goto("/app/contacts?type=owing&page=9");
+  await expect(page).toHaveURL(/\/app\/contacts\?type=owing$/);
+  await expect(rows).toHaveCount(2);
 });
 
 test("nobody owes: the tab says so", async ({ browser }) => {

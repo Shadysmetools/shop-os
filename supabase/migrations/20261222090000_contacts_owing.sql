@@ -13,6 +13,10 @@ language sql
 stable
 security definer
 set search_path = ''
+-- Postgres can't guess how many contacts owe money. When it guessed "few",
+-- it re-read all of them for each contact: seconds in a big shop. Without
+-- nested loops it's always about 15 ms.
+set enable_nestloop = off
 as $$
   select c.id, c.name, c.phone, c.type, b.balance
   from (

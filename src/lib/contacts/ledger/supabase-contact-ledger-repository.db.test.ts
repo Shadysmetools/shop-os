@@ -232,6 +232,21 @@ describe("contact_ledger: who may do what", () => {
     expect((await asAdmin("POST", "contact_ledger", huge)).status).toBe(400);
   });
 
+  it("who owes me: not the archived ones; the same debt keeps its page", async () => {
+    const name = `Same ${run}`;
+    const ids = [];
+    for (let n = 0; n < 4; n++) ids.push(await newContact(shopA, name));
+    for (const id of ids) await addEntry(id, "invoice", 500);
+    await asAdmin("PATCH", `contacts?id=eq.${ids.pop()}`, { is_active: false });
+    const pages = await Promise.all(
+      [1, 2, 3].map((page) =>
+        repoFor(ahmed).owing(shopA, { query: name, page, pageSize: 1 }),
+      ),
+    );
+    expect(pages.map((p) => p.total)).toEqual([3, 3, 3]);
+    expect(pages.map((p) => p.items[0].id)).toEqual([...ids].sort());
+  });
+
   it("a contact with lines can't be deleted, not even by an admin", async () => {
     const id = await newContact(shopA);
     await open(ahmed, shopA, id);

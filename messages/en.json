@@ -493,7 +493,8 @@
       "clear": "Clear search",
       "nobodyOwes": "Nobody owes you money.",
       "theyOwe": "Owes you",
-      "weOwe": "You owe"
+      "weOwe": "You owe",
+      "noDebtMatches": "Nobody with this name or number owes you money."
     },
     "form": {
       "addTitle": "Add contact",

@@ -143,7 +143,7 @@ export default async function ContactsPage({
 
       {items.length === 0 && q ? (
         <p className="text-muted-foreground">
-          {t("list.noMatches")}{" "}
+          {t(type === "owing" ? "list.noDebtMatches" : "list.noMatches")}{" "}
           <Link
             href={listHref(type, "")}
             className="inline-flex min-h-11 items-center underline underline-offset-4"
