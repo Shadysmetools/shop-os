@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { getMyMembership } from "@/lib/auth";
+import { getMyMembership, requireUser } from "@/lib/auth";
 import { requestEvents } from "@/lib/events/request-events";
 import { can } from "@/lib/permissions";
 import { SupabaseProductRepository } from "@/lib/products/supabase-product-repository";
@@ -26,6 +26,7 @@ export async function adjustStockAction(
   _prev: StockFormState,
   formData: FormData,
 ): Promise<StockFormState> {
+  await requireUser();
   const membership = await getMyMembership().catch(() => "failed" as const);
   // My shops can't be read (an outage): say "try again", keep the form.
   if (membership === "failed") return { formError: "generic" };

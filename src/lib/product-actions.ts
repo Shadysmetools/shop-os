@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { getMyMembership } from "@/lib/auth";
+import { getMyMembership, requireUser } from "@/lib/auth";
 import { requestEvents } from "@/lib/events/request-events";
 import { can } from "@/lib/permissions";
 import { formIsForAnotherShop } from "@/lib/shop/active-shop";
@@ -29,6 +29,7 @@ export async function saveProductAction(
   _prev: ProductFormState,
   formData: FormData,
 ): Promise<ProductFormState> {
+  await requireUser();
   const membership = await getMyMembership().catch(() => "failed" as const);
   // My shops can't be read (an outage): say "try again", keep the form.
   if (membership === "failed") return { formError: "generic" };
@@ -94,6 +95,7 @@ export async function addCategoryAction(
   _prev: CategoryFormState,
   formData: FormData,
 ): Promise<CategoryFormState> {
+  await requireUser();
   const membership = await getMyMembership().catch(() => "failed" as const);
   // My shops can't be read (an outage): say "try again", keep the form.
   if (membership === "failed") return { formError: "generic" };

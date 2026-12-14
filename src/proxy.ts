@@ -11,8 +11,9 @@ import {
 // Next.js 16 "proxy" (formerly middleware). It runs before the pages below:
 //   1. refreshes the Supabase login cookie when it is about to expire, and
 //   2. sends logged-out visitors on /app to /login straight away.
-// This is the fast, early check only. Each /app page checks again with
-// requireUser() (src/lib/auth.ts), and RLS checks in the database.
+// This is the fast, early check only. Each /app page and Server Action checks
+// again with requireUser() (src/lib/auth.ts), and RLS checks in the database.
+// Server Actions are not redirected here: only their own check counts.
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -45,6 +46,8 @@ export async function proxy(request: NextRequest) {
   const to = proxyRedirect(request.nextUrl.pathname, {
     user: user && { verified: isVerified(user) },
     hasPendingEmail: request.cookies.has(PENDING_EMAIL_COOKIE),
+    // Next marks a Server Action request with this header.
+    isAction: request.method === "POST" && request.headers.has("next-action"),
   });
   if (to) return redirectKeepingCookies(to, request, response);
 
@@ -59,7 +62,12 @@ function redirectKeepingCookies(
   request: NextRequest,
   response: NextResponse,
 ) {
-  const redirect = NextResponse.redirect(new URL(to, request.url));
+  // 303 = open it as a normal visit. The default (307) would send a form
+  // posted before the page was ready on to the log-in page.
+  const redirect = NextResponse.redirect(
+    new URL(to, request.url),
+    request.method === "POST" ? 303 : 307,
+  );
   for (const cookie of response.cookies.getAll()) {
     redirect.cookies.set(cookie);
   }

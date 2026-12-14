@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { getMyMembership } from "@/lib/auth";
+import { getMyMembership, requireUser } from "@/lib/auth";
 import type { MemberResult } from "@/lib/members/member-repository";
 import { SupabaseMemberRepository } from "@/lib/members/supabase-member-repository";
 import { can } from "@/lib/permissions";
@@ -35,6 +35,7 @@ async function run(
     shopId: string,
   ) => Promise<MemberResult>,
 ): Promise<MemberResult | { ok: false; error: "notAllowed" | "generic" }> {
+  await requireUser();
   const membership = await getMyMembership().catch(() => "failed" as const);
   // My shops can't be read (an outage): say "try again", keep the form.
   if (membership === "failed") return { ok: false, error: "generic" };
