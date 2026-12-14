@@ -5,8 +5,11 @@ import {
   MAX_SALES_QTY,
   MAX_SALES_TOTAL,
   type NextResult,
+  type QuickSaleInput,
+  type QuickSaleResult,
   type QuotationInput,
   type SalesDocument,
+  type SalesError,
   type SalesLine,
   type SalesRepository,
   type SalesResult,
@@ -25,6 +28,15 @@ const firstStatus = {
   invoice: "posted",
 } as const;
 const prefix = { quotation: "Q", order: "SO", invoice: "INV" };
+
+const badLines = (lines: QuotationInput["lines"]) =>
+  lines.length === 0 ||
+  lines.length > MAX_SALES_LINES ||
+  new Set(lines.map((l) => l.productId)).size < lines.length ||
+  lines.some(
+    ({ qty }) =>
+      !(qty > 0 && qty <= MAX_SALES_QTY) || Number(qty.toFixed(3)) !== qty,
+  );
 
 // T-SAL-1: an in-memory SalesRepository for unit tests. Acts as an owner.
 // Tests add contacts and products with newContact() and newProduct().
@@ -57,16 +69,7 @@ export class FakeSalesRepository implements SalesRepository {
     shopId: string,
     { id, contactId, lines }: QuotationInput,
   ): Promise<SalesResult> {
-    if (
-      lines.length === 0 ||
-      lines.length > MAX_SALES_LINES ||
-      new Set(lines.map((l) => l.productId)).size < lines.length ||
-      lines.some(
-        ({ qty }) =>
-          !(qty > 0 && qty <= MAX_SALES_QTY) || Number(qty.toFixed(3)) !== qty,
-      )
-    )
-      return { ok: false, error: "invalidLines" };
+    if (badLines(lines)) return { ok: false, error: "invalidLines" };
     const old = this.documents.get(id);
     if (old && old.shopId !== shopId) return { ok: false, error: "notFound" };
     if (old && old.status !== "draft") return { ok: false, error: "locked" };
@@ -74,34 +77,9 @@ export class FakeSalesRepository implements SalesRepository {
     if (contact?.shopId !== shopId)
       return { ok: false, error: "contactNotFound" };
 
-    const saved: SalesLine[] = [];
-    for (const { productId, qty } of lines) {
-      const product = this.products.get(productId);
-      if (product?.shopId !== shopId)
-        return { ok: false, error: "productNotFound" };
-      if (product.unit === "piece" && !Number.isInteger(qty))
-        return { ok: false, error: "wholeUnits" };
-      const unitPrice =
-        old?.lines.find((l) => l.productId === productId)?.unitPrice ??
-        product.price;
-      saved.push({
-        productId,
-        nameAr: null,
-        nameEn: "Product",
-        unit: product.unit,
-        qty,
-        unitPrice,
-        lineTotal: lineTotal(qty, unitPrice),
-      });
-    }
-    const total = documentTotal(saved);
-    if (total > MAX_SALES_TOTAL) return { ok: false, error: "totalTooBig" };
-    const changes = {
-      contactId,
-      contactName: contact.name,
-      lines: saved,
-      total,
-    };
+    const priced = this.priced(shopId, lines, old?.lines);
+    if ("error" in priced) return priced;
+    const changes = { contactId, contactName: contact.name, ...priced };
     if (old) Object.assign(old, changes);
     else this.add(shopId, "quotation", changes, null, id);
     return { ok: true };
@@ -142,6 +120,45 @@ export class FakeSalesRepository implements SalesRepository {
     return result;
   }
 
+  async quickSale(
+    shopId: string,
+    { id, lines, total }: QuickSaleInput,
+  ): Promise<QuickSaleResult> {
+    if (badLines(lines)) return { ok: false, error: "invalidLines" };
+    const old = this.documents.get(id);
+    if (old && old.shopId !== shopId) return { ok: false, error: "notFound" };
+    if (old) {
+      const same =
+        old.type === "invoice" &&
+        !old.sourceId &&
+        old.lines.length === lines.length &&
+        lines.every((l) =>
+          old.lines.some((o) => o.productId === l.productId && o.qty === l.qty),
+        );
+      return same ? { ok: true, id } : { ok: false, error: "locked" };
+    }
+    const priced = this.priced(shopId, lines);
+    if ("error" in priced) return priced;
+    if (priced.total !== total)
+      return {
+        ok: false,
+        error: "priceChanged",
+        prices: priced.lines.map(({ productId, unitPrice }) => ({
+          productId,
+          unitPrice,
+        })),
+      };
+    const short = this.short(
+      priced.lines,
+      (id) => this.onHand(id) - this.reserved(id),
+    );
+    if (short) return short;
+    const walkIn = { contactId: null, contactName: null };
+    this.add(shopId, "invoice", { ...walkIn, ...priced }, null, id);
+    this.move(priced.lines, -1);
+    return { ok: true, id };
+  }
+
   async cancel(shopId: string, id: string): Promise<SalesResult> {
     const document = this.find(shopId, id);
     if (!document) return { ok: false, error: "notFound" };
@@ -150,7 +167,9 @@ export class FakeSalesRepository implements SalesRepository {
     document.status = "cancelled";
     if (document.type === "invoice") {
       this.move(document.lines, 1);
-      this.find(shopId, document.sourceId!)!.status = "confirmed";
+      // A quick sale has no order.
+      const order = document.sourceId && this.find(shopId, document.sourceId);
+      if (order) order.status = "confirmed";
     }
     return { ok: true };
   }
@@ -178,6 +197,37 @@ export class FakeSalesRepository implements SalesRepository {
       items: structuredClone(all.slice(start, start + pageSize)),
       total: all.length,
     };
+  }
+
+  /** The lines with their prices: the product's, or the one quoted before. */
+  private priced(
+    shopId: string,
+    lines: QuotationInput["lines"],
+    quoted: SalesLine[] = [],
+  ): { lines: SalesLine[]; total: number } | { ok: false; error: SalesError } {
+    const saved: SalesLine[] = [];
+    for (const { productId, qty } of lines) {
+      const product = this.products.get(productId);
+      if (product?.shopId !== shopId)
+        return { ok: false, error: "productNotFound" };
+      if (product.unit === "piece" && !Number.isInteger(qty))
+        return { ok: false, error: "wholeUnits" };
+      const unitPrice =
+        quoted.find((l) => l.productId === productId)?.unitPrice ??
+        product.price;
+      saved.push({
+        productId,
+        nameAr: null,
+        nameEn: "Product",
+        unit: product.unit,
+        qty,
+        unitPrice,
+        lineTotal: lineTotal(qty, unitPrice),
+      });
+    }
+    const total = documentTotal(saved);
+    if (total > MAX_SALES_TOTAL) return { ok: false, error: "totalTooBig" };
+    return { lines: saved, total };
   }
 
   /** The first line there isn't enough of. */

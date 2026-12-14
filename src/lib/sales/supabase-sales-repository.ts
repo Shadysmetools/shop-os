@@ -2,6 +2,8 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 
 import type {
   NextResult,
+  QuickSaleInput,
+  QuickSaleResult,
   QuotationInput,
   SalesDocument,
   SalesError,
@@ -49,6 +51,9 @@ function made(id: unknown, error: PostgrestError | null): NextResult {
   return { ok: false, error: "notEnoughStock", ...short };
 }
 
+const toRows = (lines: QuotationInput["lines"]) =>
+  lines.map(({ productId, qty }) => ({ product_id: productId, qty }));
+
 const linkColumns = "id, type, number, status";
 const summaryColumns = `${linkColumns}, contact_name, total, created_at, created_by_name`;
 type SummaryRow = SalesLink & {
@@ -93,10 +98,7 @@ export class SupabaseSalesRepository implements SalesRepository {
       p_shop_id: shopId,
       p_id: id,
       p_contact_id: contactId,
-      p_lines: lines.map(({ productId, qty }) => ({
-        product_id: productId,
-        qty,
-      })),
+      p_lines: toRows(lines),
     });
     return error ? refused(error) : { ok: true };
   }
@@ -114,6 +116,25 @@ export class SupabaseSalesRepository implements SalesRepository {
       p_shop_id: shopId,
       p_order_id: orderId,
     });
+    return made(data, error);
+  }
+
+  async quickSale(
+    shopId: string,
+    { id, lines, total }: QuickSaleInput,
+  ): Promise<QuickSaleResult> {
+    const { data, error } = await this.supabase.rpc("quick_sale", {
+      p_shop_id: shopId,
+      p_id: id,
+      p_lines: toRows(lines),
+      p_total: total,
+    });
+    if (error?.message === "sale_price_changed")
+      return {
+        ok: false,
+        error: "priceChanged",
+        prices: JSON.parse(error.details),
+      };
     return made(data, error);
   }
 

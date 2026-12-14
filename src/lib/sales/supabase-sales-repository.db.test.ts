@@ -530,6 +530,142 @@ describe("stock reservations (T-SAL-2)", () => {
   });
 });
 
+describe("quick sale (T-SAL-3)", () => {
+  const sell = (
+    user: TestUser,
+    productId: string,
+    { id = crypto.randomUUID() as string, shopId = shopA, qty = 1 } = {},
+  ) =>
+    repoFor(user).quickSale(shopId, {
+      id,
+      lines: [{ productId, qty }],
+      total: qty * 100,
+    });
+
+  it("a cashier sells: it's theirs, with the cost and a sale line in the stock", async () => {
+    const product = await newProduct(shopA, { price: 100, stock: 5 });
+    await asAdmin("PATCH", `product_costs?product_id=eq.${product}`, {
+      cost_price: 60,
+    });
+    const id = crypto.randomUUID();
+    expect(await sell(karim, product, { id, qty: 2 })).toEqual({
+      ok: true,
+      id,
+    });
+    expect((await repoFor(karim).get(shopA, id))?.sellerName).toBe(
+      "Karim Nabil",
+    );
+    expect(await repoFor(sara).get(shopA, id)).toBeNull(); // D4
+    expect(await repoFor(hoda).get(shopA, id)).not.toBeNull();
+    const [line] = rowsOf(
+      await asAdmin("GET", `sales_lines?document_id=eq.${id}&select=unit_cost`),
+    );
+    expect(line.unit_cost).toBe(60);
+    expect((await movementsOf(product)).at(-1)).toMatchObject({
+      qty: -2,
+      type: "sale",
+      ref_id: id,
+      created_by: karim.id,
+    });
+    // It has no order: no invoice can be made from it, and a cashier can't
+    // cancel it.
+    expect((await repoFor(karim).invoice(shopA, id)).ok).toBe(false);
+    expect(await repoFor(karim).cancel(shopA, id)).toEqual({
+      ok: false,
+      error: "managerOnly",
+    });
+  });
+
+  it("not for another shop, nor logged out; somebody else's id tells nothing", async () => {
+    const product = await newProduct(shopA, { price: 100, stock: 5 });
+    const notFound = { ok: false, error: "notFound" };
+    expect(await sell(mona, product)).toEqual(notFound);
+    expect(await sell(mona, product, { shopId: shopB })).toEqual({
+      ok: false,
+      error: "productNotFound",
+    });
+    const res = await asUser(null, "POST", "rpc/quick_sale", {
+      p_shop_id: shopA,
+      p_id: crypto.randomUUID(),
+      p_lines: [{ product_id: product, qty: 1 }],
+      p_total: 100,
+    });
+    expect(res.status).toBeGreaterThanOrEqual(400);
+
+    const id = crypto.randomUUID();
+    await sell(karim, product, { id });
+    expect(await sell(sara, product, { id })).toEqual(notFound);
+    expect(await sell(mona, monasProduct, { id, shopId: shopB })).toEqual(
+      notFound,
+    );
+    expect(await onHand(product)).toBe(4);
+  });
+
+  it("an archived product isn't for sale", async () => {
+    const product = await newProduct(shopA, { price: 100, stock: 5 });
+    await asAdmin("PATCH", `products?id=eq.${product}`, { is_active: false });
+    expect(await sell(karim, product)).toEqual({
+      ok: false,
+      error: "productNotFound",
+    });
+  });
+
+  it("the last piece at the same moment: sold once, or promised once", async () => {
+    for (let i = 0; i < 5; i++) {
+      const product = await newProduct(shopA, { price: 100, stock: 1 });
+      const quotation = await quote(hoda, product);
+      const results = await Promise.all([
+        sell(karim, product),
+        sell(sara, product),
+        repoFor(hoda).confirm(shopA, quotation),
+      ]);
+      expect(results.filter((r) => r.ok)).toHaveLength(1);
+      for (const r of results)
+        if (!r.ok)
+          expect(r).toMatchObject({ error: "notEnoughStock", available: 0 });
+    }
+  });
+
+  it("one sale sent four times at once: one invoice, one number", async () => {
+    const product = await newProduct(shopA, { price: 100, stock: 9 });
+    const last = async () =>
+      rowsOf(
+        await asAdmin(
+          "GET",
+          `doc_counters?shop_id=eq.${shopA}&doc_type=eq.invoice&select=last_number`,
+        ),
+      )[0].last_number as number;
+    await sell(karim, product); // there is a counter
+    const before = await last();
+    const id = crypto.randomUUID();
+    for (const r of await Promise.all(
+      [1, 2, 3, 4].map(() => sell(karim, product, { id })),
+    ))
+      expect(r).toEqual({ ok: true, id });
+    expect(await onHand(product)).toBe(7);
+    expect(await last()).toBe(before + 1);
+  });
+
+  it("the same products in another order don't block each other", async () => {
+    const a = await newProduct(shopA, { price: 100, stock: 20 });
+    const b = await newProduct(shopA, { price: 100, stock: 20 });
+    const results = await Promise.all(
+      Array.from({ length: 10 }, (_, i) =>
+        repoFor(i % 3 ? karim : sara).quickSale(shopA, {
+          id: crypto.randomUUID(),
+          lines: (i % 2 ? [a, b] : [b, a]).map((productId) => ({
+            productId,
+            qty: 1,
+          })),
+          total: 200,
+        }),
+      ),
+    );
+    expect(results.every((r) => r.ok)).toBe(true);
+    expect(await onHand(a)).toBe(10);
+  });
+});
+
 describe("sales: at the same moment", () => {
   it("two cashiers confirm the last pieces: one order", async () => {
     for (let round = 0; round < 5; round++) {

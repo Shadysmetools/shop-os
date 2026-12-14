@@ -108,6 +108,7 @@ stateDiagram-v2
 ```
 
 - Confirming holds the stock (D3): refused if less than that is available. Held stock can still be lost or broken, so on hand can go below reserved; available is then below 0 until stock arrives or an order is cancelled.
+- A quick sale (T-SAL-3) makes a posted invoice at once, with no quotation, order or customer (`source_id` is null). It can't take what an order holds. Until T-SAL-4 records payments, it is always cash, paid in full.
 - Only a draft quotation can be edited. A posted invoice is never edited: cancel it (its stock comes back with opposite movements) and make a new one from the same order.
 - The lines copy the product's name and price when it's added, so a later price change doesn't touch a quotation.
 - An order or invoice belongs to the seller who made the quotation, also when the owner confirmed it (D4). The stock movement says who really did it.

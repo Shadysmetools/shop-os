@@ -51,6 +51,13 @@ export type QuotationInput = {
   lines: { productId: string; qty: number }[];
 };
 
+/** T-SAL-3: a sale at the counter. */
+export type QuickSaleInput = {
+  id: string; // made by the app, like a quotation's
+  lines: { productId: string; qty: number }[];
+  total: number; // piastres: what the customer was told
+};
+
 /** Expected problems, returned (not thrown) so callers must handle them. */
 export type SalesError =
   | "notFound"
@@ -74,6 +81,15 @@ export type NextResult =
       available: number;
     };
 
+export type QuickSaleResult =
+  | NextResult
+  // A price changed since it was scanned: the prices of all the lines now.
+  | {
+      ok: false;
+      error: "priceChanged";
+      prices: { productId: string; unitPrice: number }[];
+    };
+
 // Same as the database.
 export const MAX_SALES_LINES = 200;
 export const MAX_SALES_QTY = 999_999_999;
@@ -90,6 +106,10 @@ export interface SalesRepository {
   /** Order → invoice: the stock goes out, and the order holds nothing any
    * more. Returns the invoice's id. */
   invoice(shopId: string, orderId: string): Promise<NextResult>;
+  /** Sell at once: a posted invoice with no customer, quotation or order.
+   * Never takes what a confirmed order holds. Sending the same sale again
+   * (same id) saves it once; "locked" if that id is another sale. */
+  quickSale(shopId: string, sale: QuickSaleInput): Promise<QuickSaleResult>;
   /** Cancel a draft quotation, a confirmed order (its products are free
    * again), or (owner, manager) an invoice: its stock comes back, and its
    * order holds it and can be invoiced again. */
