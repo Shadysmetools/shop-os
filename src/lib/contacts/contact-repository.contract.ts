@@ -153,6 +153,62 @@ export function contactRepositoryContract(
       expect(ids.indexOf(second.id)).toBeLessThan(ids.indexOf(first.id));
     });
 
+    describe("search: one page of a tab (T-CON-2)", () => {
+      const everything = { type: null, page: 1, pageSize: 1000 } as const;
+
+      it("Customers and Suppliers each show their own type, and 'both' in each", async () => {
+        const { repo, shopId } = setup();
+        const customer = await add({ type: "customer" });
+        const supplier = await add({ type: "supplier" });
+        const both = await add({ type: "both" });
+        const mine = [customer.id, supplier.id, both.id];
+        const shown = async (type: "customer" | "supplier" | null) =>
+          (await repo.search(shopId, { ...everything, type })).items
+            .map((c) => c.id)
+            .filter((id) => mine.includes(id));
+
+        expect(await shown("customer")).toEqual([both.id, customer.id]);
+        expect(await shown("supplier")).toEqual([both.id, supplier.id]);
+        expect(await shown(null)).toEqual([both.id, supplier.id, customer.id]);
+      });
+
+      it("pages, newest first, with the full total, also past the last page", async () => {
+        const { repo, shopId } = setup();
+        const before = (await repo.search(shopId, everything)).total;
+        const first = await add();
+        const second = await add();
+        const third = await add();
+        const ids = async (page: number) => {
+          const found = await repo.search(shopId, {
+            type: null,
+            page,
+            pageSize: 2,
+          });
+          expect(found.total).toBe(before + 3);
+          return found.items.map((c) => c.id);
+        };
+        expect(await ids(1)).toEqual([third.id, second.id]);
+        expect((await ids(2))[0]).toBe(first.id);
+        expect(await ids(9999)).toEqual([]);
+      });
+
+      it("leaves out archived contacts and other shops' contacts", async () => {
+        const { repo, shopId, otherShop } = setup();
+        const gone = await add();
+        await repo.archive(shopId, gone.id);
+        const theirs = await otherShop.repo.create(
+          otherShop.shopId,
+          contactInput(),
+        );
+        if (!theirs.ok) throw new Error(theirs.error);
+        const ids = (await repo.search(shopId, everything)).items.map(
+          (c) => c.id,
+        );
+        expect(ids).not.toContain(gone.id);
+        expect(ids).not.toContain(theirs.contact.id);
+      });
+    });
+
     it("another shop's contact is invisible and can't be changed", async () => {
       const { repo, shopId, otherShop } = setup();
       const theirs = await otherShop.repo.create(

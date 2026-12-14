@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { normalizePhone } from "./normalize-phone";
+import { displayPhone, normalizePhone } from "./normalize-phone";
 
 const mobile = "+201001234567";
 
@@ -61,5 +61,16 @@ describe("normalizePhone (T-CON-1)", () => {
     ["+1234567890123456", "too long for any country"],
   ])("%j is refused: %s", (typed) => {
     expect(normalizePhone(typed)).toBeNull();
+  });
+});
+
+describe("displayPhone (T-CON-2): the way people here write it", () => {
+  it.each([
+    ["+201001234567", "01001234567"],
+    ["+20227351234", "0227351234"],
+    ["+966501234567", "+966501234567"],
+  ])("%s -> %s, and back when saved", (saved, shown) => {
+    expect(displayPhone(saved)).toBe(shown);
+    expect(normalizePhone(shown)).toBe(saved);
   });
 });

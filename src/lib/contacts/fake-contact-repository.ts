@@ -4,6 +4,7 @@ import type {
   ContactInput,
   ContactRepository,
   ContactResult,
+  ContactSearch,
 } from "./contact-repository";
 import { normalizePhone } from "./normalize-phone";
 
@@ -29,6 +30,17 @@ export class FakeContactRepository implements ContactRepository {
         (c) => c.shopId === shopId && (options.includeArchived || c.isActive),
       )
       .map(copy);
+  }
+
+  async search(shopId: string, { type, page, pageSize }: ContactSearch) {
+    const matches = (await this.list(shopId)).filter(
+      (c) => type === null || c.type === type || c.type === "both",
+    );
+    const start = (page - 1) * pageSize;
+    return {
+      items: matches.slice(start, start + pageSize),
+      total: matches.length,
+    };
   }
 
   async get(shopId: string, id: string) {

@@ -39,16 +39,28 @@ export type ContactError =
 export type ContactResult =
   { ok: true; contact: Contact } | { ok: false; error: ContactError };
 
+/** What the contacts list asks for (T-CON-2). Pages start at 1. */
+export type ContactSearch = {
+  // A contact that is both shows under customers AND suppliers; null = all.
+  type: "customer" | "supplier" | null;
+  page: number;
+  pageSize: number;
+};
+
+/** One page of results, and how many match in total. */
+export type ContactPage = { items: Contact[]; total: number };
+
 export interface ContactRepository {
   /**
    * Contacts of the shop, newest first. Archived ones only if asked.
-   * The database answers at most 1,000 rows: a screen needs a search with
-   * pages instead (T-CON-2, T-CON-3), like ProductRepository.search.
+   * The database answers at most 1,000 rows: a screen uses search().
    */
   list(
     shopId: string,
     options?: { includeArchived?: boolean },
   ): Promise<Contact[]>;
+  /** Active contacts of one tab, newest first, one page at a time. */
+  search(shopId: string, search: ContactSearch): Promise<ContactPage>;
   /** One contact of the shop (archived too), or null. */
   get(shopId: string, id: string): Promise<Contact | null>;
   create(shopId: string, input: ContactInput): Promise<ContactResult>;
