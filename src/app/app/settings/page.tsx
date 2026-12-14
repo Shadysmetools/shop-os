@@ -1,6 +1,7 @@
 import { getLocale, getTranslations } from "next-intl/server";
 
-import { Card, Page, PageHeader } from "@/components/app/page-layout";
+import { Page } from "@/components/app/page";
+import { Card, PageHeader } from "@/components/app/page-layout";
 import { ShopLogo } from "@/components/app/shop-logo";
 import { NotAllowed } from "@/components/app/not-allowed";
 import { SettingsForm } from "@/components/settings/settings-form";

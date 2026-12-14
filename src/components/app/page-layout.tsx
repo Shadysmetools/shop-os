@@ -5,35 +5,12 @@ import { cn } from "@/lib/utils";
 // The spacing system for every /app page. The side padding and the bottom
 // room for the phone tab bar come from <Container> in the app layout; these
 // four pieces give every page the same rhythm:
-//   Page       one column, `space-y-6` between its sections
+//   Page       one column, `space-y-6` between its sections (page.tsx: it
+//              also keeps the header on the same shop)
 //   PageHeader title on the start side, actions on the end side
 //   Section    optional h2, then its content, `space-y-4` inside
 //   Card       `p-4 sm:p-6` box (cardClass for an <li>)
 // Logical classes only, so Arabic (RTL) and English (LTR) both work.
-
-const pageWidth = {
-  // Lists and tables: the whole container.
-  full: "",
-  // Pages with a list plus forms (Staff, Product): readable rows.
-  wide: "mx-auto max-w-3xl",
-  // Forms: centred, never wider than 36rem.
-  form: "mx-auto max-w-xl",
-  // One short form or a choice list.
-  narrow: "mx-auto max-w-md",
-} as const;
-
-export function Page({
-  size = "full",
-  className,
-  ...props
-}: ComponentProps<"div"> & { size?: keyof typeof pageWidth }) {
-  return (
-    <div
-      className={cn("w-full space-y-6", pageWidth[size], className)}
-      {...props}
-    />
-  );
-}
 
 export function PageHeader({
   title,

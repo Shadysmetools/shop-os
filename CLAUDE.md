@@ -63,6 +63,7 @@ src/lib/signup-guard.ts  T-ACC-13: a repeat sign-up with another password blanks
 src/lib/proxy-route.ts  Where the proxy sends people (logged out -> /login, waiting for the code -> /verify-email, in -> /app)
 src/lib/navigation.ts  T-UX-3: the phone tab bar (Home, Products, Stock, More) and the More page links, by role. Phones (< md) get TabBar at the bottom + /app/more (language, Log out); desktop keeps AppNav at the top
 src/components/app/   /app menu (filtered by can()), the Not allowed view, NoShop (no shop any more), ChooseShop + ShopSwitcher (2+ shops, T-ACC-15)
+src/components/app/page.tsx  `Page`: put every /app page in it. Width and spacing, plus SameShop (same-shop.tsx): refreshes, and blocks the page meanwhile, when the kept header is for another shop than the page
 src/lib/shop/active-shop.ts  T-ACC-15: the active_shop cookie and pickMembership (the cookie only chooses among shops I'm in now); src/lib/shop-actions.ts sets it
 src/components/settings/  Shop settings form (T-ACC-7)
 src/lib/settings-actions.ts  Server Action: save settings + upload the logo to Storage (<shop_id>/logo)

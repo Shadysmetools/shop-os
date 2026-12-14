@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { AppNav } from "@/components/app/app-nav";
 import { Container } from "@/components/app/container";
 import { NoOpenShop } from "@/components/app/no-open-shop";
+import { HeaderShopProvider } from "@/components/app/same-shop";
 import { ShopLogo } from "@/components/app/shop-logo";
 import { ShopSwitcher } from "@/components/app/shop-switcher";
 import { TabBar } from "@/components/app/tab-bar";
@@ -102,7 +103,9 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
         }
       >
         <main className="flex flex-1 flex-col">
-          {membership ? children : <NoOpenShop memberships={memberships} />}
+          <HeaderShopProvider shopId={shop?.id ?? null}>
+            {membership ? children : <NoOpenShop memberships={memberships} />}
+          </HeaderShopProvider>
         </main>
       </Container>
     </>

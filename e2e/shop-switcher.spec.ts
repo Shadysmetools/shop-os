@@ -213,48 +213,47 @@ test("one shop: no switcher, no choosing", async ({ page }) => {
   ).toHaveCount(0);
 });
 
-test("removed from the open shop while using the app: Home asks which shop, never 'No shop yet'", async ({
-  page,
-}) => {
-  const id = crypto.randomUUID().slice(0, 8);
-  const worker = await signUp(`removed-${id}@example.com`, {}, password);
-  const shops: string[] = [];
-  for (const name of ["One", "Two", "Three"]) {
-    const [shop] = rowsOf(
-      await asAdmin("POST", "shops", { name: `${name} ${id}` }),
+for (const link of ["Dashboard", "Low stock"])
+  test(`removed from the open shop, then ${link}: asks which shop, never 'No shop yet'`, async ({
+    page,
+  }) => {
+    const id = crypto.randomUUID().slice(0, 8);
+    const worker = await signUp(`removed-${id}@example.com`, {}, password);
+    const shops: string[] = [];
+    for (const name of ["One", "Two", "Three"]) {
+      const [shop] = rowsOf(
+        await asAdmin("POST", "shops", { name: `${name} ${id}` }),
+      );
+      shops.push(shop.id as string);
+      await asAdmin("POST", "shop_members", {
+        shop_id: shop.id,
+        user_id: worker.user!.id,
+        role: "manager",
+      });
+    }
+    await logIn(page, worker.user!.email!);
+    await page.getByRole("button", { name: new RegExp(`Two ${id}`) }).click();
+    const menu = page.getByRole("navigation", { name: "Main menu" });
+    await menu.getByRole("link", { name: "Products" }).click();
+    await expect(page).toHaveURL(/\/app\/products$/);
+
+    const removed = await asAdmin(
+      "DELETE",
+      `shop_members?shop_id=eq.${shops[1]}&user_id=eq.${worker.user!.id}`,
     );
-    shops.push(shop.id as string);
-    await asAdmin("POST", "shop_members", {
-      shop_id: shop.id,
-      user_id: worker.user!.id,
-      role: "manager",
-    });
-  }
-  await logIn(page, worker.user!.email!);
-  await page.getByRole("button", { name: new RegExp(`Two ${id}`) }).click();
-  const menu = page.getByRole("navigation", { name: "Main menu" });
-  await menu.getByRole("link", { name: "Products" }).click();
-  await expect(page).toHaveURL(/\/app\/products$/);
+    expect(removed.status, JSON.stringify(removed.body)).toBeLessThan(300);
 
-  const removed = await asAdmin(
-    "DELETE",
-    `shop_members?shop_id=eq.${shops[1]}&user_id=eq.${worker.user!.id}`,
-  );
-  expect(removed.status, JSON.stringify(removed.body)).toBeLessThan(300);
-
-  // Links, not page loads: Next keeps the header and fetches only the page.
-  // Another page first: not "Not allowed", my role isn't the problem.
-  await menu.getByRole("link", { name: "Low stock" }).click();
-  await expect(page).toHaveURL(/\/app\/low-stock$/);
-  await expect(
-    page.getByRole("heading", { name: "Choose a shop" }),
-  ).toBeVisible();
-  await menu.getByRole("link", { name: "Dashboard" }).click();
-  await expect(page).toHaveURL(/\/app$/);
-  await expect(
-    page.getByRole("heading", { name: "Choose a shop" }),
-  ).toBeVisible();
-  await expect(page.getByText("No shop yet")).toHaveCount(0);
-  await page.getByRole("button", { name: new RegExp(`Three ${id}`) }).click();
-  await expect(page.getByLabel("Shop", { exact: true })).toHaveValue(shops[2]);
-});
+    // A link, not a page load: Next first fetches only the page. It asks
+    // which shop (not "No shop yet" or "Not allowed"), and the header follows.
+    await menu.getByRole("link", { name: link }).click();
+    await expect(
+      page.getByRole("heading", { name: "Choose a shop" }),
+    ).toBeVisible();
+    await expect(page.getByRole("banner")).toContainText("You're in 2 shops");
+    await expect(menu).toHaveCount(0);
+    await expect(page.getByText("No shop yet")).toHaveCount(0);
+    await page.getByRole("button", { name: new RegExp(`Three ${id}`) }).click();
+    await expect(page.getByLabel("Shop", { exact: true })).toHaveValue(
+      shops[2],
+    );
+  });
