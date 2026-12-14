@@ -51,7 +51,7 @@ src/components/       Our own shared components (e.g. language-switcher.tsx)
 src/i18n/             Languages: config.ts (pickLocale: your cookie, else your shop's language, else ar), request.ts, actions.ts (switch)
 src/lib/              Plain TypeScript logic: repositories, pricing, patterns. Not in pages.
 src/lib/supabase/     Supabase client for server code (publishable key + the user's cookies, RLS applies)
-src/lib/auth.ts       Data Access Layer: getUser, requireUser (use on every /app page; unconfirmed email -> /verify-email), getMyMemberships (all my shops), getMyMembership (the OPEN shop, T-ACC-15: filter every query by its id, RLS alone lets a 2-shop user read both). Both THROW when the database can't answer (never "no shop"): pages show src/app/error.tsx, a form action does `.catch(() => "failed" as const)` and returns generic
+src/lib/auth.ts       Data Access Layer: getUser, requireUser (use on every /app page; unconfirmed email -> /verify-email), getMyMemberships (all my shops), getMyMembership (the OPEN shop, T-ACC-15: filter every query by its id, RLS alone lets a 2-shop user read both). Both THROW when the database can't answer (never "no shop"): pages show src/app/error.tsx, a form action with a message does `.catch(() => "failed" as const)` and returns generic. A page without an open shop shows NoOpenShop (NotAllowed does it for you)
 src/lib/auth-actions.ts  Server Actions: sign up, log in, log out, forgot password, set a new password
 src/lib/permissions.ts  Roles: can(role, action), the one map of who may do what (PRD 01 Roles). DB side: private.has_role
 src/lib/validation/   zod schemas, shared by forms and Server Actions; messages are keys in messages/*.json

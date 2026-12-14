@@ -62,7 +62,8 @@ export const getMyMemberships = cache(async (): Promise<Membership[]> => {
     .eq("user_id", user.id)
     .order("created_at");
   if (error) {
-    console.error("getMyMemberships failed", error.code);
+    // A network failure has no code, only a message.
+    console.error("getMyMemberships failed", error.code || error.message);
     throw new Error("Could not read shop_members");
   }
   return data as unknown as Membership[];

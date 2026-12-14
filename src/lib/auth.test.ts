@@ -52,7 +52,7 @@ const rows = [
 ];
 function membershipsAre(
   data: unknown[] | null,
-  error: { code: string } | null = null,
+  error: { code: string; message?: string } | null = null,
 ) {
   const query = {
     select: () => query,
@@ -135,6 +135,10 @@ describe("the database can't answer", () => {
     await expect(getMyMemberships()).rejects.toThrow();
     await expect(getMyMembership()).rejects.toThrow();
     expect(log).toHaveBeenCalledWith("getMyMemberships failed", "08006");
+    // A network failure has no code, only a message.
+    membershipsAre(null, { code: "", message: "fetch failed" });
+    await expect(getMyMemberships()).rejects.toThrow();
+    expect(log).toHaveBeenCalledWith("getMyMemberships failed", "fetch failed");
     log.mockRestore();
   });
 

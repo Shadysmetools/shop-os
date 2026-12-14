@@ -1,7 +1,14 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useActionState, useRef, useState, type SubmitEvent } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  type SubmitEvent,
+} from "react";
 
 import { FormField } from "@/components/auth/form-field";
 import { Button } from "@/components/ui/button";
@@ -47,7 +54,18 @@ export function SettingsForm({ shop, shopId }: { shop: Shop; shopId: string }) {
   const err = (field: string) =>
     errors[field] ? t(`errors.${errors[field]}`) : undefined;
 
+  // After a save only: show the saved values and forget the picked logo
+  // file (onReset below).
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (state.saved) form.current?.reset();
+  }, [state]);
+
+  // We submit by hand: React empties a <form action> even when the server
+  // answers with an error, and what was typed must stay. (action= is for a
+  // tap before the page is ready.)
   function onSubmit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
     const data = new FormData(event.currentTarget);
     const result = settingsSchema.safeParse(
       Object.fromEntries(
@@ -64,17 +82,19 @@ export function SettingsForm({ shop, shopId }: { shop: Shop; shopId: string }) {
       if (problem) found.logo = problem;
     }
     if (Object.keys(found).length) {
-      event.preventDefault();
       setClientErrors(found);
       return;
     }
     setClientErrors(null);
+    startTransition(() => formAction(data));
   }
 
   return (
     <form
+      ref={form}
       action={formAction}
       onSubmit={onSubmit}
+      onReset={() => setLogoName("")}
       noValidate
       className="flex flex-col gap-4"
     >

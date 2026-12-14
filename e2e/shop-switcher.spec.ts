@@ -148,10 +148,30 @@ test("two shops: choose, switch, and see only the open shop's data", async ({
   await page.getByLabel("Shop name").fill("Renamed in a stale tab");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText(/This page is for another shop/)).toBeVisible();
+  // Refused, but what was typed is still there.
+  await expect(page.getByLabel("Shop name")).toHaveValue(
+    "Renamed in a stale tab",
+  );
   const names = rowsOf(
     await asAdmin("GET", `shops?select=name&id=in.(${shopA},${shopB})`),
   ).map((r) => r.name);
   expect(names.sort()).toEqual([nameA, nameB].sort());
+
+  // The same on the invite form (Alpha's staff page, Beta opened meanwhile).
+  await page.goto("/app/staff");
+  await again.getByLabel("Shop", { exact: true }).selectOption(shopB);
+  await Promise.all([
+    again.waitForResponse((r) => r.request().method() === "POST"),
+    again.getByRole("button", { name: "Open" }).click(),
+  ]);
+  await expect(again.getByLabel("Shop", { exact: true })).toHaveValue(shopB);
+  const invitee = `stale-${id}@example.com`;
+  await page.getByLabel("Email").fill(invitee);
+  await page.getByLabel("Role").first().selectOption("manager");
+  await page.getByRole("button", { name: "Send invite" }).click();
+  await expect(page.getByText(/This page is for another shop/)).toBeVisible();
+  await expect(page.getByLabel("Email")).toHaveValue(invitee);
+  await expect(page.getByLabel("Role").first()).toHaveValue("manager");
 
   // Removed from Beta: the choice no longer counts, and with one shop left
   // there is nothing to choose: Alpha opens, with no switcher. (Beta gets a
@@ -223,6 +243,12 @@ test("removed from the open shop while using the app: Home asks which shop, neve
   expect(removed.status, JSON.stringify(removed.body)).toBeLessThan(300);
 
   // Links, not page loads: Next keeps the header and fetches only the page.
+  // Another page first: not "Not allowed", my role isn't the problem.
+  await menu.getByRole("link", { name: "Low stock" }).click();
+  await expect(page).toHaveURL(/\/app\/low-stock$/);
+  await expect(
+    page.getByRole("heading", { name: "Choose a shop" }),
+  ).toBeVisible();
   await menu.getByRole("link", { name: "Dashboard" }).click();
   await expect(page).toHaveURL(/\/app$/);
   await expect(
