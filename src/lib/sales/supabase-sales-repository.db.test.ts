@@ -591,6 +591,23 @@ describe("sales: at the same moment", () => {
       expect(await onHand(id)).toBe(42); // 4 invoices of 2
       expect(await reserved(id)).toBe(8); // 4 orders open again
     }
+    // Every order of the shop, from all the tests above too: it holds exactly
+    // its lines while it's confirmed, and nothing otherwise.
+    const orders = rowsOf(
+      await asAdmin(
+        "GET",
+        `sales_documents?shop_id=eq.${shopA}&type=eq.order&select=id,status,sales_lines(product_id,qty),stock_reservations(product_id,qty)&stock_reservations.released_at=is.null`,
+      ),
+    );
+    expect(orders.length).toBeGreaterThan(12);
+    const key = (rows: unknown) =>
+      (rows as { product_id: string; qty: number }[])
+        .map((r) => `${r.product_id} ${r.qty}`)
+        .sort();
+    for (const order of orders)
+      expect(key(order.stock_reservations), String(order.status)).toEqual(
+        order.status === "confirmed" ? key(order.sales_lines) : [],
+      );
   });
 
   it("the same step twice: done once", async () => {
