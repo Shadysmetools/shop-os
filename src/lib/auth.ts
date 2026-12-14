@@ -44,7 +44,10 @@ export type Membership = {
 /**
  * Every shop the user belongs to, oldest first, with their role in each,
  * read through RLS with their own session. The shop switcher (T-ACC-15)
- * lists these.
+ * lists these. Throws when the database can't answer: "I couldn't read
+ * your shops" must never look like "you have no shop". Pages then show
+ * src/app/error.tsx; a form action catches it and answers "generic" (try
+ * again), so what was typed stays.
  */
 export const getMyMemberships = cache(async (): Promise<Membership[]> => {
   const user = await getUser();
@@ -53,12 +56,17 @@ export const getMyMemberships = cache(async (): Promise<Membership[]> => {
   if (!user || !isVerified(user)) return [];
 
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("shop_members")
     .select("role, shop:shops!inner(id, name, currency, language, logo_url)")
     .eq("user_id", user.id)
     .order("created_at");
-  return (data as Membership[] | null) ?? [];
+  if (error) {
+    // A network failure has no code, only a message.
+    console.error("getMyMemberships failed", error.code || error.message);
+    throw new Error("Could not read shop_members");
+  }
+  return data as unknown as Membership[];
 });
 
 /**

@@ -50,11 +50,14 @@ const rows = [
   { role: "owner", shop: { id: "shop-a", name: "A" } },
   { role: "cashier", shop: { id: "shop-b", name: "B" } },
 ];
-function membershipsAre(data: unknown[]) {
+function membershipsAre(
+  data: unknown[] | null,
+  error: { code: string; message?: string } | null = null,
+) {
   const query = {
     select: () => query,
     eq: () => query,
-    order: async () => ({ data, error: null }),
+    order: async () => ({ data, error }),
   };
   from.mockReturnValue(query);
 }
@@ -120,5 +123,29 @@ describe("getMyMembership with two shops", () => {
     session.user = verified;
     membershipsAre([rows[0]]);
     expect(await getMyMembership()).toEqual(rows[0]);
+  });
+});
+
+// "I couldn't read your shops" is not "you have no shop".
+describe("the database can't answer", () => {
+  it("throws (and logs the code) instead of saying I have no shop", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    session.user = verified;
+    membershipsAre(null, { code: "08006" });
+    await expect(getMyMemberships()).rejects.toThrow();
+    await expect(getMyMembership()).rejects.toThrow();
+    expect(log).toHaveBeenCalledWith("getMyMemberships failed", "08006");
+    // A network failure has no code, only a message.
+    membershipsAre(null, { code: "", message: "fetch failed" });
+    await expect(getMyMemberships()).rejects.toThrow();
+    expect(log).toHaveBeenCalledWith("getMyMemberships failed", "fetch failed");
+    log.mockRestore();
+  });
+
+  it("really no shop: still an empty list", async () => {
+    session.user = verified;
+    membershipsAre([]);
+    expect(await getMyMemberships()).toEqual([]);
+    expect(await getMyMembership()).toBeNull();
   });
 });

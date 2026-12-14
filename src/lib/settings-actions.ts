@@ -23,7 +23,9 @@ export async function saveSettingsAction(
   _prev: SettingsFormState,
   formData: FormData,
 ): Promise<SettingsFormState> {
-  const membership = await getMyMembership();
+  const membership = await getMyMembership().catch(() => "failed" as const);
+  // My shops can't be read (an outage): say "try again", keep the form.
+  if (membership === "failed") return { formError: "generic" };
   if (!membership || !can(membership.role, "settings.manage")) {
     return { formError: "notAllowed" };
   }

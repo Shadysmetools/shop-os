@@ -47,7 +47,9 @@ type Read =
     };
 
 async function readFile(formData: FormData): Promise<Read> {
-  const membership = await getMyMembership();
+  const membership = await getMyMembership().catch(() => "failed" as const);
+  // My shops can't be read (an outage): say "try again", keep the form.
+  if (membership === "failed") return { formError: "generic" };
   if (!membership || !can(membership.role, "products.manage"))
     return { formError: "notAllowed" };
   if (formIsForAnotherShop(formData, membership.shop.id))

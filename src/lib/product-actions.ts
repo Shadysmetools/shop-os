@@ -29,7 +29,9 @@ export async function saveProductAction(
   _prev: ProductFormState,
   formData: FormData,
 ): Promise<ProductFormState> {
-  const membership = await getMyMembership();
+  const membership = await getMyMembership().catch(() => "failed" as const);
+  // My shops can't be read (an outage): say "try again", keep the form.
+  if (membership === "failed") return { formError: "generic" };
   if (!membership || !can(membership.role, "products.manage")) {
     return { formError: "notAllowed" };
   }
@@ -92,7 +94,9 @@ export async function addCategoryAction(
   _prev: CategoryFormState,
   formData: FormData,
 ): Promise<CategoryFormState> {
-  const membership = await getMyMembership();
+  const membership = await getMyMembership().catch(() => "failed" as const);
+  // My shops can't be read (an outage): say "try again", keep the form.
+  if (membership === "failed") return { formError: "generic" };
   if (!membership || !can(membership.role, "products.manage")) {
     return { formError: "notAllowed" };
   }

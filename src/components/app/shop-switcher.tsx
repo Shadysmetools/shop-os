@@ -20,7 +20,11 @@ export async function ShopSwitcher({
       <label htmlFor="shop-switcher" className="sr-only">
         {t("label")}
       </label>
+      {/* key: a new picker when the open shop changes. React applies
+          defaultValue only once, so the old one could keep naming another
+          shop than the open one. */}
       <select
+        key={currentId}
         id="shop-switcher"
         name="shopId"
         defaultValue={currentId}
