@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { NotAllowed } from "@/components/app/not-allowed";
 import { Page } from "@/components/app/page";
@@ -38,6 +39,15 @@ export default async function ContactsPage({
   const { items, total } = await new SupabaseContactRepository(
     await createClient(),
   ).search(membership.shop.id, { type, page, pageSize: CONTACT_PAGE_SIZE });
+
+  // An old link past the end: go to the last page.
+  if (items.length === 0 && total > 0) {
+    const query = new URLSearchParams();
+    if (type) query.set("type", type);
+    const last = Math.ceil(total / CONTACT_PAGE_SIZE);
+    if (last > 1) query.set("page", String(last));
+    redirect(query.size ? `/app/contacts?${query}` : "/app/contacts");
+  }
 
   // Nobody yet: one clear step, no tabs.
   if (total === 0 && type === null)
@@ -97,7 +107,7 @@ export default async function ContactsPage({
             // The whole row opens the contact.
             <li
               key={contact.id}
-              className="relative flex items-center justify-between gap-3 px-4 py-3 focus-within:bg-primary-soft hover:bg-primary-soft"
+              className="relative flex items-center justify-between gap-3 px-4 py-3 focus-within:bg-primary-soft focus-within:ring-3 focus-within:ring-ring/50 hover:bg-primary-soft"
             >
               <div className="min-w-0">
                 <Link

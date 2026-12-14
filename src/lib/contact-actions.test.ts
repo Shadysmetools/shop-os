@@ -10,7 +10,10 @@ const redirect = vi.hoisted(() =>
 );
 vi.mock("@/lib/auth", () => ({ getMyMembership: membership.current }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }));
-vi.mock("@/lib/contacts/contact-form", () => ({ saveContact }));
+vi.mock("@/lib/contacts/contact-form", async (original) => ({
+  ...(await original<object>()),
+  saveContact,
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect }));
 
@@ -46,15 +49,17 @@ describe("saveContactAction", () => {
   });
 
   it("no open shop, another shop's page, or an outage: nothing is saved", async () => {
-    expect(await saveContactAction({}, form({ shopId: "shop-b" }))).toEqual({
+    expect(
+      await saveContactAction({}, form({ shopId: "shop-b" })),
+    ).toMatchObject({
       formError: "shopChanged",
     });
     membership.current.mockResolvedValueOnce(null);
-    expect(await saveContactAction({}, form())).toEqual({
+    expect(await saveContactAction({}, form())).toMatchObject({
       formError: "notAllowed",
     });
     membership.current.mockRejectedValueOnce(new Error("down"));
-    expect(await saveContactAction({}, form())).toEqual({
+    expect(await saveContactAction({}, form())).toMatchObject({
       formError: "generic",
     });
     expect(saveContact).not.toHaveBeenCalled();
@@ -65,22 +70,41 @@ describe("saveContactAction", () => {
       ok: false,
       errors: { phone: "phoneTaken" },
     });
-    expect(await saveContactAction({}, form())).toEqual({
+    expect(await saveContactAction({}, form())).toMatchObject({
       errors: { phone: "phoneTaken" },
     });
     saveContact.mockResolvedValueOnce({
       ok: false,
       errors: { form: "notAllowed" },
     });
-    expect(await saveContactAction({}, form())).toEqual({
+    expect(await saveContactAction({}, form())).toMatchObject({
       formError: "notAllowed",
+    });
+  });
+
+  // T-ACC-17: before the page is ready, only the server can put back what was
+  // typed.
+  it("every error answers with what was typed", async () => {
+    saveContact.mockResolvedValueOnce({
+      ok: false,
+      errors: { phone: "phoneTaken" },
+    });
+    const typed = form({ name: "Mona", phone: "0100", "before.name": "M" });
+    expect(await saveContactAction({}, typed)).toEqual({
+      errors: { phone: "phoneTaken" },
+      values: { name: "Mona", phone: "0100", "before.name": "M" },
+    });
+    membership.current.mockRejectedValueOnce(new Error("down"));
+    expect(await saveContactAction({}, typed)).toMatchObject({
+      formError: "generic",
+      values: { name: "Mona" },
     });
   });
 
   it("an unexpected error is logged and says 'try again'", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     saveContact.mockRejectedValueOnce(new Error("down"));
-    expect(await saveContactAction({}, form())).toEqual({
+    expect(await saveContactAction({}, form())).toMatchObject({
       formError: "generic",
     });
     expect(log).toHaveBeenCalled();

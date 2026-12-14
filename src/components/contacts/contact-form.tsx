@@ -19,7 +19,7 @@ import {
   saveContactAction,
   type ContactFormState,
 } from "@/lib/contact-actions";
-import { readContactForm } from "@/lib/contacts/contact-form";
+import { contactFields, readContactForm } from "@/lib/contacts/contact-form";
 import {
   contactTypes,
   type Contact,
@@ -59,6 +59,25 @@ export function ContactForm({
   const err = (field: string) =>
     errors[field] ? t(`errors.${errors[field]}`) : undefined;
 
+  // What the contact has now, as the boxes show it. Each goes along hidden as
+  // "before.<field>", so only what I changed is saved.
+  const current: Record<string, string> = {
+    name: contact?.name ?? "",
+    phone: contact ? displayPhone(contact.phone) : "",
+    type: contact?.type ?? initialType,
+    email: contact?.email ?? "",
+    address: contact?.address ?? "",
+    taxId: contact?.taxId ?? "",
+    creditLimit:
+      contact && contact.creditLimit !== null
+        ? toMoneyInput(contact.creditLimit, decimals)
+        : "",
+  };
+  // After an error, what was typed comes first (a tap before the page is
+  // ready reloads it, T-ACC-17).
+  const initial = (field: string) => state.values?.[field] ?? current[field];
+  const inDetails = ["email", "address", "taxId", "creditLimit"];
+
   // Move to the first wrong field; open "More details" if it's in there.
   const form = useRef<HTMLFormElement>(null);
   const details = useRef<HTMLDetailsElement>(null);
@@ -97,13 +116,22 @@ export function ContactForm({
           another tab, saving here is refused. */}
       <input type="hidden" name="shopId" value={shopId} />
       {contact && <input type="hidden" name="id" value={contact.id} />}
+      {contact &&
+        contactFields.map((field) => (
+          <input
+            key={field}
+            type="hidden"
+            name={`before.${field}`}
+            value={state.values?.[`before.${field}`] ?? current[field]}
+          />
+        ))}
 
       <FormField
         name="name"
         label={t("form.name")}
         autoComplete="off"
         maxLength={200}
-        defaultValue={contact?.name}
+        defaultValue={initial("name")}
         error={err("name")}
       />
       <FormField
@@ -113,7 +141,7 @@ export function ContactForm({
         dir="ltr"
         autoComplete="off"
         maxLength={40}
-        defaultValue={contact && displayPhone(contact.phone)}
+        defaultValue={initial("phone")}
         error={err("phone")}
       />
       <div className="flex flex-col gap-1.5">
@@ -121,7 +149,7 @@ export function ContactForm({
         <select
           id="type"
           name="type"
-          defaultValue={contact?.type ?? initialType}
+          defaultValue={initial("type")}
           aria-invalid={errors.type ? true : undefined}
           aria-describedby={errors.type ? "type-error" : undefined}
           className="h-11 rounded-lg border border-input bg-transparent px-2.5 text-sm"
@@ -141,7 +169,9 @@ export function ContactForm({
 
       <details
         ref={details}
-        open={Boolean(contact)}
+        open={
+          Boolean(contact) || inDetails.some((field) => state.values?.[field])
+        }
         className="group rounded-lg border"
       >
         <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-2 px-4 font-medium">
@@ -162,7 +192,7 @@ export function ContactForm({
             dir="ltr"
             autoComplete="off"
             maxLength={254}
-            defaultValue={contact?.email ?? ""}
+            defaultValue={initial("email")}
             error={err("email")}
           />
           <FormField
@@ -170,7 +200,7 @@ export function ContactForm({
             label={t("form.address")}
             autoComplete="off"
             maxLength={200}
-            defaultValue={contact?.address ?? ""}
+            defaultValue={initial("address")}
             error={err("address")}
           />
           <FormField
@@ -179,7 +209,7 @@ export function ContactForm({
             dir="ltr"
             autoComplete="off"
             maxLength={50}
-            defaultValue={contact?.taxId ?? ""}
+            defaultValue={initial("taxId")}
             error={err("taxId")}
           />
           {canSetLimit && (
@@ -189,11 +219,7 @@ export function ContactForm({
               dir="ltr"
               inputMode="decimal"
               autoComplete="off"
-              defaultValue={
-                contact && contact.creditLimit !== null
-                  ? toMoneyInput(contact.creditLimit, decimals)
-                  : ""
-              }
+              defaultValue={initial("creditLimit")}
               error={err("creditLimit")}
               hint={t("form.creditLimitHint")}
             />
@@ -215,7 +241,13 @@ export function ContactForm({
           {t("form.save")}
         </Button>
         <Link
-          href={contact ? `/app/contacts/${contact.id}` : "/app/contacts"}
+          href={
+            contact
+              ? `/app/contacts/${contact.id}`
+              : initialType === "supplier"
+                ? "/app/contacts?type=supplier"
+                : "/app/contacts"
+          }
           className={buttonVariants({
             variant: "outline",
             className: "h-12 md:h-10",

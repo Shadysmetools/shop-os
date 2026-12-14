@@ -123,6 +123,36 @@ describe("saveContact: edit", () => {
     });
   });
 
+  // An edit page left open must not undo what someone else saved meanwhile.
+  it("only what I changed is saved", async () => {
+    const { repo, contact } = await saved(basic);
+    await repo.update(shop, contact.id, {
+      creditLimit: 500000,
+      address: "Giza",
+    });
+    const opened = {
+      ...basic,
+      email: "",
+      address: "",
+      taxId: "",
+      creditLimit: "",
+    };
+    const before = Object.fromEntries(
+      Object.entries(opened).map(([key, value]) => [`before.${key}`, value]),
+    );
+    const result = await saveContact(
+      repo,
+      shop,
+      form({ ...opened, ...before, name: "Fixed name" }),
+      2,
+      contact.id,
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      contact: { name: "Fixed name", address: "Giza", creditLimit: 500000 },
+    });
+  });
+
   it("a cashier's form has no credit limit: it stays as it was", async () => {
     const { repo, contact } = await saved(everything);
     const result = await saveContact(repo, shop, form(basic), 2, contact.id);

@@ -153,12 +153,14 @@ test("the owner adds a supplier with every detail, finds it under Suppliers, edi
       shop_id: shopId,
       name: "Customer One",
       type: "customer",
+      created_at: "2026-01-01T10:00:00Z", // the list is newest first
       phone: `+2${newMobile()}`,
     },
     {
       shop_id: shopId,
       name: "Both Two",
       type: "both",
+      created_at: "2026-01-02T10:00:00Z",
       phone: `+2${newMobile()}`,
     },
   ]);
@@ -273,5 +275,50 @@ test("Save works before the page is ready", async ({ browser }) => {
   await expect(
     page.getByRole("heading", { name: "Customer Early" }),
   ).toBeVisible();
+  const [early] = await contactsOf(shopId);
+
+  // Refused: what I typed is still there, "More details" too.
+  await page.goto("/app/contacts/new");
+  await page.getByLabel("Name").fill("Customer Again");
+  await page
+    .getByLabel("Phone")
+    .fill((early.phone as string).replace("+2", ""));
+  await page.getByText("More details").click();
+  await page.getByLabel("Email").fill("not-an-email");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("This email isn't right")).toBeVisible();
+  await expect(page.getByLabel("Name")).toHaveValue("Customer Again");
+  await page.getByLabel("Email").fill("");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(
+    page.getByText("Phone already used by another contact"),
+  ).toBeVisible();
+  await expect(page.getByLabel("Name")).toHaveValue("Customer Again");
   expect(await contactsOf(shopId)).toHaveLength(1);
+
+  // Edit, refused, then saved: only my change is sent.
+  await page.goto(`/app/contacts/${early.id}/edit`);
+  await page.getByLabel("Name").fill("");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Enter a name")).toBeVisible();
+  await asAdmin("PATCH", `contacts?id=eq.${early.id}`, { address: "Giza" });
+  await page.getByLabel("Name").fill("Customer Late");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Customer Late" }),
+  ).toBeVisible();
+  await expect(page.getByText("Giza")).toBeVisible();
+});
+
+test("an old link past the last page opens the last page", async ({
+  browser,
+}) => {
+  const { shopId, owner } = await makeShop();
+  await addContacts([
+    { shop_id: shopId, name: "Customer Only", phone: `+2${newMobile()}` },
+  ]);
+  const page = await logIn(browser, owner, "en");
+  await page.goto("/app/contacts?type=customer&page=9");
+  await expect(page).toHaveURL(/\/app\/contacts\?type=customer$/);
+  await expect(visibleNames(page)).toHaveText(["Customer Only"]);
 });

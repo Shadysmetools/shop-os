@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { getMyMembership } from "@/lib/auth";
-import { saveContact } from "@/lib/contacts/contact-form";
+import { saveContact, typedValues } from "@/lib/contacts/contact-form";
 import { SupabaseContactRepository } from "@/lib/contacts/supabase-contact-repository";
 import { can } from "@/lib/permissions";
 import { moneyDecimals } from "@/lib/pricing";
@@ -19,20 +19,22 @@ import { createClient } from "@/lib/supabase/server";
 export type ContactFormState = {
   errors?: Record<string, string>; // field -> key
   formError?: string;
+  values?: Record<string, string>; // what was typed (T-ACC-17)
 };
 
 export async function saveContactAction(
   _prev: ContactFormState,
   formData: FormData,
 ): Promise<ContactFormState> {
+  const values = typedValues(formData);
   const membership = await getMyMembership().catch(() => "failed" as const);
   // My shops can't be read (an outage): say "try again", keep the form.
-  if (membership === "failed") return { formError: "generic" };
+  if (membership === "failed") return { formError: "generic", values };
   if (!membership || !can(membership.role, "contacts.manage"))
-    return { formError: "notAllowed" };
+    return { formError: "notAllowed", values };
   // T-ACC-15: the page was opened for another shop (switched in another tab).
   if (formIsForAnotherShop(formData, membership.shop.id))
-    return { formError: "shopChanged" };
+    return { formError: "shopChanged", values };
   // Editing sends the contact's id in a hidden field; adding sends none.
   const id = String(formData.get("id") ?? "") || undefined;
 
@@ -47,11 +49,11 @@ export async function saveContactAction(
     );
   } catch (error) {
     console.error("saveContactAction failed", error);
-    return { formError: "generic" };
+    return { formError: "generic", values };
   }
   if (!result.ok) {
     const { form, ...errors } = result.errors;
-    return form ? { formError: form } : { errors };
+    return form ? { formError: form, values } : { errors, values };
   }
 
   revalidatePath("/app/contacts");
