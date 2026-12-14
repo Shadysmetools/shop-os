@@ -44,7 +44,8 @@ export type ContactBalance = {
 /** Expected problems, returned (not thrown) so callers must handle them. */
 export type LedgerError =
   | "notFound" // no such contact in this shop
-  | "invalidAmount"; // not whole piastres, or more than maxOpening
+  | "invalidAmount" // not whole piastres, or more than maxOpening
+  | "openingChanged"; // someone else changed it since you looked
 export type LedgerResult = { ok: true } | { ok: false; error: LedgerError };
 
 /** 10 billion EGP. Same limit as the database. */
@@ -65,11 +66,14 @@ export interface ContactLedgerRepository {
   ): Promise<LedgerEntry[]>;
   /**
    * Say what was owed before Shop OS. Again later = fix it: a new line with
-   * the difference. Only owners and managers (contacts.openingBalance).
+   * the difference. `seen` is the opening balance you were looking at
+   * (null = never set): if someone changed it meanwhile, nothing is saved.
+   * Only owners and managers (contacts.openingBalance).
    */
   setOpening(
     shopId: string,
     contactId: string,
     amount: number,
+    seen: number | null,
   ): Promise<LedgerResult>;
 }

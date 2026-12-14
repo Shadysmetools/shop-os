@@ -87,18 +87,22 @@ export class SupabaseContactLedgerRepository implements ContactLedgerRepository 
     shopId: string,
     contactId: string,
     amount: number,
+    seen: number | null,
   ): Promise<LedgerResult> {
     if (!isLedgerAmount(amount)) return { ok: false, error: "invalidAmount" };
     const { error } = await this.supabase.rpc("set_contact_opening_balance", {
       p_shop_id: shopId,
       p_contact_id: contactId,
       p_amount: amount,
+      p_seen: seen,
     });
     if (!error) return { ok: true };
     if (error.message === "contact_not_found")
       return { ok: false, error: "notFound" };
     if (error.message === "contact_amount_invalid")
       return { ok: false, error: "invalidAmount" };
+    if (error.message === "contact_opening_changed")
+      return { ok: false, error: "openingChanged" };
     // Anything else (a cashier: 42501) is not expected here.
     throw error;
   }

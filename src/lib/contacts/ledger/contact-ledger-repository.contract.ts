@@ -56,10 +56,10 @@ export function contactLedgerContract(
       const { repo, shopId, newContact } = setup();
       const customer = await newContact();
       const supplier = await newContact();
-      expect(await repo.setOpening(shopId, customer, 320000)).toEqual({
+      expect(await repo.setOpening(shopId, customer, 320000, null)).toEqual({
         ok: true,
       });
-      await repo.setOpening(shopId, supplier, -150000);
+      await repo.setOpening(shopId, supplier, -150000, null);
       expect(await repo.balance(shopId, customer)).toEqual({
         balance: 320000,
         opening: 320000,
@@ -73,9 +73,9 @@ export function contactLedgerContract(
     it("a wrong opening balance is fixed with a new line, the old one stays", async () => {
       const { repo, shopId, newContact, addEntry } = setup();
       const id = await newContact();
-      await repo.setOpening(shopId, id, 3200000); // one 0 too many
+      await repo.setOpening(shopId, id, 3200000, null); // one 0 too many
       await addEntry(id, "payment", -50000);
-      await repo.setOpening(shopId, id, 320000);
+      await repo.setOpening(shopId, id, 320000, 3200000);
       expect(await repo.balance(shopId, id)).toEqual({
         balance: 270000,
         opening: 320000,
@@ -89,9 +89,25 @@ export function contactLedgerContract(
     it("the same opening balance twice (a double tap) adds one line", async () => {
       const { repo, shopId, newContact } = setup();
       const id = await newContact();
-      await repo.setOpening(shopId, id, 1000);
-      expect(await repo.setOpening(shopId, id, 1000)).toEqual({ ok: true });
+      await repo.setOpening(shopId, id, 1000, null);
+      expect(await repo.setOpening(shopId, id, 1000, null)).toEqual({
+        ok: true,
+      });
       expect(await repo.statement(shopId, id)).toHaveLength(1);
+    });
+
+    it("an old page can't undo someone else's fix", async () => {
+      const { repo, shopId, newContact } = setup();
+      const id = await newContact();
+      await repo.setOpening(shopId, id, 3200000, null);
+      await repo.setOpening(shopId, id, 320000, 3200000); // the fix
+      // A page opened before the fix, and one before anything was set.
+      for (const seen of [3200000, null])
+        expect(await repo.setOpening(shopId, id, 3200000, seen)).toEqual({
+          ok: false,
+          error: "openingChanged",
+        });
+      expect((await repo.balance(shopId, id)).opening).toBe(320000);
     });
 
     it("refuses half a piastre and absurd amounts", async () => {
@@ -99,7 +115,7 @@ export function contactLedgerContract(
       const id = await newContact();
       for (const amount of [0.5, Number.NaN, 1e12 + 1, -1e12 - 1])
         expect(
-          await repo.setOpening(shopId, id, amount),
+          await repo.setOpening(shopId, id, amount, null),
           String(amount),
         ).toEqual({ ok: false, error: "invalidAmount" });
       expect(await repo.statement(shopId, id)).toEqual([]);
@@ -108,7 +124,7 @@ export function contactLedgerContract(
     it("another shop's contact: not found, owes nothing, no statement", async () => {
       const { repo, shopId, otherShopContactId } = setup();
       for (const id of [otherShopContactId, crypto.randomUUID()]) {
-        expect(await repo.setOpening(shopId, id, 1000)).toEqual({
+        expect(await repo.setOpening(shopId, id, 1000, null)).toEqual({
           ok: false,
           error: "notFound",
         });
@@ -121,7 +137,7 @@ export function contactLedgerContract(
       const { repo, shopId, newContact, otherShopContactId } = setup();
       const a = await newContact();
       const b = await newContact();
-      await repo.setOpening(shopId, a, 700);
+      await repo.setOpening(shopId, a, 700, null);
       const got = await repo.balances(shopId, [a, b, otherShopContactId]);
       expect(got.get(a)).toBe(700);
       expect(got.get(b) ?? 0).toBe(0);

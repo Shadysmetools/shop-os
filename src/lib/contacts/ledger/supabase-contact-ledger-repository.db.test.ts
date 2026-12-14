@@ -61,6 +61,7 @@ const open = (user: TestUser | null, shopId: string, id: string, n = 1000) =>
     p_shop_id: shopId,
     p_contact_id: id,
     p_amount: n,
+    p_seen: null,
   });
 
 beforeAll(async () => {
@@ -186,7 +187,7 @@ describe("contact_ledger: who may do what", () => {
     });
   });
 
-  it("two people set it at the same moment: one of their answers, not the sum", async () => {
+  it("two people set it at the same moment: the first one wins, never the sum", async () => {
     const id = await newContact(shopA);
     await Promise.all(
       [1000, 2000, 1000, 2000].map((n, i) =>

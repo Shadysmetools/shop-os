@@ -68,14 +68,16 @@ export class FakeContactLedgerRepository implements ContactLedgerRepository {
     shopId: string,
     contactId: string,
     amount: number,
+    seen: number | null,
   ): Promise<LedgerResult> {
     if (!isLedgerAmount(amount)) return { ok: false, error: "invalidAmount" };
     if (!this.entriesOf(shopId, contactId))
       return { ok: false, error: "notFound" };
     const { opening } = await this.balance(shopId, contactId);
     const difference = amount - (opening ?? 0);
-    if (difference !== 0)
-      this.addEntry(shopId, contactId, "opening", difference);
+    if (difference === 0) return { ok: true };
+    if (opening !== seen) return { ok: false, error: "openingChanged" };
+    this.addEntry(shopId, contactId, "opening", difference);
     return { ok: true };
   }
 

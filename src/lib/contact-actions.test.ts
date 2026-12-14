@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const membership = vi.hoisted(() => ({ current: vi.fn() }));
 const requireUser = vi.hoisted(() => vi.fn());
 const saveContact = vi.hoisted(() => vi.fn());
+const saveOpening = vi.hoisted(() => vi.fn());
 const redirect = vi.hoisted(() =>
   vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
@@ -18,10 +19,12 @@ vi.mock("@/lib/contacts/contact-form", async (original) => ({
   ...(await original<object>()),
   saveContact,
 }));
+vi.mock("@/lib/contacts/ledger/opening-form", () => ({ saveOpening }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect }));
 
-const { saveContactAction } = await import("./contact-actions");
+const { saveContactAction, saveOpeningBalanceAction } =
+  await import("./contact-actions");
 
 const form = (fields: Record<string, string> = {}) => {
   const data = new FormData();
@@ -121,5 +124,61 @@ describe("saveContactAction", () => {
       formError: "generic",
     });
     expect(log).toHaveBeenCalled();
+  });
+});
+
+// T-CON-4.
+describe("saveOpeningBalanceAction", () => {
+  const id = "0b9c2f7e-8a51-4c8e-9d0f-1d2c3b4a5e6f";
+  const typed = { direction: "weOwe", amount: "10", before: "" };
+  const save = (fields: Record<string, string> = {}) =>
+    saveOpeningBalanceAction({}, form({ id, ...typed, ...fields }));
+  const as = (role: string) =>
+    membership.current.mockResolvedValue({
+      role,
+      shop: { id: "shop-a", currency: "KWD" },
+    });
+
+  it("a manager saves in the open shop, then sees the contact", async () => {
+    as("manager");
+    saveOpening.mockResolvedValue({ ok: true });
+    await expect(save({ shopId: "shop-a" })).rejects.toThrow("NEXT_REDIRECT");
+    expect(saveOpening).toHaveBeenCalledWith(
+      expect.anything(),
+      "shop-a",
+      id,
+      expect.any(FormData),
+      3,
+    );
+    expect(redirect).toHaveBeenCalledWith(`/app/contacts/${id}`);
+  });
+
+  it("a cashier, another shop's page or a made-up id: nothing is saved", async () => {
+    expect(await save()).toEqual({ formError: "notAllowed", values: typed });
+    as("owner");
+    expect(await save({ shopId: "shop-b" })).toEqual({
+      formError: "shopChanged",
+      values: typed,
+    });
+    expect(await save({ id: "1" })).toEqual({
+      formError: "notFound",
+      values: typed,
+    });
+    expect(saveOpening).not.toHaveBeenCalled();
+  });
+
+  it("refused, or the database is down: what was typed comes back", async () => {
+    as("owner");
+    saveOpening.mockResolvedValueOnce({
+      ok: false,
+      errors: { amount: "openingInvalid" },
+    });
+    expect(await save()).toEqual({
+      errors: { amount: "openingInvalid" },
+      values: typed,
+    });
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    saveOpening.mockRejectedValueOnce(new Error("down"));
+    expect(await save()).toEqual({ formError: "generic", values: typed });
   });
 });
