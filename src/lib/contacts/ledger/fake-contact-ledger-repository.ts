@@ -1,0 +1,88 @@
+import {
+  isLedgerAmount,
+  type ContactLedgerRepository,
+  type LedgerEntry,
+  type LedgerEntryType,
+  type LedgerResult,
+} from "./contact-ledger-repository";
+
+// T-CON-4: an in-memory ContactLedgerRepository for unit tests. Acts as an
+// owner (no roles). Tests add contacts and the entries of later tickets with
+// newContact() and addEntry().
+export class FakeContactLedgerRepository implements ContactLedgerRepository {
+  // contact id -> its shop and its lines, newest first.
+  private contacts = new Map<
+    string,
+    { shopId: string; entries: LedgerEntry[] }
+  >();
+
+  newContact(shopId: string): string {
+    const id = crypto.randomUUID();
+    this.contacts.set(id, { shopId, entries: [] });
+    return id;
+  }
+
+  addEntry(
+    shopId: string,
+    contactId: string,
+    type: LedgerEntryType,
+    amount: number,
+  ) {
+    this.entriesOf(shopId, contactId)?.unshift({
+      id: crypto.randomUUID(),
+      type,
+      amount,
+      createdAt: new Date().toISOString(),
+      userName: "Owner",
+      userEmail: "owner@example.com",
+      userDeleted: false,
+    });
+  }
+
+  async balance(shopId: string, contactId: string) {
+    const entries = this.entriesOf(shopId, contactId) ?? [];
+    const openings = entries.filter((e) => e.type === "opening");
+    return {
+      balance: sum(entries),
+      opening: openings.length ? sum(openings) : null,
+    };
+  }
+
+  async balances(shopId: string, contactIds: string[]) {
+    return new Map(
+      contactIds.flatMap((id) => {
+        const entries = this.entriesOf(shopId, id);
+        return entries?.length ? [[id, sum(entries)] as const] : [];
+      }),
+    );
+  }
+
+  async statement(shopId: string, contactId: string, limit = 50) {
+    return structuredClone(
+      (this.entriesOf(shopId, contactId) ?? []).slice(0, limit),
+    );
+  }
+
+  async setOpening(
+    shopId: string,
+    contactId: string,
+    amount: number,
+  ): Promise<LedgerResult> {
+    if (!isLedgerAmount(amount)) return { ok: false, error: "invalidAmount" };
+    if (!this.entriesOf(shopId, contactId))
+      return { ok: false, error: "notFound" };
+    const { opening } = await this.balance(shopId, contactId);
+    const difference = amount - (opening ?? 0);
+    if (difference !== 0)
+      this.addEntry(shopId, contactId, "opening", difference);
+    return { ok: true };
+  }
+
+  private entriesOf(shopId: string, contactId: string) {
+    const contact = this.contacts.get(contactId);
+    return contact?.shopId === shopId ? contact.entries : undefined;
+  }
+}
+
+const sum = (entries: LedgerEntry[]) =>
+  entries.reduce((total, entry) => total + entry.amount, 0);

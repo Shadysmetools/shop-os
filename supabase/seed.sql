@@ -129,3 +129,14 @@ values
    '+20220000012', null, null),
   ('5b000000-0000-4000-8000-00000000000b', 'supplier', 'Nile Cosmetics',
    '+201000000013', 'Giza, Dokki', null);
+
+-- Their opening balances (T-CON-4): plus = they owe the shop, minus = the
+-- shop owes them.
+insert into public.contact_ledger (shop_id, contact_id, amount, entry_type, created_by)
+select c.shop_id, c.id, v.amount, 'opening', v.created_by::uuid
+from (values
+  ('+201000000011', 320000, 'a0000000-0000-4000-8000-000000000001'),
+  ('+20220000012', -150000, 'a0000000-0000-4000-8000-000000000001'),
+  ('+201000000013', -90000, 'b0000000-0000-4000-8000-000000000002')
+) as v (phone, amount, created_by)
+join public.contacts c on c.phone = v.phone;

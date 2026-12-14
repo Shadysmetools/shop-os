@@ -43,6 +43,7 @@ This is the most important security milestone. If it is wrong, every later featu
 | See all sales | Yes | Yes | Own only (D4) |
 | See, add and edit customers and suppliers | Yes | Yes | Yes |
 | Set a customer's credit limit | Yes | Yes | No |
+| Set a contact's opening balance | Yes | Yes | No |
 | Approve discount over 20% | Yes | No | No (D1) |
 
 **In the code (T-ACC-5):** one map in `src/lib/permissions.ts`, read with `can(role, action)` by the UI and the server. `src/lib/permissions.test.ts` checks it against this table, row by row. The database enforces the same rules with `private.has_role(shop_id, roles)` in RLS policies.
@@ -58,6 +59,7 @@ This is the most important security milestone. If it is wrong, every later featu
 | `sales.viewAll` (see all sales; a cashier sees own only, D4) | Yes | Yes | No |
 | `contacts.manage` (see, add, edit contacts) | Yes | Yes | Yes |
 | `contacts.creditLimit` | Yes | Yes | No |
+| `contacts.openingBalance` | Yes | Yes | No |
 | `discounts.approveOver20` (D1) | Yes | No | No |
 
 A shop always keeps at least one owner (ACC-4): the database refuses to demote or remove the last owner.

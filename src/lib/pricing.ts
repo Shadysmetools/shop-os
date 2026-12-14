@@ -56,3 +56,17 @@ export function marginPercent(cost: number, price: number): number | null {
 export function isBelowCost(cost: number, price: number): boolean {
   return price < cost;
 }
+
+/**
+ * CON-6: how far a sale on credit would take a customer over their limit;
+ * 0 = fine. The balance is what they owe now (below 0: we owe them). No
+ * limit set (null) is always fine; a limit of 0 means no credit at all.
+ */
+export function overCreditLimitBy(
+  balance: number,
+  saleOnCredit: number,
+  limit: number | null,
+): number {
+  if (limit === null) return 0;
+  return Math.max(0, balance + saleOnCredit - limit);
+}
