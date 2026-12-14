@@ -1,5 +1,7 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 
+import { containsPattern } from "@/lib/products/normalize-search";
+
 import type {
   Contact,
   ContactChanges,
@@ -11,6 +13,7 @@ import type {
   ContactSearch,
   ContactType,
 } from "./contact-repository";
+import { contactSearchTerm } from "./contact-search";
 import { normalizePhone } from "./normalize-phone";
 
 // T-CON-1: the real ContactRepository, and the ONLY code that queries the
@@ -122,11 +125,23 @@ export class SupabaseContactRepository implements ContactRepository {
 
   // The search's filters, shared by the page query and the count query.
   private matching(shopId: string, search: ContactSearch, head: boolean) {
-    const query = this.supabase
-      .from("contacts")
-      .select(head ? "id" : (columns as string), { count: "exact", head })
-      .eq("shop_id", shopId)
-      .eq("is_active", true);
+    const term = contactSearchTerm(search.query ?? "");
+    const fields = head ? "id" : (columns as string);
+    const counted = { count: "exact", head } as const;
+    const query = term
+      ? // A database function, so the search can use its index under RLS.
+        this.supabase
+          .rpc(
+            "search_contacts",
+            { p_shop_id: shopId, p_pattern: containsPattern(term) },
+            counted,
+          )
+          .select(fields)
+      : this.supabase
+          .from("contacts")
+          .select(fields, counted)
+          .eq("shop_id", shopId)
+          .eq("is_active", true);
     return search.type ? query.in("type", [search.type, "both"]) : query;
   }
 

@@ -43,6 +43,7 @@ export type ContactResult =
 export type ContactSearch = {
   // A contact that is both shows under customers AND suppliers; null = all.
   type: "customer" | "supplier" | null;
+  query?: string; // part of a name or phone, as typed; empty = everyone
   page: number;
   pageSize: number;
 };
@@ -59,7 +60,8 @@ export interface ContactRepository {
     shopId: string,
     options?: { includeArchived?: boolean },
   ): Promise<Contact[]>;
-  /** Active contacts of one tab, newest first, one page at a time. */
+  /** Active contacts of one tab (T-CON-3: that match the query), newest
+   * first, one page at a time. */
   search(shopId: string, search: ContactSearch): Promise<ContactPage>;
   /** One contact of the shop (archived too), or null. */
   get(shopId: string, id: string): Promise<Contact | null>;

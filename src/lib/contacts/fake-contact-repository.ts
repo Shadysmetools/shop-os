@@ -6,6 +6,7 @@ import type {
   ContactResult,
   ContactSearch,
 } from "./contact-repository";
+import { contactSearchTerm, contactSearchText } from "./contact-search";
 import { normalizePhone } from "./normalize-phone";
 
 // T-CON-1: an in-memory ContactRepository for unit tests. Same rules as the
@@ -32,9 +33,15 @@ export class FakeContactRepository implements ContactRepository {
       .map(copy);
   }
 
-  async search(shopId: string, { type, page, pageSize }: ContactSearch) {
+  async search(
+    shopId: string,
+    { type, query = "", page, pageSize }: ContactSearch,
+  ) {
+    const term = contactSearchTerm(query);
     const matches = (await this.list(shopId)).filter(
-      (c) => type === null || c.type === type || c.type === "both",
+      (c) =>
+        (type === null || c.type === type || c.type === "both") &&
+        contactSearchText(c.name, c.phone).includes(term),
     );
     const start = (page - 1) * pageSize;
     return {

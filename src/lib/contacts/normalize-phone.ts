@@ -1,7 +1,8 @@
 // T-CON-1: one way to write a phone number: +20 format, "+201001234567".
 // Use it on save and to look up a WHOLE number, so 010..., 0020... and
 // ٠١٠... are the same person. (Part of a number, like "0100", gives null:
-// search as you type needs its own rule, T-CON-3.) The contacts table refuses any other format (contacts_phone_check).
+// search uses contactSearchTerm, T-CON-3.) The contacts table refuses any
+// other format (contacts_phone_check).
 
 // What may follow +20. Not hotlines (19xxx) or 0800: PRD 03.
 const egyptian = new RegExp(
@@ -16,15 +17,21 @@ const egyptian = new RegExp(
     ")$",
 );
 
-/** The number in +20 format (or +other country), or null if it isn't one. */
-export function normalizePhone(typed: string): string | null {
-  const text = typed
-    // Arabic (٠-٩) and Persian (۰-۹) digits -> 0-9.
-    .replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) & 0xf))
+/** Arabic (٠-٩) and Persian (۰-۹) digits -> 0-9. */
+export const westernDigits = (text: string) =>
+  text.replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) & 0xf));
+
+/** A phone, or part of one, without the decoration; 00 at the start -> +. */
+export const stripPhone = (typed: string) =>
+  westernDigits(typed)
     // Spaces, dashes, dots, brackets, and the invisible direction marks that
     // come along when a number is copied from WhatsApp.
     .replace(/[\s\p{Pd}\p{Cf}.()]/gu, "")
     .replace(/^00/, "+");
+
+/** The number in +20 format (or +other country), or null if it isn't one. */
+export function normalizePhone(typed: string): string | null {
+  const text = stripPhone(typed);
   if (!/^\+?\d+$/.test(text)) return null;
 
   if (text.startsWith("+") && !text.startsWith("+20"))
