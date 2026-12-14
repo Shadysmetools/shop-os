@@ -12,7 +12,7 @@ export type LedgerContractSetup = {
   repo: ContactLedgerRepository; // acts as an owner of one shop
   shopId: string; // that shop
   /** Adds a new contact (no entries yet) to that shop; returns its id. */
-  newContact(): Promise<string>;
+  newContact(name?: string): Promise<string>;
   /** An entry a later ticket will write: an invoice, a payment... */
   addEntry(
     contactId: string,
@@ -143,6 +143,52 @@ export function contactLedgerContract(
       expect(got.get(b) ?? 0).toBe(0);
       expect(got.get(otherShopContactId) ?? 0).toBe(0);
       expect((await repo.balances(shopId, [])).size).toBe(0);
+    });
+
+    it("owing: only who owes us, the biggest first, by page and by name", async () => {
+      const { repo, shopId, newContact, addEntry } = setup();
+      const owes = async (name: string, amount: number) => {
+        const id = await newContact(name);
+        if (amount) await addEntry(id, "invoice", amount);
+        return id;
+      };
+      // The shop has other contacts (tests above): search for mine.
+      const small = await owes("مدين أحمد", 100);
+      await owes("مدين صفر", 0);
+      await owes("مدين ليه فلوس", -500);
+      const big = await owes("مدين محمود", 900);
+      const paid = await owes("مدين دفع", 300);
+      await addEntry(paid, "payment", -300);
+
+      const search = { query: "مدين", page: 1, pageSize: 25 };
+      const all = await repo.owing(shopId, search);
+      expect(all.total).toBe(2);
+      expect(all.items.map((c) => [c.id, c.balance])).toEqual([
+        [big, 900],
+        [small, 100],
+      ]);
+      expect(all.items[0]).toMatchObject({
+        name: "مدين محمود",
+        type: "customer",
+      });
+      const second = await repo.owing(shopId, {
+        ...search,
+        page: 2,
+        pageSize: 1,
+      });
+      expect(second.items.map((c) => c.id)).toEqual([small]);
+      expect(second.total).toBe(2);
+      // Past the last page: nobody, but how many there are.
+      expect(await repo.owing(shopId, { ...search, page: 9 })).toEqual({
+        items: [],
+        total: 2,
+      });
+      // Without a search: everyone who owes, mine too.
+      const everyone = await repo.owing(shopId, { page: 1, pageSize: 100 });
+      expect(everyone.items.map((c) => c.id)).toEqual(
+        expect.arrayContaining([big, small]),
+      );
+      expect(everyone.items.every((c) => c.balance > 0)).toBe(true);
     });
 
     it("the statement gives at most `limit` lines, the newest", async () => {

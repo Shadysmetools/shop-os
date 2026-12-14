@@ -479,7 +479,8 @@
       "tabs": {
         "all": "All",
         "customers": "Customers",
-        "suppliers": "Suppliers"
+        "suppliers": "Suppliers",
+        "owing": "Who owes me"
       },
       "emptyTitle": "No contacts yet",
       "emptyBody": "Keep the people you sell to and buy from in one place, instead of a notebook.",
@@ -489,7 +490,10 @@
       "searchLabel": "Search by name or phone",
       "searching": "Searching...",
       "noMatches": "Nobody matches this name or number.",
-      "clear": "Clear search"
+      "clear": "Clear search",
+      "nobodyOwes": "Nobody owes you money.",
+      "theyOwe": "Owes you",
+      "weOwe": "You owe"
     },
     "form": {
       "addTitle": "Add contact",

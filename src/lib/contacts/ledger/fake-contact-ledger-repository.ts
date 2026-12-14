@@ -1,9 +1,12 @@
+import { contactSearchTerm, contactSearchText } from "../contact-search";
+
 import {
   isLedgerAmount,
   type ContactLedgerRepository,
   type LedgerEntry,
   type LedgerEntryType,
   type LedgerResult,
+  type OwingSearch,
 } from "./contact-ledger-repository";
 
 // T-CON-4: an in-memory ContactLedgerRepository for unit tests. Acts as an
@@ -13,12 +16,12 @@ export class FakeContactLedgerRepository implements ContactLedgerRepository {
   // contact id -> its shop and its lines, newest first.
   private contacts = new Map<
     string,
-    { shopId: string; entries: LedgerEntry[] }
+    { shopId: string; name: string; entries: LedgerEntry[] }
   >();
 
-  newContact(shopId: string): string {
+  newContact(shopId: string, name = "Contact"): string {
     const id = crypto.randomUUID();
-    this.contacts.set(id, { shopId, entries: [] });
+    this.contacts.set(id, { shopId, name, entries: [] });
     return id;
   }
 
@@ -56,6 +59,29 @@ export class FakeContactLedgerRepository implements ContactLedgerRepository {
         return entries?.length ? [[id, sum(entries)] as const] : [];
       }),
     );
+  }
+
+  async owing(shopId: string, { query = "", page, pageSize }: OwingSearch) {
+    const phone = "+201000000000";
+    const term = contactSearchTerm(query);
+    const debtors = [...this.contacts]
+      .filter(([, c]) => c.shopId === shopId)
+      .map(([id, c]) => ({
+        id,
+        name: c.name,
+        phone,
+        type: "customer" as const,
+        balance: sum(c.entries),
+      }))
+      .filter(
+        (c) => c.balance > 0 && contactSearchText(c.name, phone).includes(term),
+      )
+      .sort((a, b) => b.balance - a.balance);
+    const start = (page - 1) * pageSize;
+    return {
+      items: debtors.slice(start, start + pageSize),
+      total: debtors.length,
+    };
   }
 
   async statement(shopId: string, contactId: string, limit = 50) {
