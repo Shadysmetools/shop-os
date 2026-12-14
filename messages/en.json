@@ -283,7 +283,8 @@
       "openingInvalid": "Enter the quantity you have now, 0 or more",
       "openingWholeUnits": "Pieces and boxes are whole numbers",
       "noAnswer": "No answer. Check your internet, then save again. It won't be saved twice.",
-      "noAnswerCheck": "No answer, so it may be saved already. Check your internet, then look in a new tab before you save again."
+      "noAnswerCheck": "No answer, so it may be saved already. Check your internet, then look in a new tab before you save again.",
+      "noAnswerCategory": "No answer. Check your internet, then save again. If it says you already have this category, the first try worked."
     },
     "list": {
       "title": "Products",
@@ -578,7 +579,7 @@
       "noteTooLong": "A note must be 300 characters or less",
       "noteNotDeleted": "This note wasn't deleted: someone else wrote it, or it's already gone. Reload the page.",
       "noAnswer": "No answer. Check your internet, then save again. It won't be saved twice.",
-      "noAnswerNew": "No answer. Check your internet, then save again. If it says this phone is already used, the first try worked.",
+      "noAnswerNew": "No answer. Check your internet, then save again. If it says this phone is already used, look in your contacts: the first try may have worked.",
       "noAnswerCheck": "No answer, so it may be saved already. Check your internet, then look in a new tab before you save again.",
       "noAnswerStep": "No answer. Check your internet, then reload the page to see if it worked."
     },

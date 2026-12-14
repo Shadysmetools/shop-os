@@ -99,11 +99,24 @@ test("a category: saving again says it's there", async ({ browser }) => {
   const { page, shopId } = await ownerPage(browser);
   await page.goto("/app/products/categories");
   await page.getByLabel("New category").fill("Drinks");
-  await tapAndLoseAnswer(page, "Add category", again);
+  await tapAndLoseAnswer(page, "Add category", /No answer.*already have this/);
   await expect(page.getByLabel("New category")).toHaveValue("Drinks");
   await page.getByRole("button", { name: "Add category", exact: true }).click();
   await expect(page.getByText(/already have a category/)).toBeVisible();
   expect(await count(`categories?select=id&shop_id=eq.${shopId}`)).toBe(1);
+});
+
+test("in Arabic", async ({ browser }) => {
+  const { page } = await ownerPage(browser);
+  await page
+    .context()
+    .addCookies([{ name: "NEXT_LOCALE", value: "ar", url: origin }]);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/app/products/new");
+  await page.getByLabel("اسم المنتج").fill("شاي");
+  await page.getByLabel("سعر البيع").fill("12.50");
+  await tapAndLoseAnswer(page, "احفظ", /مفيش رد.*تابة جديدة/);
+  await expect(page.getByLabel("اسم المنتج")).toHaveValue("شاي");
 });
 
 test("adjusting stock: check first", async ({ browser }) => {

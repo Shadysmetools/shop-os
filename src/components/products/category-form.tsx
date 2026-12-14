@@ -26,7 +26,7 @@ import { categoryNameSchema } from "@/lib/validation/products";
 // by the database. After a success the box is emptied for the next one; after
 // an error ("already have this name") what you typed stays.
 // A dropped connection keeps what was typed (#175).
-const add = orNoAnswer(addCategoryAction, { formError: "noAnswer" });
+const add = orNoAnswer(addCategoryAction, { formError: "noAnswerCategory" });
 
 export function CategoryForm({ shopId }: { shopId: string }) {
   const t = useTranslations("Products");
