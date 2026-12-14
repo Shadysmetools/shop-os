@@ -68,6 +68,7 @@ export default async function OpeningBalancePage({
         amount={
           opening === null ? "" : toMoneyInput(Math.abs(opening), decimals)
         }
+        before={opening}
         decimals={decimals}
       />
     </Page>

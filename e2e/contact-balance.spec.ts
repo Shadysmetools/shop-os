@@ -111,6 +111,25 @@ test("the owner sets an opening balance, fixes it, and sees every line", async (
   await expect(lines(page).first()).toContainText("Payment received");
 });
 
+test("a page left open can't undo someone else's fix", async ({ browser }) => {
+  const shop = await makeShop();
+  const page = await logIn(browser, shop.owner);
+  const path = `/app/contacts/${shop.contactId}/opening-balance`;
+  const other = await page.context().newPage();
+  await other.goto(path);
+  await page.goto(path);
+  await page.getByLabel("Amount").fill("3200");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(balance(page)).toContainText(/EGP\s3,200\.00/);
+
+  await other.getByLabel("Amount").fill("32000");
+  await other.getByRole("button", { name: "Save" }).click();
+  await expect(other.getByText(/changed this opening balance/)).toBeVisible();
+  await expect(other.getByLabel("Amount")).toHaveValue("32000");
+  await other.reload();
+  await expect(other.getByLabel("Amount")).toHaveValue("3200.00");
+});
+
 test("a supplier starts as 'You owe them'", async ({ browser }) => {
   const shop = await makeShop({ type: "supplier" });
   const page = await logIn(browser, shop.owner);
@@ -143,6 +162,7 @@ test("a cashier on a phone sees the balance and the limit warning, but can't set
     ),
   ).toBe(true);
   await page.goto(`/app/contacts/${shop.contactId}/opening-balance`);
+  await expect(page.getByRole("heading", { name: "مش مسموحلك" })).toBeVisible();
   await expect(page.locator('input[name="amount"]')).toHaveCount(0);
 });
 

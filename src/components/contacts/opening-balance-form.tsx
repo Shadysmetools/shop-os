@@ -34,12 +34,14 @@ export function OpeningBalanceForm({
   shopId,
   direction,
   amount,
+  before,
   decimals,
 }: {
   contactId: string;
   shopId: string;
   direction: OpeningDirection | null; // picked at first; null = must choose
   amount: string; // what the box shows at first
+  before: number | null; // the opening balance now; null = never set
   decimals: number;
 }) {
   const t = useTranslations("Contacts");
@@ -87,6 +89,11 @@ export function OpeningBalanceForm({
       {/* The shop this page was opened for (T-ACC-15). */}
       <input type="hidden" name="shopId" value={shopId} />
       <input type="hidden" name="id" value={contactId} />
+      <input
+        type="hidden"
+        name="before"
+        value={state.values?.before ?? before ?? ""}
+      />
 
       {/* radiogroup: a group screen readers can call invalid. */}
       <fieldset

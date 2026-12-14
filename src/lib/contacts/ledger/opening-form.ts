@@ -20,7 +20,9 @@ type Errors = Record<string, string>; // field -> key under Contacts.errors
 export function readOpeningForm(
   formData: FormData,
   decimals: number,
-): { ok: true; amount: number } | { ok: false; errors: Errors } {
+):
+  | { ok: true; amount: number; seen: number | null }
+  | { ok: false; errors: Errors } {
   const errors: Errors = {};
   const typed = String(formData.get("amount") ?? "").trim();
   const amount = parseMoney(typed, decimals);
@@ -37,8 +39,12 @@ export function readOpeningForm(
 
   if (amount === null || errors.amount || errors.direction)
     return { ok: false, errors };
+  // Hidden: the opening balance this page showed, in piastres ("" = never
+  // set), so an old page can't undo someone else's fix.
+  const before = String(formData.get("before") ?? "");
   return {
     ok: true,
+    seen: /^-?\d+$/.test(before) ? Number(before) : null,
     amount: direction === "weOwe" && amount !== 0 ? -amount : amount,
   };
 }
@@ -53,7 +59,12 @@ export async function saveOpening(
 ): Promise<{ ok: true } | { ok: false; errors: Errors }> {
   const read = readOpeningForm(formData, decimals);
   if (!read.ok) return read;
-  const result = await repo.setOpening(shopId, contactId, read.amount);
+  const result = await repo.setOpening(
+    shopId,
+    contactId,
+    read.amount,
+    read.seen,
+  );
   if (result.ok) return result;
   return {
     ok: false,

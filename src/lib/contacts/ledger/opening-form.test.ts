@@ -21,6 +21,7 @@ describe("readOpeningForm", () => {
     expect(readOpeningForm(form(direction, typed), 2)).toEqual({
       ok: true,
       amount,
+      seen: null,
     });
   });
 
@@ -43,11 +44,34 @@ describe("readOpeningForm", () => {
     expect(readOpeningForm(form("weOwe", "1.250"), 3)).toEqual({
       ok: true,
       amount: -1250,
+      seen: null,
     });
   });
 });
 
+describe("the opening balance the page showed", () => {
+  it.each([
+    ["", null], // never set
+    ["0", 0],
+    ["-150000", -150000],
+    ["nonsense", null], // refused later, if there is one by now
+  ])("%s is %s", (before, seen) => {
+    const data = form("theyOwe", "5");
+    data.set("before", before);
+    expect(readOpeningForm(data, 2)).toMatchObject({ ok: true, seen });
+  });
+});
+
 describe("saveOpening", () => {
+  it("someone else changed it meanwhile: says so", async () => {
+    const repo = new FakeContactLedgerRepository();
+    const id = repo.newContact("shop-a");
+    await repo.setOpening("shop-a", id, 500, null);
+    expect(
+      await saveOpening(repo, "shop-a", id, form("weOwe", "10"), 2),
+    ).toEqual({ ok: false, errors: { form: "openingChanged" } });
+  });
+
   it("saves, and says when the contact is not in this shop", async () => {
     const repo = new FakeContactLedgerRepository();
     const id = repo.newContact("shop-a");

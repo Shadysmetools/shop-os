@@ -76,6 +76,7 @@ export async function saveOpeningBalanceAction(
   const values = {
     direction: String(formData.get("direction") ?? ""),
     amount: String(formData.get("amount") ?? ""),
+    before: String(formData.get("before") ?? ""),
   };
   const membership = await getMyMembership().catch(() => "failed" as const);
   if (membership === "failed") return { formError: "generic", values };

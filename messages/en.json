@@ -530,7 +530,7 @@
     "statement": {
       "title": "Statement",
       "empty": "No entries yet.",
-      "signs": "Plus (+) adds to what they owe you. Minus (-) takes from it, or is what you owe them.",
+      "signs": "Plus (+): they owe you more, or you owe them less. Minus (-): they owe you less, or you owe them more.",
       "latest": "Showing the latest {count} entries.",
       "types": {
         "opening": "Opening balance",
@@ -555,6 +555,7 @@
       "openingRequired": "Enter an amount, or 0",
       "openingInvalid": "Enter an amount like 3200",
       "directionRequired": "Choose who owes who",
+      "openingChanged": "Someone else changed this opening balance. Reload the page to see it.",
       "notFound": "This contact doesn't exist",
       "notAllowed": "Your role can't make this change.",
       "shopChanged": "This page is for another shop: you switched shop in another tab. Reload the page.",
