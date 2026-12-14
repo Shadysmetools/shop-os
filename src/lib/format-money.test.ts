@@ -41,8 +41,13 @@ describe("formatMoney, with a sign (a line of a statement)", () => {
     expect(clean(formatMoney(amount, "EGP", "en", true))).toBe(text);
   });
 
-  it("has the sign in Arabic too", () => {
-    expect(formatMoney(100, "EGP", "ar", true)).toContain("+");
-    expect(formatMoney(-100, "EGP", "ar", true)).toContain("-");
+  // The invisible mark (U+200E) keeps the sign on the left of the number on
+  // an Arabic page.
+  it("has the sign in front in Arabic too", () => {
+    expect(formatMoney(320000, "EGP", "ar", true)).toContain("\u200e+3,200.00");
+    expect(formatMoney(-320000, "EGP", "ar", true)).toContain(
+      "\u200e-3,200.00",
+    );
+    expect(formatMoney(0, "EGP", "ar", true)).toBe(formatMoney(0, "EGP", "ar"));
   });
 });
