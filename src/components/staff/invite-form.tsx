@@ -3,7 +3,6 @@
 import { useTranslations } from "next-intl";
 import {
   startTransition,
-  useActionState,
   useLayoutEffect,
   useRef,
   useState,
@@ -11,6 +10,7 @@ import {
 } from "react";
 
 import { formClass } from "@/components/app/page-layout";
+import { useSafeActionState } from "@/components/app/use-safe-action-state";
 import { useSendOnce } from "@/components/app/use-send-once";
 import { FormField } from "@/components/auth/form-field";
 import { Button } from "@/components/ui/button";
@@ -23,10 +23,10 @@ import { inviteSchema } from "@/lib/validation/invites";
 // in the Server Action (and finally by RLS: owners only).
 export function InviteForm({ shopId }: { shopId: string }) {
   const t = useTranslations("Staff");
-  const [state, formAction, pending] = useActionState<
-    InviteFormState,
-    FormData
-  >(createInviteAction, {});
+  const { state, send, early, pending } = useSafeActionState<InviteFormState>(
+    createInviteAction,
+    { formError: "noAnswerCheck" },
+  );
   const [clientErrors, setClientErrors] = useState<Record<
     string,
     string
@@ -57,13 +57,13 @@ export function InviteForm({ shopId }: { shopId: string }) {
     }
     if (!canSend()) return;
     setClientErrors(null);
-    startTransition(() => formAction(data));
+    startTransition(() => send(data));
   }
 
   return (
     <form
       ref={form}
-      action={formAction}
+      action={early}
       onSubmit={onSubmit}
       noValidate
       className={formClass}

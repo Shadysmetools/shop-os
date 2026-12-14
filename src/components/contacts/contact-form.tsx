@@ -4,7 +4,6 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import {
   startTransition,
-  useActionState,
   useEffect,
   useRef,
   useState,
@@ -12,6 +11,7 @@ import {
 } from "react";
 
 import { SaveBar } from "@/components/app/save-bar";
+import { useSafeActionState } from "@/components/app/use-safe-action-state";
 import { FormField } from "@/components/auth/form-field";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -46,10 +46,13 @@ export function ContactForm({
   shopId: string;
 }) {
   const t = useTranslations("Contacts");
-  const [state, formAction, pending] = useActionState<
-    ContactFormState,
-    FormData
-  >(saveContactAction, {});
+  const { state, send, early, pending } = useSafeActionState<ContactFormState>(
+    saveContactAction,
+    ({ values }) => ({
+      formError: contact ? "noAnswer" : "noAnswerNew",
+      values,
+    }),
+  );
   const [clientErrors, setClientErrors] = useState<Record<
     string,
     string
@@ -101,13 +104,13 @@ export function ContactForm({
       return;
     }
     setClientErrors(null);
-    startTransition(() => formAction(data));
+    startTransition(() => send(data));
   }
 
   return (
     <form
       ref={form}
-      action={formAction}
+      action={early}
       onSubmit={onSubmit}
       noValidate
       className="flex flex-col gap-4"

@@ -10,6 +10,7 @@ import {
   type SubmitEvent,
 } from "react";
 
+import { orNoAnswer } from "@/components/app/or-no-answer";
 import { useSendOnce } from "@/components/app/use-send-once";
 import { FormField } from "@/components/auth/form-field";
 import { useHydrated } from "@/components/auth/use-hydrated";
@@ -21,6 +22,9 @@ import { noteSchema } from "@/lib/validation/contacts";
 // "Add note" on a contact's page (T-CON-5). Checked here, again in the
 // Server Action, then by the database. Sent only by JavaScript, once per tap
 // (useSendOnce); until the page is ready the button is off (#167).
+// A dropped connection keeps what was typed (#175).
+const add = orNoAnswer(addNoteAction, { formError: "noAnswerCheck" });
+
 export function NoteForm({
   shopId,
   contactId,
@@ -30,7 +34,7 @@ export function NoteForm({
 }) {
   const t = useTranslations("Contacts");
   const [state, formAction, pending] = useActionState<NoteFormState, FormData>(
-    addNoteAction,
+    add,
     {},
   );
   const [clientErrors, setClientErrors] = useState<Record<
