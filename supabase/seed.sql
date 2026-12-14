@@ -140,3 +140,12 @@ from (values
   ('+201000000013', -90000, 'b0000000-0000-4000-8000-000000000002')
 ) as v (phone, amount, created_by)
 join public.contacts c on c.phone = v.phone;
+
+-- A note each (T-CON-5).
+insert into public.contact_notes (shop_id, contact_id, body, created_by)
+select c.shop_id, c.id, v.body, v.created_by::uuid
+from (values
+  ('+201000000011', 'بيدفع كل خميس', 'a0000000-0000-4000-8000-000000000001'),
+  ('+201000000013', 'Delivers on Sundays', 'b0000000-0000-4000-8000-000000000002')
+) as v (phone, body, created_by)
+join public.contacts c on c.phone = v.phone;

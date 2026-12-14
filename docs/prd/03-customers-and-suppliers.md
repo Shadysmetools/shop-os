@@ -27,6 +27,7 @@ Replace the credit notebook ("الدفتر"). Hany, the spare-parts owner, sells
 - **The sign rule (T-CON-4), for every ledger entry and every balance:** plus (+) means the contact owes the shop, minus (-) means the shop owes the contact. A credit invoice of 500 is +500; their payment of 200 is -200; the balance is 300. A supplier's bill of 1,500 is -1,500; our payment of 1,000 to them is +1,000; the balance is -500.
 - An opening balance typed wrong is fixed by typing the right one: Shop OS adds a new line with the difference and keeps the old line.
 - Contacts with history are archived, never deleted.
+- Notes (T-CON-5): at most 300 characters. Everyone adds and reads them. You delete your own; an owner or manager deletes any. Nobody edits a note.
 - Everyone can view contacts. Only owners and managers can record opening balances, set credit limits and archive a contact.
 
 ## User stories
@@ -71,7 +72,7 @@ Replace the credit notebook ("الدفتر"). Hany, the spare-parts owner, sells
 | `contacts` | `id`, `shop_id`, `name`, `phone`, `email`, `type` (`customer`/`supplier`/`both`), `address`, `tax_id`, `credit_limit`, `is_active`, `created_at` | Unique on (`shop_id`, `phone`). Trigram index on `name` for search. |
 | `contact_ledger` | `id`, `shop_id`, `contact_id`, `amount` (signed), `entry_type` (`opening`/`invoice`/`payment`/`bill`/`supplier_payment`/`return`), `ref_type`, `ref_id`, `created_by`, `created_at` | Insert only. Positive = they owe us more. |
 | `contact_balances` (view) | `shop_id`, `contact_id`, `balance` | `SUM(amount)`. |
-| `contact_notes` | `id`, `shop_id`, `contact_id`, `body`, `created_by`, `created_at` | |
+| `contact_notes` | `id`, `shop_id`, `contact_id`, `body`, `created_by`, `created_at` | No edits. The database fills in who and when. |
 | `payments` | `id`, `shop_id`, `contact_id`, `direction` (`in`/`out`), `method` (`cash`/`card`/`wallet`/`bank`), `amount`, `note`, `created_by`, `created_at` | Also used by SO-M4 and SO-M5. |
 
 ## Screens
