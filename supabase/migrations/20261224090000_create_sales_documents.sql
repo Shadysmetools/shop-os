@@ -91,9 +91,12 @@ create table public.sales_lines (
 
 comment on function private.stock_movement_name() is
   'Shared by stock_movements, contact_ledger, contact_notes and sales_documents: use only created_by and created_by_name here.';
+-- Only a quotation looks the name up. An order or an invoice copies it from
+-- the document before (copy_sale): the seller's account may be gone by then.
 create trigger sales_documents_name
   before insert on public.sales_documents
-  for each row execute function private.stock_movement_name();
+  for each row when (new.source_id is null)
+  execute function private.stock_movement_name();
 
 -- ---------------------------------------------------------------------------
 -- The allowed status changes. The same list is in
@@ -136,6 +139,9 @@ begin
     or new.number <> old.number
     or new.created_at <> old.created_at
     or new.source_id is distinct from old.source_id
+    or new.created_by_name is distinct from old.created_by_name
+    -- The seller only changes to null: their account was deleted.
+    or (new.created_by is not null and new.created_by is distinct from old.created_by)
     or (old.status <> 'draft' and (
       new.contact_id is distinct from old.contact_id
       or new.contact_name is distinct from old.contact_name
@@ -149,6 +155,25 @@ $$;
 create trigger sales_documents_guard
   before update on public.sales_documents
   for each row execute function private.guard_sales_document();
+
+-- A document is never deleted, only cancelled: its number would be missing
+-- and its stock movements would point to nothing. Only with its whole shop.
+create function private.keep_sales_document()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (select 1 from public.shops where id = old.shop_id) then
+    raise exception 'sale_locked' using errcode = 'P0001';
+  end if;
+  return old;
+end;
+$$;
+create trigger sales_documents_keep
+  before delete on public.sales_documents
+  for each row execute function private.keep_sales_document();
 
 create function private.guard_sales_line()
 returns trigger
@@ -282,11 +307,12 @@ declare
   v_id uuid;
 begin
   insert into public.sales_documents
-    (shop_id, type, number, status, contact_id, contact_name, source_id, total, created_by)
+    (shop_id, type, number, status, contact_id, contact_name, source_id, total,
+     created_by, created_by_name)
   values (
     p_from.shop_id, p_type, private.next_sales_number(p_from.shop_id, p_type),
     p_status, p_from.contact_id, p_from.contact_name, p_from.id, p_from.total,
-    p_from.created_by
+    p_from.created_by, p_from.created_by_name
   )
   returning id into v_id;
 

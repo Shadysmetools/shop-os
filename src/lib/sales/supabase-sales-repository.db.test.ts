@@ -200,6 +200,39 @@ describe("sales: who may do what", () => {
     });
   });
 
+  it("the seller's name stays when their account is deleted", async () => {
+    const left = await createUser(`sales-${run}-left@example.com`, "Nour Left");
+    const member = { shop_id: shopA, user_id: left.id, role: "cashier" };
+    await asAdmin("POST", "shop_members", member);
+    const productId = await newProduct(shopA, { price: 100, stock: 9 });
+    const quotation = await quote(left, productId);
+    await deleteUser(left.id);
+    const order = await step(ahmed, "confirm", quotation);
+    const invoice = await step(ahmed, "invoice", order);
+    for (const id of [quotation, order, invoice])
+      expect((await repoFor(ahmed).get(shopA, id))?.sellerName).toBe(
+        "Nour Left",
+      );
+  });
+
+  it("a cashier who left the shop can't see or touch their sales", async () => {
+    const left = await createUser(`sales-${run}-gone@example.com`, "Omar Gone");
+    const member = { shop_id: shopA, user_id: left.id, role: "cashier" };
+    await asAdmin("POST", "shop_members", member);
+    const productId = await newProduct(shopA, { price: 100, stock: 9 });
+    const quotation = await quote(left, productId);
+    await asAdmin(
+      "DELETE",
+      `shop_members?shop_id=eq.${shopA}&user_id=eq.${left.id}`,
+    );
+    expect(await repoFor(left).get(shopA, quotation)).toBeNull();
+    expect(await repoFor(left).confirm(shopA, quotation)).toEqual({
+      ok: false,
+      error: "notFound",
+    });
+    await deleteUser(left.id);
+  });
+
   it("only an owner or manager cancels an invoice", async () => {
     const productId = await newProduct(shopA, { price: 100, stock: 9 });
     const { invoice } = await invoiced(karim, productId, 4);
@@ -318,9 +351,29 @@ describe("sales: the database holds the rules, whoever writes", () => {
         line_total: 1,
       }),
       await asAdmin("PATCH", `sales_documents?id=eq.${invoice}`, { total: 1 }),
+      await asAdmin("PATCH", `sales_documents?id=eq.${invoice}`, {
+        created_by_name: "Forged",
+      }),
+      await asAdmin("PATCH", `sales_documents?id=eq.${invoice}`, {
+        created_by: karim.id,
+      }),
+      await asAdmin("DELETE", `sales_documents?id=eq.${invoice}`),
     ])
-      expect((res.body as { message: string }).message).toBe("sale_locked");
+      expect((res.body as { message: string })?.message).toBe("sale_locked");
     expect(await repoFor(ahmed).get(shopA, invoice)).toEqual(before);
+  });
+
+  it("the lines of a confirmed order and its quotation are fixed too", async () => {
+    const productId = await newProduct(shopA, { price: 100, stock: 9 });
+    const quotation = await quote(ahmed, productId);
+    const order = await step(ahmed, "confirm", quotation);
+    for (const id of [quotation, order]) {
+      const res = await asAdmin("PATCH", `sales_lines?document_id=eq.${id}`, {
+        qty: 2,
+        line_total: 200,
+      });
+      expect((res.body as { message: string })?.message).toBe("sale_locked");
+    }
   });
 
   it("allows the same status changes as the app's map, and no other", async () => {
@@ -419,6 +472,31 @@ describe("sales: at the same moment", () => {
     };
     await twice("invoice", await twice("confirm", quotation));
     expect(await onHand(productId)).toBe(8);
+  });
+
+  it("two cancels of one invoice: the stock comes back once", async () => {
+    const productId = await newProduct(shopA, { price: 100, stock: 9 });
+    const { invoice } = await invoiced(ahmed, productId, 4);
+    const results = await Promise.all(
+      [ahmed, hoda, ahmed].map((user) => repoFor(user).cancel(shopA, invoice)),
+    );
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(await onHand(productId)).toBe(9);
+  });
+
+  it("an order cancelled while it's being invoiced: one of the two", async () => {
+    const productId = await newProduct(shopA, { price: 100, stock: 9 });
+    const order = await step(
+      ahmed,
+      "confirm",
+      await quote(ahmed, productId, 4),
+    );
+    const [invoice, cancel] = await Promise.all([
+      repoFor(ahmed).invoice(shopA, order),
+      repoFor(hoda).cancel(shopA, order),
+    ]);
+    expect(invoice.ok).toBe(!cancel.ok);
+    expect(await onHand(productId)).toBe(invoice.ok ? 5 : 9);
   });
 
   it("two orders with the same products in another order don't block each other", async () => {
