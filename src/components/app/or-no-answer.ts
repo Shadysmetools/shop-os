@@ -8,7 +8,7 @@ import { unstable_rethrow } from "next/navigation";
 //
 // The action may have worked and only its answer got lost, so never say
 // "nothing was saved", and make sure sending it again is safe.
-export function orNoAnswer<State>(
+export function orNoAnswer<State extends object>(
   action: (prev: State, data: FormData) => Promise<State>,
   lost: State,
 ) {
@@ -17,7 +17,7 @@ export function orNoAnswer<State>(
       return await action(prev, data);
     } catch (error) {
       unstable_rethrow(error); // a redirect is not a problem
-      return lost;
+      return { ...lost }; // a new object, or useSendOnce stays locked
     }
   };
 }

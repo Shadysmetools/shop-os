@@ -82,7 +82,9 @@ export function SearchPicker<T extends { id: string }>({
       // Every scan counts, also a late one. No focus() here: the person may
       // be typing a quantity by now.
       if (!replaced && input.current) input.current.value = "";
-      if (newest) close();
+      // Already typing something else: that search must still start.
+      if (replaced) setFound(null);
+      else if (newest) close();
       onPick(result.items[0]);
       return;
     }

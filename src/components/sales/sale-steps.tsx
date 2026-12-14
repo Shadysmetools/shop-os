@@ -56,7 +56,7 @@ export function SaleSteps({
       if (document.activeElement !== document.body) return;
       const title = document.querySelector<HTMLElement>("main h1");
       title?.setAttribute("tabindex", "-1");
-      title?.focus();
+      title?.focus({ preventScroll: true });
     },
     [],
   );

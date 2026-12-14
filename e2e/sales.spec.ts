@@ -289,9 +289,14 @@ test("scans faster than the answers: none is cut off, lost or left out", async (
   // Save waits for the last scan.
   await expect(button(page, "Save quotation")).toBeDisabled();
   await expect(page.getByLabel("Quantity of Tea")).toHaveValue("3");
-  await expect(page.getByText("Not found: 6229999999999")).toBeVisible();
+  await expect(page.getByText("Not added: 6229999999999")).toBeVisible();
+  // Typed just before a scan's answer: it's still searched.
+  await scan("6229999999999");
+  await page.waitForTimeout(500);
+  await page.keyboard.type("ric");
+  await expect(page.getByRole("button", { name: /Rice/ })).toBeVisible();
   await button(page, "OK").click();
-  await expect(page.getByText(/Not found/)).toHaveCount(0);
+  await expect(page.getByText(/Not added/)).toHaveCount(0);
   await button(page, "Save quotation").click();
   await expect(page.getByText("EGP 31.50").first()).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Q-0001");
@@ -314,8 +319,13 @@ test("the connection drops on Save: nothing typed is lost, one quotation", async
     await route.fetch({ maxRedirects: 0 });
     await route.abort();
   });
-  await button(page, "Save quotation").click();
-  await expect(page.getByText(/No answer/)).toBeVisible();
+  // Twice: Save must still work after each one.
+  for (let i = 1; i <= 2; i++) {
+    const lost = page.waitForEvent("requestfailed");
+    await button(page, "Save quotation").click();
+    await lost;
+    await expect(page.getByText(/No answer/)).toBeVisible();
+  }
   await expect(page.getByLabel("Quantity of Tea")).toHaveValue("7");
   await page.unroute("**/app/sales/new");
   await button(page, "Save quotation").click();

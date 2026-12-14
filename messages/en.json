@@ -644,7 +644,7 @@
       "save": "Save quotation",
       "cancel": "Cancel",
       "found": "Matches found. Choose one.",
-      "missed": "Not found: {codes}",
+      "missed": "Not added: {codes}",
       "missedOk": "OK"
     },
     "detail": {
