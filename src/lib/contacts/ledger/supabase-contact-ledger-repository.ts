@@ -1,12 +1,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { containsPattern } from "@/lib/products/normalize-search";
+
+import { contactSearchTerm } from "../contact-search";
 import {
   isLedgerAmount,
   type ContactBalance,
   type ContactLedgerRepository,
+  type Debtor,
   type LedgerEntry,
   type LedgerEntryType,
   type LedgerResult,
+  type OwingSearch,
 } from "./contact-ledger-repository";
 
 // T-CON-4: the real ContactLedgerRepository, the only code that touches the
@@ -55,6 +60,31 @@ export class SupabaseContactLedgerRepository implements ContactLedgerRepository 
         row.balance,
       ]),
     );
+  }
+
+  async owing(shopId: string, { query = "", page, pageSize }: OwingSearch) {
+    const matching = (head: boolean) =>
+      this.supabase.rpc(
+        "contacts_owing",
+        {
+          p_shop_id: shopId,
+          p_pattern: containsPattern(contactSearchTerm(query)),
+        },
+        { count: "exact", head },
+      );
+    const from = (page - 1) * pageSize;
+    const { data, error, count } = await matching(false)
+      .order("balance", { ascending: false })
+      .order("id") // the same balance: a fixed order, so pages don't overlap
+      .range(from, from + pageSize - 1);
+    // Past the last page: PostgREST answers PGRST103 and no count.
+    if (error?.code === "PGRST103") {
+      const counted = await matching(true);
+      if (counted.error) throw counted.error;
+      return { items: [], total: counted.count ?? 0 };
+    }
+    if (error) throw error;
+    return { items: data as Debtor[], total: count ?? 0 };
   }
 
   async statement(

@@ -51,14 +51,15 @@ export const contactInputSchema = z.object({
   taxId: optionalText(50, "taxIdTooLong"),
 });
 
-// The list's address: ?type=customer|supplier&q=&page=. Anyone can type
-// anything there, so a bad value just falls back to everyone, page 1.
+// The list's address: ?type=customer|supplier|owing&q=&page=. Anyone can
+// type anything there, so a bad value just falls back to everyone, page 1.
+// owing = "Who owes me" (T-CON-4).
 export const CONTACT_PAGE_SIZE = 25;
 
 export const contactSearchSchema = z.object({
   type: z.preprocess(
     firstValue,
-    z.enum(["customer", "supplier"]).nullable().catch(null),
+    z.enum(["customer", "supplier", "owing"]).nullable().catch(null),
   ),
   q: searchParam,
   page: pageParam,

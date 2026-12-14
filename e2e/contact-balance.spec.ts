@@ -192,3 +192,67 @@ test("another shop's contact has no opening balance page", async ({
   await page.goto(`/app/contacts/${other.contactId}/opening-balance`);
   await expect(page.getByText("This page could not be found")).toBeVisible();
 });
+
+// PRD 03, CON-3: the list, and only those who owe, the biggest first.
+test("the list shows balances; 'Who owes me' shows who owes, the biggest first", async ({
+  browser,
+}) => {
+  const shop = await makeShop();
+  const others = rowsOf(
+    await asAdmin(
+      "POST",
+      "contacts",
+      ["Customer Big", "Supplier Nile", "Customer Zero"].map((name, n) => ({
+        shop_id: shop.shopId,
+        name,
+        phone: `+20100000001${n}`,
+        type: name.startsWith("Supplier") ? "supplier" : "customer",
+      })),
+    ),
+  );
+  const idOf = (name: string) =>
+    others.find((c) => c.name === name)!.id as string;
+  await addLine(shop, "invoice", 50000);
+  await addLine(shop, "payment", -20000);
+  const line = (name: string, type: string, amount: number) =>
+    addLine({ ...shop, contactId: idOf(name) }, type, amount);
+  await line("Customer Big", "invoice", 450000);
+  await line("Supplier Nile", "bill", -150000);
+
+  const page = await logIn(browser, shop.owner);
+  await page.goto("/app/contacts");
+  const row = (name: string) =>
+    page.getByRole("main").getByRole("listitem").filter({ hasText: name });
+  await expect(row("Ustaz Mahmoud")).toContainText(/Owes you\s*EGP\s300\.00/);
+  await expect(row("Supplier Nile")).toContainText(/You owe\s*EGP\s1,500\.00/);
+  await expect(row("Customer Zero")).not.toContainText("EGP");
+
+  await page.getByRole("link", { name: "Who owes me" }).click();
+  await expect(page).toHaveURL(/\/app\/contacts\?type=owing$/);
+  const rows = page.getByRole("main").getByRole("listitem");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText("Customer Big");
+  await expect(rows.nth(1)).toContainText("Ustaz Mahmoud");
+
+  // Search stays in the tab.
+  await page.getByRole("searchbox").fill("mahm");
+  await expect(rows).toHaveCount(1);
+  await expect(page).toHaveURL(/type=owing&q=mahm$/);
+  // A contact I have, who owes nothing: not "nobody matches this name".
+  await page.getByRole("searchbox").fill("zero");
+  await expect(
+    page.getByText("Nobody with this name or number owes you money."),
+  ).toBeVisible();
+
+  // An old link past the end: the last page of the same tab.
+  await page.goto("/app/contacts?type=owing&page=9");
+  await expect(page).toHaveURL(/\/app\/contacts\?type=owing$/);
+  await expect(rows).toHaveCount(2);
+});
+
+test("nobody owes: the tab says so", async ({ browser }) => {
+  const shop = await makeShop();
+  const page = await logIn(browser, shop.owner);
+  await page.goto("/app/contacts?type=owing");
+  await expect(page.getByText("Nobody owes you money.")).toBeVisible();
+});

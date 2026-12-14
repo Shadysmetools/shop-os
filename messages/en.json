@@ -479,7 +479,8 @@
       "tabs": {
         "all": "All",
         "customers": "Customers",
-        "suppliers": "Suppliers"
+        "suppliers": "Suppliers",
+        "owing": "Who owes me"
       },
       "emptyTitle": "No contacts yet",
       "emptyBody": "Keep the people you sell to and buy from in one place, instead of a notebook.",
@@ -489,7 +490,11 @@
       "searchLabel": "Search by name or phone",
       "searching": "Searching...",
       "noMatches": "Nobody matches this name or number.",
-      "clear": "Clear search"
+      "clear": "Clear search",
+      "nobodyOwes": "Nobody owes you money.",
+      "theyOwe": "Owes you",
+      "weOwe": "You owe",
+      "noDebtMatches": "Nobody with this name or number owes you money."
     },
     "form": {
       "addTitle": "Add contact",
@@ -555,7 +560,7 @@
       "openingRequired": "Enter an amount, or 0",
       "openingInvalid": "Enter an amount like 3200",
       "directionRequired": "Choose who owes who",
-      "openingChanged": "Someone else changed this opening balance. Reload the page to see it.",
+      "openingChanged": "Someone else changed this opening balance. Go back to the contact to see it.",
       "notFound": "This contact doesn't exist",
       "notAllowed": "Your role can't make this change.",
       "shopChanged": "This page is for another shop: you switched shop in another tab. Reload the page.",

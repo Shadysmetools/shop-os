@@ -23,10 +23,10 @@ let ahmed: TestUser, hoda: TestUser, karim: TestUser, mona: TestUser;
 let shopA: string, shopB: string, monasContact: string;
 let phones = 10000000;
 
-async function newContact(shopId: string) {
+async function newContact(shopId: string, name = `Ledger ${run}`) {
   const res = await asAdmin("POST", "contacts", {
     shop_id: shopId,
-    name: `Ledger ${run}`,
+    name,
     phone: `+2010${phones++}`,
   });
   expect(res.status, JSON.stringify(res.body)).toBe(201);
@@ -97,7 +97,7 @@ afterAll(async () => {
 contactLedgerContract("supabase", () => ({
   repo: repoFor(ahmed),
   shopId: shopA,
-  newContact: () => newContact(shopA),
+  newContact: (name) => newContact(shopA, name),
   addEntry,
   otherShopContactId: monasContact,
 }));
@@ -145,6 +145,14 @@ describe("contact_ledger: who may do what", () => {
     expect((await asUser(mona, "GET", balances)).body).toEqual([]);
     expect((await asUser(null, "GET", balances)).status).toBe(401);
     expect(await repoFor(mona).statement(shopA, id)).toEqual([]);
+    const page = { page: 1, pageSize: 100 };
+    expect((await repoFor(karim).owing(shopA, page)).total).toBeGreaterThan(0);
+    expect((await repoFor(mona).owing(shopA, page)).total).toBe(0);
+    const nobody = await asUser(null, "POST", "rpc/contacts_owing", {
+      p_shop_id: shopA,
+      p_pattern: "%",
+    });
+    expect(nobody.status).toBe(401);
   });
 
   it("a cashier sees the balance and first names only; the owner, names and emails", async () => {
@@ -222,6 +230,21 @@ describe("contact_ledger: who may do what", () => {
     // So big that JavaScript could no longer add it up exactly: refused.
     const huge = { ...line, amount: 2_000_000_000_001 };
     expect((await asAdmin("POST", "contact_ledger", huge)).status).toBe(400);
+  });
+
+  it("who owes me: not the archived ones; the same debt keeps its page", async () => {
+    const name = `Same ${run}`;
+    const ids = [];
+    for (let n = 0; n < 4; n++) ids.push(await newContact(shopA, name));
+    for (const id of ids) await addEntry(id, "invoice", 500);
+    await asAdmin("PATCH", `contacts?id=eq.${ids.pop()}`, { is_active: false });
+    const pages = await Promise.all(
+      [1, 2, 3].map((page) =>
+        repoFor(ahmed).owing(shopA, { query: name, page, pageSize: 1 }),
+      ),
+    );
+    expect(pages.map((p) => p.total)).toEqual([3, 3, 3]);
+    expect(pages.map((p) => p.items[0].id)).toEqual([...ids].sort());
   });
 
   it("a contact with lines can't be deleted, not even by an admin", async () => {

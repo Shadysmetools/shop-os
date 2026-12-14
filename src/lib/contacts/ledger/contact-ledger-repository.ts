@@ -1,3 +1,5 @@
+import type { ContactType } from "../contact-repository";
+
 // T-CON-4: who owes whom (PRD 03). The stock ledger's idea, for money: a
 // balance is never a number someone edits, it is the sum of lines.
 //
@@ -41,6 +43,20 @@ export type ContactBalance = {
   opening: number | null; // the part set as opening balance; null = never set
 };
 
+/** Someone who owes us, as the list shows them. */
+export type Debtor = {
+  id: string;
+  name: string;
+  phone: string;
+  type: ContactType;
+  balance: number; // piastres, always above 0
+};
+export type OwingSearch = {
+  query?: string; // part of a name or phone, as typed; empty = everyone
+  page: number; // from 1
+  pageSize: number;
+};
+
 /** Expected problems, returned (not thrown) so callers must handle them. */
 export type LedgerError =
   | "notFound" // no such contact in this shop
@@ -58,6 +74,12 @@ export interface ContactLedgerRepository {
   balance(shopId: string, contactId: string): Promise<ContactBalance>;
   /** Balances for a page of contacts, in one query. None = not in the map. */
   balances(shopId: string, contactIds: string[]): Promise<Map<string, number>>;
+  /** "Who owes me": active contacts with a balance above 0, the biggest
+   * first, one page at a time; and how many there are. */
+  owing(
+    shopId: string,
+    search: OwingSearch,
+  ): Promise<{ items: Debtor[]; total: number }>;
   /** The contact's lines, newest first (at most `limit`). */
   statement(
     shopId: string,

@@ -25,7 +25,7 @@ export default async function NewContactPage({
     <Page size="form">
       <PageHeader title={t("addTitle")} />
       <ContactForm
-        initialType={type ?? "customer"}
+        initialType={type === "supplier" ? "supplier" : "customer"}
         canSetLimit={can(membership.role, "contacts.creditLimit")}
         decimals={moneyDecimals(membership.shop.currency)}
         shopId={membership.shop.id}
