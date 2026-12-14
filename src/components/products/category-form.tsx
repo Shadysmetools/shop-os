@@ -10,6 +10,7 @@ import {
   type SubmitEvent,
 } from "react";
 
+import { orNoAnswer } from "@/components/app/or-no-answer";
 import { useSendOnce } from "@/components/app/use-send-once";
 import { FormField } from "@/components/auth/form-field";
 import { useHydrated } from "@/components/auth/use-hydrated";
@@ -24,12 +25,15 @@ import { categoryNameSchema } from "@/lib/validation/products";
 // "Add category" (T-INV-2). Checked here, again in the Server Action, then
 // by the database. After a success the box is emptied for the next one; after
 // an error ("already have this name") what you typed stays.
+// A dropped connection keeps what was typed (#175).
+const add = orNoAnswer(addCategoryAction, { formError: "noAnswer" });
+
 export function CategoryForm({ shopId }: { shopId: string }) {
   const t = useTranslations("Products");
   const [state, formAction, pending] = useActionState<
     CategoryFormState,
     FormData
-  >(addCategoryAction, {});
+  >(add, {});
   const [clientErrors, setClientErrors] = useState<Record<
     string,
     string

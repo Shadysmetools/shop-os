@@ -11,6 +11,7 @@ import {
   type SubmitEvent,
 } from "react";
 
+import { orNoAnswer } from "@/components/app/or-no-answer";
 import { SaveBar } from "@/components/app/save-bar";
 import { useSendOnce } from "@/components/app/use-send-once";
 import { FormField } from "@/components/auth/form-field";
@@ -44,6 +45,11 @@ const selectClass =
 // now); everything else is under "More details" (a native <details>:
 // works before the page is ready). Editing shows every field and no
 // quantity (stock changes go through "Adjust stock").
+// A dropped connection keeps what was typed (#175). A new product could be
+// added twice, so check first; an edit can just be saved again.
+const add = orNoAnswer(saveProductAction, { formError: "noAnswerCheck" });
+const edit = orNoAnswer(saveProductAction, { formError: "noAnswer" });
+
 export function ProductForm({
   product,
   categories,
@@ -61,7 +67,7 @@ export function ProductForm({
   const [state, formAction, pending] = useActionState<
     ProductFormState,
     FormData
-  >(saveProductAction, {});
+  >(product ? edit : add, {});
   const [clientErrors, setClientErrors] = useState<Record<
     string,
     string

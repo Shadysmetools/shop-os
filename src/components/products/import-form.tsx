@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { startTransition, useActionState, useRef, useState } from "react";
 
+import { orNoAnswer } from "@/components/app/or-no-answer";
 import { useSendOnce } from "@/components/app/use-send-once";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -77,17 +78,25 @@ export function ImportForm({ shopId }: { shopId: string }) {
   );
 }
 
+// A dropped connection keeps the file and the preview (#175).
+const readFile = orNoAnswer(previewImportAction, {
+  formError: "noAnswerPreview",
+});
+const importFile = orNoAnswer(importProductsAction, {
+  formError: "noAnswerCheck",
+});
+
 function ImportSteps({ file, shopId }: { file: File; shopId: string }) {
   const t = useTranslations("Products.import");
   const tErrors = useTranslations("Products.errors");
   const [preview, previewAction, previewing] = useActionState<
     ImportState,
     FormData
-  >(previewImportAction, {});
+  >(readFile, {});
   const [result, importAction, importing] = useActionState<
     ImportState,
     FormData
-  >(importProductsAction, {});
+  >(importFile, {});
 
   const canImport = useSendOnce(result);
   // Show the error of whichever step ran last: an old import error must

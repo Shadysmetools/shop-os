@@ -3,11 +3,15 @@
 import { useTranslations } from "next-intl";
 import { useActionState, useEffect, useRef, useState } from "react";
 
+import { orNoAnswer } from "@/components/app/or-no-answer";
 import { Button } from "@/components/ui/button";
 import { deleteNoteAction, type NoteFormState } from "@/lib/contact-actions";
 
 // "Delete" on a note (T-CON-5), with a question first: a deleted note can't
 // come back. Same pattern as removing a member (T-ACC-14).
+// A dropped connection keeps what was typed (#175).
+const remove = orNoAnswer(deleteNoteAction, { formError: "noAnswerStep" });
+
 export function DeleteNote({
   shopId,
   contactId,
@@ -19,7 +23,7 @@ export function DeleteNote({
 }) {
   const t = useTranslations("Contacts");
   const [state, action, pending] = useActionState<NoteFormState, FormData>(
-    deleteNoteAction,
+    remove,
     {},
   );
   const [confirming, setConfirming] = useState(false);

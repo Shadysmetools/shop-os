@@ -4,7 +4,6 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import {
   startTransition,
-  useActionState,
   useEffect,
   useRef,
   useState,
@@ -13,6 +12,7 @@ import {
 
 import { choiceClass } from "@/components/app/choice-class";
 import { SaveBar } from "@/components/app/save-bar";
+import { useSafeActionState } from "@/components/app/use-safe-action-state";
 import { FormField } from "@/components/auth/form-field";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -45,10 +45,10 @@ export function OpeningBalanceForm({
   decimals: number;
 }) {
   const t = useTranslations("Contacts");
-  const [state, formAction, pending] = useActionState<
-    ContactFormState,
-    FormData
-  >(saveOpeningBalanceAction, {});
+  const { state, send, early, pending } = useSafeActionState<ContactFormState>(
+    saveOpeningBalanceAction,
+    ({ values }) => ({ formError: "noAnswerCheck", values }),
+  );
   const [clientErrors, setClientErrors] = useState<Record<
     string,
     string
@@ -75,13 +75,13 @@ export function OpeningBalanceForm({
       return;
     }
     setClientErrors(null);
-    startTransition(() => formAction(data));
+    startTransition(() => send(data));
   }
 
   return (
     <form
       ref={form}
-      action={formAction}
+      action={early}
       onSubmit={onSubmit}
       noValidate
       className="flex flex-col gap-4"

@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import { choiceClass } from "@/components/app/choice-class";
+import { orNoAnswer } from "@/components/app/or-no-answer";
 import { useSendOnce } from "@/components/app/use-send-once";
 import { FormField } from "@/components/auth/form-field";
 import { useHydrated } from "@/components/auth/use-hydrated";
@@ -25,6 +26,9 @@ import { adjustStockAction, type StockFormState } from "@/lib/stock-actions";
 // then the reasons that fit as chips (opening and count add; count,
 // damaged and lost remove). Checked here, again in the Server Action
 // (a reason that doesn't fit is refused), then by the database.
+// A dropped connection keeps what was typed (#175).
+const adjust = orNoAnswer(adjustStockAction, { formError: "noAnswerCheck" });
+
 export function AdjustStockForm({
   productId,
   hasMovements,
@@ -34,7 +38,7 @@ export function AdjustStockForm({
 }) {
   const t = useTranslations("Stock");
   const [state, formAction, pending] = useActionState<StockFormState, FormData>(
-    adjustStockAction,
+    adjust,
     {},
   );
   const [clientErrors, setClientErrors] = useState<Record<

@@ -3,13 +3,13 @@
 import { useLocale, useTranslations } from "next-intl";
 import {
   startTransition,
-  useActionState,
   useEffect,
   useRef,
   useState,
   type SubmitEvent,
 } from "react";
 
+import { useSafeActionState } from "@/components/app/use-safe-action-state";
 import { FormField } from "@/components/auth/form-field";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -42,10 +42,10 @@ export function SettingsForm({ shop, shopId }: { shop: Shop; shopId: string }) {
   const currencyNames = new Intl.DisplayNames(locale, { type: "currency" });
   const logoInput = useRef<HTMLInputElement>(null);
   const [logoName, setLogoName] = useState("");
-  const [state, formAction, pending] = useActionState<
-    SettingsFormState,
-    FormData
-  >(saveSettingsAction, {});
+  const { state, send, early, pending } = useSafeActionState<SettingsFormState>(
+    saveSettingsAction,
+    { formError: "noAnswer" },
+  );
   const [clientErrors, setClientErrors] = useState<Record<
     string,
     string
@@ -86,13 +86,13 @@ export function SettingsForm({ shop, shopId }: { shop: Shop; shopId: string }) {
       return;
     }
     setClientErrors(null);
-    startTransition(() => formAction(data));
+    startTransition(() => send(data));
   }
 
   return (
     <form
       ref={form}
-      action={formAction}
+      action={early}
       onSubmit={onSubmit}
       onReset={() => setLogoName("")}
       noValidate

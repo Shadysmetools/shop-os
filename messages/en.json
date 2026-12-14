@@ -168,7 +168,8 @@
       "generic": "Something went wrong. Please try again.",
       "shopChanged": "This page is for another shop: you switched shop in another tab. Reload the page.",
       "dailyLimit": "You've sent 20 invites today. You can send more tomorrow.",
-      "notFound": "This invite is gone. Reload the page."
+      "notFound": "This invite is gone. Reload the page.",
+      "noAnswerCheck": "No answer, so the invite may be sent already. Check your internet, then look at the pending invites in a new tab before you send again."
     },
     "members": {
       "title": "Members",
@@ -246,7 +247,8 @@
       "logoFailed": "The logo couldn't be uploaded. Please try again.",
       "notAllowed": "Only the shop owner can change settings.",
       "generic": "Something went wrong. Please try again.",
-      "shopChanged": "This page is for another shop: you switched shop in another tab. Reload the page."
+      "shopChanged": "This page is for another shop: you switched shop in another tab. Reload the page.",
+      "noAnswer": "No answer. Check your internet, then save again. It won't be saved twice."
     }
   },
   "Products": {
@@ -279,7 +281,9 @@
       "skuScientific": "Excel changed this SKU to a number like 6.22E+12. In Excel, format the column as Text and type it again",
       "barcodeScientific": "Excel changed this barcode to a number like 6.22E+12. In Excel, format the column as Text and type it again",
       "openingInvalid": "Enter the quantity you have now, 0 or more",
-      "openingWholeUnits": "Pieces and boxes are whole numbers"
+      "openingWholeUnits": "Pieces and boxes are whole numbers",
+      "noAnswer": "No answer. Check your internet, then save again. It won't be saved twice.",
+      "noAnswerCheck": "No answer, so it may be saved already. Check your internet, then look in a new tab before you save again."
     },
     "list": {
       "title": "Products",
@@ -388,7 +392,9 @@
         "notAllowed": "Your role can't add products.",
         "shopChanged": "This page is for another shop: you switched shop in another tab. Reload the page.",
         "generic": "Something went wrong. Nothing was imported. Try again.",
-        "badQuotes": "A quote mark (\") in the file is never closed, so the rows after it can't be read. Fix it in Excel and save again."
+        "badQuotes": "A quote mark (\") in the file is never closed, so the rows after it can't be read. Fix it in Excel and save again.",
+        "noAnswerPreview": "No answer. Check your internet, then preview again.",
+        "noAnswerCheck": "No answer, so the products may be in already. Check your internet, then look at your products in a new tab before you import again."
       },
       "templateTip": "Tip: in Excel, format the SKU and barcode columns as Text before typing, or long barcodes turn into numbers like 6.22E+12."
     }
@@ -448,7 +454,8 @@
       "notFound": "This product isn't in your shop",
       "notAllowed": "Only the owner or a manager can change stock.",
       "generic": "Something went wrong. Nothing was saved. Try again.",
-      "reasonDirection": "That reason doesn't go with this choice. Pick one of the reasons shown."
+      "reasonDirection": "That reason doesn't go with this choice. Pick one of the reasons shown.",
+      "noAnswerCheck": "No answer, so it may be saved already. Check your internet, then look in a new tab before you save again."
     },
     "someone": "Someone in the shop"
   },
@@ -569,7 +576,11 @@
       "generic": "Something went wrong. Nothing was saved. Try again.",
       "noteRequired": "Write the note first",
       "noteTooLong": "A note must be 300 characters or less",
-      "noteNotDeleted": "This note wasn't deleted: someone else wrote it, or it's already gone. Reload the page."
+      "noteNotDeleted": "This note wasn't deleted: someone else wrote it, or it's already gone. Reload the page.",
+      "noAnswer": "No answer. Check your internet, then save again. It won't be saved twice.",
+      "noAnswerNew": "No answer. Check your internet, then save again. If it says this phone is already used, the first try worked.",
+      "noAnswerCheck": "No answer, so it may be saved already. Check your internet, then look in a new tab before you save again.",
+      "noAnswerStep": "No answer. Check your internet, then reload the page to see if it worked."
     },
     "notes": {
       "title": "Notes",
