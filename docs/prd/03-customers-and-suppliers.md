@@ -24,7 +24,8 @@ Replace the credit notebook ("الدفتر"). Hany, the spare-parts owner, sells
 
 - Name and phone are required. Phone is stored in one normal format: `+20...` for Egypt (`+201001234567`), `+` and the country code for others (T-CON-1). One phone = one contact per shop. Hotlines (`19xxx`) and `0800` numbers are not supported: use the person's mobile.
 - A balance is never typed. It is the sum of ledger entries (opening, invoices, payments, returns, bills).
-- Positive balance means the contact owes the shop. Negative means the shop owes the contact.
+- **The sign rule (T-CON-4), for every ledger entry and every balance:** plus (+) means the contact owes the shop, minus (-) means the shop owes the contact. A credit invoice of 500 is +500; their payment of 200 is -200; the balance is 300. A supplier's bill of 1,500 is -1,500; our payment of 1,000 to them is +1,000; the balance is -500.
+- An opening balance typed wrong is fixed by typing the right one: Shop OS adds a new line with the difference and keeps the old line.
 - Contacts with history are archived, never deleted.
 - Everyone can view contacts. Only owners and managers can record opening balances, set credit limits and archive a contact.
 
