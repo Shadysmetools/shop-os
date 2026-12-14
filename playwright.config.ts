@@ -35,6 +35,9 @@ export default defineConfig({
     ? undefined
     : {
         command: isCI ? "pnpm start" : "pnpm dev",
+        // Shows the Google button, which google-sign-in.spec.ts tests. If you
+        // already have `pnpm dev` running, put this in your .env.local.
+        env: { GOOGLE_SIGN_IN_ENABLED: "true" },
         url: `http://localhost:${port}`,
         reuseExistingServer: !isCI,
         timeout: 120_000,
