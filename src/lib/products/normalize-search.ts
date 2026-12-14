@@ -43,6 +43,13 @@ export function normalizeSearch(text: string): string {
   return result.toLowerCase();
 }
 
+/**
+ * Normalised text -> an ILIKE pattern "contains this". \, % and _ are
+ * escaped: the text is matched as plain text.
+ */
+export const containsPattern = (normalized: string) =>
+  `%${normalized.replace(/[\\%_]/g, "\\$&")}%`;
+
 /** [typed, normalized]: the cases both normalizers must agree on. */
 export const normalizeSearchExamples: [string, string][] = [
   ["شاحن أيفون", "شاحن ايفون"],

@@ -172,20 +172,20 @@ describe("saveContact: edit", () => {
   });
 });
 
-describe("contactSearchSchema: the list's address (?type=&page=)", () => {
+describe("contactSearchSchema: the list's address (?type=&q=&page=)", () => {
   it.each([
-    [{}, { type: null, page: 1 }],
+    [{}, { type: null, q: "", page: 1 }],
     [
-      { type: "supplier", page: "3" },
-      { type: "supplier", page: 3 },
+      { type: "supplier", q: " احمد\u0000 ", page: "3" },
+      { type: "supplier", q: "احمد", page: 3 },
     ],
     [
       { type: "both", page: "-1" },
-      { type: null, page: 1 },
+      { type: null, q: "", page: 1 },
     ],
     [
       { type: ["customer", "x"], page: "abc" },
-      { type: "customer", page: 1 },
+      { type: "customer", q: "", page: 1 },
     ],
   ])("%j -> %j", (params, expected) => {
     expect(contactSearchSchema.parse(params)).toEqual(expected);

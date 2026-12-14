@@ -192,6 +192,49 @@ export function contactRepositoryContract(
         expect(await ids(9999)).toEqual([]);
       });
 
+      it("by name or phone, in this tab only, with pages (T-CON-3)", async () => {
+        const { repo, shopId, otherShop } = setup();
+        const word = `كلمة${newMobile()}`;
+        const mobile = newMobile();
+        const customer = await add({
+          name: `أحمد ${word}`,
+          phone: `0${mobile}`,
+        });
+        const supplier = await add({ name: `منى ${word}`, type: "supplier" });
+        const gone = await add({ name: `Gone ${word}` });
+        await repo.archive(shopId, gone.id);
+        await otherShop.repo.create(
+          otherShop.shopId,
+          contactInput({ name: `Other ${word}` }),
+        );
+        const found = async (query: string, more = {}) => {
+          const { items, total } = await repo.search(shopId, {
+            ...everything,
+            query,
+            ...more,
+          });
+          return [total, ...items.map((c) => c.id)];
+        };
+
+        const typed = word.replace("ة", "ه");
+        expect(await found(typed)).toEqual([2, supplier.id, customer.id]);
+        expect(await found(typed, { type: "customer" })).toEqual([
+          1,
+          customer.id,
+        ]);
+        expect(await found(typed, { page: 2, pageSize: 1 })).toEqual([
+          2,
+          customer.id,
+        ]);
+        expect(await found(typed, { page: 9, pageSize: 1 })).toEqual([2]);
+        expect(await found(`احمد ${typed}`)).toEqual([1, customer.id]);
+        expect(await found(`0${mobile}`)).toEqual([1, customer.id]);
+        expect(await found(`+20 ${mobile}`)).toEqual([1, customer.id]);
+        // Plain text, not wildcards.
+        for (const query of ["%%%", "___", "\\", "*,()"])
+          expect(await found(query)).toEqual([0]);
+      });
+
       it("leaves out archived contacts and other shops' contacts", async () => {
         const { repo, shopId, otherShop } = setup();
         const gone = await add();

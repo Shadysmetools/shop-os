@@ -68,16 +68,19 @@ export const pageParam = z.preprocess((value) => {
   return typeof text === "string" && /^\d+$/.test(text) ? Number(text) : 1;
 }, z.int().min(1).max(100_000).catch(1));
 
+// ?q=: the search box, at most 100 characters.
+export const searchParam = z.preprocess(
+  firstValue,
+  z
+    .string()
+    .catch("")
+    .transform((q) => withoutInvisible(q).trim().slice(0, 100)),
+);
+
 export const PRODUCT_PAGE_SIZE = 25;
 
 export const productSearchSchema = z.object({
-  q: z.preprocess(
-    firstValue,
-    z
-      .string()
-      .catch("")
-      .transform((q) => withoutInvisible(q).trim().slice(0, 100)),
-  ),
+  q: searchParam,
   category: z.preprocess(firstValue, z.uuid().nullable().catch(null)),
   page: pageParam,
 });

@@ -5,6 +5,7 @@ import { normalizePhone } from "@/lib/contacts/normalize-phone";
 import {
   firstValue,
   pageParam,
+  searchParam,
   withoutInvisible,
 } from "@/lib/validation/products";
 
@@ -50,7 +51,7 @@ export const contactInputSchema = z.object({
   taxId: optionalText(50, "taxIdTooLong"),
 });
 
-// The list's address: ?type=customer|supplier&page=. Anyone can type
+// The list's address: ?type=customer|supplier&q=&page=. Anyone can type
 // anything there, so a bad value just falls back to everyone, page 1.
 export const CONTACT_PAGE_SIZE = 25;
 
@@ -59,5 +60,6 @@ export const contactSearchSchema = z.object({
     firstValue,
     z.enum(["customer", "supplier"]).nullable().catch(null),
   ),
+  q: searchParam,
   page: pageParam,
 });
