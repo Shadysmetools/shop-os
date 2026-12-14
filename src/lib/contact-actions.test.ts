@@ -5,6 +5,7 @@ const membership = vi.hoisted(() => ({ current: vi.fn() }));
 const requireUser = vi.hoisted(() => vi.fn());
 const saveContact = vi.hoisted(() => vi.fn());
 const saveOpening = vi.hoisted(() => vi.fn());
+const notes = vi.hoisted(() => ({ add: vi.fn(), remove: vi.fn() }));
 const redirect = vi.hoisted(() =>
   vi.fn(() => {
     throw new Error("NEXT_REDIRECT");
@@ -20,11 +21,21 @@ vi.mock("@/lib/contacts/contact-form", async (original) => ({
   saveContact,
 }));
 vi.mock("@/lib/contacts/ledger/opening-form", () => ({ saveOpening }));
+vi.mock("@/lib/contacts/notes/supabase-contact-note-repository", () => ({
+  SupabaseContactNoteRepository: class {
+    add = notes.add;
+    remove = notes.remove;
+  },
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect }));
 
-const { saveContactAction, saveOpeningBalanceAction } =
-  await import("./contact-actions");
+const {
+  addNoteAction,
+  deleteNoteAction,
+  saveContactAction,
+  saveOpeningBalanceAction,
+} = await import("./contact-actions");
 
 const form = (fields: Record<string, string> = {}) => {
   const data = new FormData();
@@ -180,5 +191,63 @@ describe("saveOpeningBalanceAction", () => {
     vi.spyOn(console, "error").mockImplementationOnce(() => {});
     saveOpening.mockRejectedValueOnce(new Error("down"));
     expect(await save()).toEqual({ formError: "generic", values: typed });
+  });
+});
+
+// T-CON-5.
+describe("notes", () => {
+  const id = "0b9c2f7e-8a51-4c8e-9d0f-1d2c3b4a5e6f";
+  const add = (fields: Record<string, string> = {}) =>
+    addNoteAction(
+      {},
+      form({ contactId: id, body: "Pays on Thursdays", ...fields }),
+    );
+  const remove = (fields: Record<string, string> = {}) =>
+    deleteNoteAction({}, form({ contactId: id, noteId: id, ...fields }));
+
+  it("a cashier adds a note in the open shop, cleaned up", async () => {
+    notes.add.mockResolvedValue({ ok: true });
+    expect(await add({ body: "  Pays on\u200b Thursdays " })).toEqual({
+      saved: true,
+    });
+    expect(notes.add).toHaveBeenCalledWith("shop-a", id, "Pays on Thursdays");
+  });
+
+  it.each([
+    ["", "noteRequired"],
+    ["   ", "noteRequired"],
+    ["x".repeat(301), "noteTooLong"],
+  ])("refuses %j", async (body, error) => {
+    expect(await add({ body })).toEqual({ errors: { body: error } });
+    expect(notes.add).not.toHaveBeenCalled();
+  });
+
+  it("another shop's page, a made-up id, no shop or an outage: nothing happens", async () => {
+    for (const act of [add, remove]) {
+      expect(await act({ shopId: "shop-b" })).toEqual({
+        formError: "shopChanged",
+      });
+      expect(await act({ contactId: "1" })).toEqual({ formError: "notFound" });
+      membership.current.mockResolvedValueOnce(null);
+      expect(await act()).toEqual({ formError: "notAllowed" });
+      membership.current.mockRejectedValueOnce(new Error("down"));
+      expect(await act()).toEqual({ formError: "generic" });
+    }
+    expect(await remove({ noteId: "1" })).toEqual({ formError: "notFound" });
+    expect(notes.add).not.toHaveBeenCalled();
+    expect(notes.remove).not.toHaveBeenCalled();
+  });
+
+  it("deletes; a note that isn't mine or is gone says so", async () => {
+    notes.remove.mockResolvedValueOnce({ ok: true });
+    expect(await remove()).toEqual({ saved: true });
+    expect(notes.remove).toHaveBeenCalledWith("shop-a", id);
+    notes.remove.mockResolvedValueOnce({ ok: false, error: "noteNotDeleted" });
+    expect(await remove()).toEqual({ formError: "noteNotDeleted" });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    notes.remove.mockRejectedValueOnce(new Error("down"));
+    expect(await remove()).toEqual({ formError: "generic" });
+    notes.add.mockRejectedValueOnce(new Error("down"));
+    expect(await add()).toEqual({ formError: "generic" });
   });
 });

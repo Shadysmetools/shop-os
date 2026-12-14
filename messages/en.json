@@ -564,7 +564,24 @@
       "notFound": "This contact doesn't exist",
       "notAllowed": "Your role can't make this change.",
       "shopChanged": "This page is for another shop: you switched shop in another tab. Reload the page.",
-      "generic": "Something went wrong. Nothing was saved. Try again."
+      "generic": "Something went wrong. Nothing was saved. Try again.",
+      "noteRequired": "Write the note first",
+      "noteTooLong": "A note must be 300 characters or less",
+      "noteNotDeleted": "This note wasn't deleted: someone else wrote it, or it's already gone. Reload the page."
+    },
+    "notes": {
+      "title": "Notes",
+      "label": "New note",
+      "placeholder": "Prefers delivery on Sunday",
+      "add": "Add note",
+      "added": "Note added.",
+      "empty": "No notes yet.",
+      "delete": "Delete",
+      "confirm": "Delete this note? It can't come back.",
+      "confirmYes": "Yes, delete",
+      "keep": "No, keep it",
+      "loadMore": "Load more",
+      "latest": "Showing the latest {count} notes."
     }
   }
 }
