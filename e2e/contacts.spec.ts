@@ -322,3 +322,99 @@ test("an old link past the last page opens the last page", async ({
   await expect(page).toHaveURL(/\/app\/contacts\?type=customer$/);
   await expect(visibleNames(page)).toHaveText(["Customer Only"]);
 });
+
+// T-CON-3: results while typing, without a button.
+test("typing part of a name or phone finds the contact", async ({
+  browser,
+}) => {
+  const { shopId, cashier } = await makeShop();
+  await addContacts([
+    {
+      shop_id: shopId,
+      name: "أحمد علي",
+      type: "customer",
+      phone: "+201001234567",
+    },
+    { shop_id: shopId, name: "منى", phone: "+201112223334", type: "supplier" },
+  ]);
+  const page = await logIn(browser, cashier, "ar", { viewport: phone });
+  await page.goto("/app/contacts");
+  const box = page.getByRole("searchbox", { name: "ابحث بالاسم أو الرقم" });
+  const list = page.getByRole("main").getByRole("listitem");
+  await expect(list).toHaveCount(2);
+
+  // No hamza; the box keeps the focus, so I can go on typing.
+  await box.pressSequentially("احمد", { delay: 40 });
+  await expect(list).toHaveCount(1);
+  await expect(list).toContainText("أحمد علي");
+  await expect(box).toBeFocused();
+  await expect(box).toHaveValue("احمد");
+
+  // A phone the way people type it, in Arabic digits too.
+  await box.fill("٠١١١ ٢٢٢");
+  await expect(list).toHaveCount(1);
+  await expect(list).toContainText("منى");
+
+  // The tab and the search work together, and the box keeps the text.
+  await page.getByRole("link", { name: "العملاء", exact: true }).click();
+  await expect(page.getByText("مفيش حد بالاسم أو الرقم ده")).toBeVisible();
+  await expect(box).toHaveValue("٠١١١ ٢٢٢");
+  await page.getByRole("link", { name: "امسح البحث" }).click();
+  await expect(list).toHaveCount(1);
+  await expect(list).toContainText("أحمد علي");
+  await expect(box).toHaveValue("");
+  await expect(page).toHaveURL(/\/app\/contacts\?type=customer$/);
+});
+
+test("fast typing asks once, for the last text", async ({ browser }) => {
+  const { shopId, owner } = await makeShop();
+  await addContacts([
+    { shop_id: shopId, name: "Customer Delta", phone: `+2${newMobile()}` },
+    { shop_id: shopId, name: "Customer Omar", phone: `+2${newMobile()}` },
+  ]);
+  const page = await logIn(browser, owner, "en");
+  await page.goto("/app/contacts?page=1");
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    const q = new URL(request.url()).searchParams.get("q");
+    if (q) asked.push(q);
+  });
+  await page
+    .getByRole("searchbox", { name: "Search by name or phone" })
+    .pressSequentially("delta", { delay: 30 });
+  await expect(visibleNames(page)).toHaveText(["Customer Delta"]);
+  await expect(page).toHaveURL(/\/app\/contacts\?q=delta$/);
+  expect(new Set(asked)).toEqual(new Set(["delta"]));
+
+  // Open the contact, then Back: the search is still there.
+  await visibleNames(page).click();
+  await expect(
+    page.getByRole("heading", { name: "Customer Delta" }),
+  ).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("searchbox")).toHaveValue("delta");
+  await expect(visibleNames(page)).toHaveText(["Customer Delta"]);
+});
+
+test("search works before the page is ready: Enter", async ({ browser }) => {
+  const { shopId, owner } = await makeShop();
+  await addContacts([
+    {
+      shop_id: shopId,
+      name: "Customer Delta",
+      type: "customer",
+      phone: `+2${newMobile()}`,
+    },
+    {
+      shop_id: shopId,
+      name: "Supplier Delta",
+      type: "supplier",
+      phone: `+2${newMobile()}`,
+    },
+  ]);
+  const page = await logIn(browser, owner, "en", { javaScriptEnabled: false });
+  await page.goto("/app/contacts?type=supplier");
+  await page.getByRole("searchbox").fill("delta");
+  await page.getByRole("searchbox").press("Enter");
+  await expect(visibleNames(page)).toHaveText(["Supplier Delta"]);
+});
