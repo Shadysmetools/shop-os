@@ -291,14 +291,15 @@ test("scans faster than the answers: none is cut off, lost or left out", async (
   await expect(page.getByLabel("Quantity of Tea")).toHaveValue("3");
   await expect(page.getByText("Not added: 6229999999999")).toBeVisible();
   // Typed just before a scan's answer: it's still searched.
-  await scan("6229999999999");
-  await page.waitForTimeout(500);
+  await scan("6221000000017");
+  await page.waitForTimeout(600);
   await page.keyboard.type("ric");
   await expect(page.getByRole("button", { name: /Rice/ })).toBeVisible();
   await button(page, "OK").click();
   await expect(page.getByText(/Not added/)).toHaveCount(0);
+  await expect(page.getByLabel("Quantity of Tea")).toHaveValue("4");
   await button(page, "Save quotation").click();
-  await expect(page.getByText("EGP 31.50").first()).toBeVisible();
+  await expect(page.getByText("EGP 42.00").first()).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Q-0001");
 });
 
