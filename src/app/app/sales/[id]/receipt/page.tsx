@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { NotAllowed } from "@/components/app/not-allowed";
 import { Page } from "@/components/app/page";
 import { cardClass, Chip } from "@/components/app/page-layout";
+import { ShopLogo } from "@/components/app/shop-logo";
 import { ReceiptActions } from "@/components/sales/receipt-actions";
 import { LineDiscount, SaleDiscount } from "@/components/sales/sale-discount";
 import { getMyMembership, requireUser } from "@/lib/auth";
@@ -13,13 +14,14 @@ import { can } from "@/lib/permissions";
 import { paymentRows } from "@/lib/sales/payment-rows";
 import { productName } from "@/lib/sales/product-name";
 import { SupabaseSalesRepository } from "@/lib/sales/supabase-sales-repository";
+import { signedLogoUrl } from "@/lib/shop/logo-url";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { saleIdParam } from "@/lib/validation/sales";
 
 // The receipt of a quick sale (T-SAL-3): opens after Pay. A simple one to look
-// at and print; the 80 mm layout, the logo and the PDF are T-SAL-7. Only quick
-// sales. It says how it was paid and the change (T-SAL-4).
+// at and print. Only quick sales. T-SAL-7: on paper it is 72 mm wide, what an
+// 80 mm printer can print, in black only, with the shop's logo. It says how it was paid and the change (T-SAL-4).
 export default async function ReceiptPage({
   params,
 }: PageProps<"/app/sales/[id]/receipt">) {
@@ -40,14 +42,28 @@ export default async function ReceiptPage({
   const t = await getTranslations("Sales");
   const locale = (await getLocale()) === "en" ? "en" : "ar";
   const money = (amount: number) => formatMoney(amount, shop.currency, locale);
+  const logoUrl = await signedLogoUrl(shop.logo_url);
   const posted = sale.status === "posted";
   return (
     <Page size="narrow">
+      {/* No browser margins on the paper roll, on this page only. */}
+      <style>{"@page { margin: 0 }"}</style>
       <article
         aria-labelledby="receipt"
-        className={cn(cardClass, "space-y-4 print:border-0 print:shadow-none")}
+        className={cn(
+          cardClass,
+          "space-y-4 print:mx-auto print:max-w-[72mm] print:rounded-none print:border-0 print:px-0 print:py-2 print:text-black print:shadow-none print:[&_*]:border-black print:[&_*]:text-black",
+        )}
       >
         <header className="space-y-1 text-center">
+          {logoUrl && (
+            <ShopLogo
+              name={shop.name}
+              url={logoUrl}
+              alt={shop.name}
+              className="mx-auto size-16 object-contain print:border-0"
+            />
+          )}
           <p className="text-xl font-bold wrap-anywhere">
             <bdi>{shop.name}</bdi>
           </p>

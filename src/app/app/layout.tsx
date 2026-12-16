@@ -109,7 +109,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
       <Container
         className={
           membership
-            ? "flex flex-1 flex-col pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:pt-6 md:pb-6"
+            ? "flex flex-1 flex-col pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:pt-6 md:pb-6 print:p-0"
             : "flex flex-1 flex-col py-4 sm:py-6"
         }
       >

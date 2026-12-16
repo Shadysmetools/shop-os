@@ -7,7 +7,20 @@ import { useEffect } from "react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 
-import { DownloadPdf } from "./download-pdf";
+import { InvoiceLinks } from "./invoice-links";
+
+// The logo is on the receipt (T-SAL-7), and Enter right after a sale is faster
+// than a picture. Wait for it, but never more than 2 seconds.
+async function print() {
+  const pictures = [
+    ...document.querySelectorAll<HTMLImageElement>("main img, article img"),
+  ];
+  await Promise.race([
+    Promise.allSettled(pictures.map((picture) => picture.decode())),
+    new Promise((resolve) => setTimeout(resolve, 2000)),
+  ]);
+  window.print();
+}
 
 // Under a receipt (T-SAL-3). Enter prints, F2 starts the next sale.
 export function ReceiptActions({
@@ -36,7 +49,7 @@ export function ReceiptActions({
   return (
     <div className="flex flex-wrap gap-2 print:hidden">
       {canPrint && (
-        <Button autoFocus onClick={() => window.print()}>
+        <Button autoFocus onClick={print}>
           {t("print")}
         </Button>
       )}
@@ -53,7 +66,7 @@ export function ReceiptActions({
           F2
         </kbd>
       </Link>
-      {canPrint && <DownloadPdf id={id} />}
+      {canPrint && <InvoiceLinks id={id} />}
       <Link
         href={`/app/sales/${id}`}
         className={buttonVariants({ variant: "ghost" })}

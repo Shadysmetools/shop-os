@@ -6,11 +6,12 @@ import { extractText, getDocumentProxy } from "unpdf";
 import {
   asAdmin,
   asStorageUser,
+  asUser,
   rowsOf,
   signUp,
 } from "../src/test/local-supabase";
 
-// T-SAL-7 (#33): the invoice as a PDF. Needs local Supabase (`pnpm db:start`).
+// T-SAL-7 (#33): the invoice as a PDF, sent on WhatsApp, and the 80 mm receipt. Needs local Supabase (`pnpm db:start`).
 
 const password = "a-good-password-1";
 const origin = "http://localhost:3000";
@@ -173,4 +174,143 @@ test("only for who may see the invoice, and not a cancelled one", async ({
     0,
   );
   expect((await owner.request.get(`${sale}/pdf`)).status()).toBe(404);
+});
+
+/** Where "Share on WhatsApp" leads, without going to WhatsApp. */
+async function share(page: Page, sale: string) {
+  const res = await page.request.get(`${sale}/share`, { maxRedirects: 0 });
+  expect(res.status()).toBe(303);
+  return new URL(res.headers().location, origin);
+}
+
+test("share on WhatsApp: the customer's chat, and a link that ends in 7 days", async ({
+  browser,
+}) => {
+  const shop = await makeShop();
+  const page = await logIn(browser, shop.karim, "ar");
+  const sale = await sell(page);
+  const shareLink = page.getByRole("link", { name: "ابعتها على واتساب" });
+  await expect(shareLink).toHaveAttribute("target", "_blank");
+  await expect(shareLink).toHaveAttribute("href", /\/share$/);
+
+  // A walk-in: WhatsApp asks who.
+  const chat = await share(page, sale);
+  expect(chat.origin + chat.pathname).toBe("https://wa.me/");
+  const message = chat.searchParams.get("text")!;
+  expect(message).toContain(shop.name);
+  expect(message).toContain("INV-0001");
+
+  // The customer has no account here: the link alone opens the PDF...
+  const link = message.match(/https?:\S+/)![0];
+  const opened = await fetch(link);
+  expect(opened.status).toBe(200);
+  expect(opened.headers.get("content-type")).toBe("application/pdf");
+  const doc = await getDocumentProxy(
+    new Uint8Array(await opened.arrayBuffer()),
+  );
+  expect((await extractText(doc, { mergePages: true })).text).toContain(
+    "301.00",
+  );
+  // ...for 7 days, and not without its signature.
+  const token = new URL(link).searchParams.get("token")!;
+  const { iat, exp } = JSON.parse(
+    Buffer.from(token.split(".")[1], "base64url").toString(),
+  );
+  expect(exp - iat).toBe(7 * 24 * 60 * 60);
+  expect((await fetch(link.replace(/token=.*/, "token=x"))).ok).toBe(false);
+
+  // Again works too (it replaces the file). Another cashier can't.
+  expect((await share(page, sale)).hostname).toBe("wa.me");
+  const sara = await logIn(browser, shop.sara);
+  const refused = await sara.request.get(`${sale}/share`, { maxRedirects: 0 });
+  expect(refused.status()).toBe(404);
+});
+
+test("with a customer, their own chat opens", async ({ browser }) => {
+  const shop = await makeShop();
+  const mahmoud = rowsOf(
+    await asAdmin("POST", "contacts", {
+      shop_id: shop.shopId,
+      name: "Ustaz Mahmoud",
+      phone: "+201001234567",
+    }),
+  )[0].id as string;
+  const product = rowsOf(
+    await asAdmin("GET", `products?shop_id=eq.${shop.shopId}&select=id`),
+  )[0].id;
+  const id = crypto.randomUUID();
+  const sold = await asUser(shop.ownerUser, "POST", "rpc/quick_sale", {
+    p_shop_id: shop.shopId,
+    p_id: id,
+    p_lines: [{ product_id: product, qty: 1 }],
+    p_total: 15050,
+    p_contact_id: mahmoud,
+  });
+  expect(sold.status, JSON.stringify(sold.body)).toBeLessThan(300);
+
+  const page = await logIn(browser, shop.owner);
+  const chat = await share(page, `${origin}/app/sales/${id}`);
+  expect(chat.pathname).toBe("/201001234567");
+  // If the link can't be made, the invoice page says so.
+  await page.goto(`/app/sales/${id}?share=failed`);
+  await expect(page.getByRole("alert").first()).toContainText(
+    "The link couldn't be made",
+  );
+});
+
+test("the receipt fits 80 mm paper, with the logo and nothing cut", async ({
+  browser,
+}) => {
+  const shop = await makeShop();
+  await asStorageUser(
+    shop.ownerUser,
+    "POST",
+    `shop-logos/${shop.shopId}/logo`,
+    { bytes: png, type: "image/png" },
+  );
+  await asAdmin("PATCH", `shops?id=eq.${shop.shopId}`, {
+    logo_url: `${shop.shopId}/logo`,
+  });
+  await asAdmin("PATCH", `products?shop_id=eq.${shop.shopId}`, {
+    name_ar: `كابل شاحن سريع طويل جدا من Type-C إلى Type-C ${"W".repeat(60)}`,
+    sale_price: 123456789,
+  });
+  for (const locale of ["ar", "en"]) {
+    const page = await logIn(browser, shop.karim, locale);
+    await page.goto("/app/quick-sale");
+    const box = page.locator("main input").first();
+    await expect(box).toBeEditable();
+    await box.fill(CABLE);
+    await box.press("Enter");
+    await expect(page.getByText(/1,234,567\.89/).first()).toBeVisible();
+    await page.keyboard.press("F9");
+    await page.keyboard.press("Enter");
+    await page.waitForURL(/\/receipt$/);
+    const receipt = page.getByRole("article");
+    await expect(receipt.getByRole("img", { name: shop.name })).toBeVisible();
+
+    // 80 mm is 302 px. Printers print about 72 mm of it.
+    await page.setViewportSize({ width: 302, height: 900 });
+    await page.emulateMedia({ media: "print" });
+    const { left, right, cut } = await receipt.evaluate((el) => {
+      const { left, right } = el.getBoundingClientRect();
+      const cut = [...el.querySelectorAll("*")]
+        .filter((child) => {
+          const box = child.getBoundingClientRect();
+          return box.left < left - 1 || box.right > right + 1;
+        })
+        .map((child) => child.outerHTML);
+      return { left, right, cut };
+    });
+    expect(cut).toEqual([]);
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(right).toBeLessThanOrEqual(302);
+    const millimetres = ((right - left) / 96) * 25.4;
+    expect(millimetres).toBeGreaterThan(70);
+    expect(millimetres).toBeLessThanOrEqual(72.1);
+
+    // The real thing: one page of 80 mm paper, no browser margins.
+    const printed = await page.pdf({ width: "80mm", height: "250mm" });
+    expect((await getDocumentProxy(new Uint8Array(printed))).numPages).toBe(1);
+  }
 });

@@ -18,6 +18,7 @@ const nextConfig: NextConfig = {
   // they would be missing on Vercel.
   outputFileTracingIncludes: {
     "/app/sales/[id]/pdf": ["./src/lib/invoice-pdf/fonts/*.ttf"],
+    "/app/sales/[id]/share": ["./src/lib/invoice-pdf/fonts/*.ttf"],
   },
   turbopack: {
     rules: {
