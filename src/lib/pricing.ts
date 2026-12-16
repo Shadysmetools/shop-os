@@ -74,15 +74,42 @@ export function overCreditLimitBy(
 }
 
 /**
- * A sales line: quantity × price, rounded to whole piastres (half goes up).
+ * A sales line: quantity × price, less its discount in % (at most 2
+ * decimals), rounded once to whole piastres (half goes up).
  * Quantities have at most 3 decimals (kg, liter), so count in thousandths:
  * whole numbers only, no float errors. The database computes the same when it
  * saves (it can't trust a number from the browser); a database test checks
  * that they agree.
  */
-export function lineTotal(qty: number, unitPrice: number): number {
+export function lineTotal(
+  qty: number,
+  unitPrice: number,
+  discountPct = 0,
+): number {
   const thousandths = BigInt(Math.round(qty * 1000)) * BigInt(unitPrice);
-  return Number((thousandths + BigInt(500)) / BigInt(1000));
+  const exact = thousandths * BigInt(shareLeft(discountPct));
+  return Number((exact + BigInt(5_000_000)) / BigInt(10_000_000));
+}
+
+/** What is left after a discount, in hundredths of a %: 12.5 → 8750. */
+const shareLeft = (discountPct: number) =>
+  10_000 - Math.round(discountPct * 100);
+
+/**
+ * T-SAL-5: the line that loses the most, in %, with the discount on the whole
+ * sale in it: 10% off a line and 10% off the sale is 19%. This is what counts
+ * for "over 20%" (discount-policy.ts). Per line, because a free phone case in
+ * a big sale is a 100% discount too.
+ */
+export function biggestDiscount(
+  lines: { discountPct?: number }[],
+  saleDiscountPct = 0,
+): number {
+  // Whole numbers until the end, so 20% is exactly 20.
+  const left = lines.map(
+    (l) => shareLeft(l.discountPct ?? 0) * shareLeft(saleDiscountPct),
+  );
+  return (100_000_000 - Math.min(100_000_000, ...left)) / 1_000_000;
 }
 
 /** T-SAL-4: what was paid for an invoice and not given back. */
@@ -95,9 +122,15 @@ export function amountPaid(
   );
 }
 
-/** A document: the sum of its rounded lines (PRD 04, "Rounding"). */
+/** A document: the sum of its rounded lines (PRD 04, "Rounding"), less the
+ * discount on the whole sale. */
 export function documentTotal(
-  lines: { qty: number; unitPrice: number }[],
+  lines: { qty: number; unitPrice: number; discountPct?: number }[],
+  discountPct = 0,
 ): number {
-  return lines.reduce((sum, l) => sum + lineTotal(l.qty, l.unitPrice), 0);
+  const sum = lines.reduce(
+    (sum, l) => sum + lineTotal(l.qty, l.unitPrice, l.discountPct),
+    0,
+  );
+  return lineTotal(1, sum, discountPct);
 }

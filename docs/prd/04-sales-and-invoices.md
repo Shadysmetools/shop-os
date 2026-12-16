@@ -74,10 +74,10 @@ This is the milestone that makes Shop OS worth paying for. A cashier sells in se
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `sales_documents` | `id`, `shop_id`, `type` (`quotation`/`order`/`invoice`/`credit_note`), `number`, `contact_id`, `status`, `source_id` (quote → order → invoice), `subtotal`, `discount_total`, `tax_total`, `total`, `paid_total`, `created_by`, `created_at` | One table, many types. `number` unique per shop and type, e.g. `INV-0001`. Built so far (T-SAL-1): `type`, `number`, `status`, `contact_id`, `contact_name` (a copy), `source_id`, `total`, `created_by`. |
+| `sales_documents` | `id`, `shop_id`, `type` (`quotation`/`order`/`invoice`/`credit_note`), `number`, `contact_id`, `status`, `source_id` (quote → order → invoice), `subtotal`, `discount_total`, `tax_total`, `total`, `paid_total`, `created_by`, `created_at` | One table, many types. `number` unique per shop and type, e.g. `INV-0001`. Built so far (T-SAL-1): `type`, `number`, `status`, `contact_id`, `contact_name` (a copy), `source_id`, `total`, `created_by`, `discount_pct` (T-SAL-5, on the whole sale). |
 | `sales_lines` | `id`, `shop_id`, `document_id`, `product_id`, the product's names and unit (copies), `qty`, `unit_price`, `discount_pct`, `unit_cost` (snapshot), `line_total` | Cost snapshot makes profit reports correct later. |
 | `stock_reservations` | `id`, `shop_id`, `order_id`, `product_id`, `qty`, `released_at` | Feeds `reserved` in `stock_levels`. An order holds its products exactly while it's `confirmed`: invoicing or cancelling sets `released_at`, and cancelling the invoice holds them again in new rows. |
-| `approvals` | `id`, `shop_id`, `document_id`, `reason` (`discount_over_20`), `requested_by`, `status` (`pending`/`approved`/`rejected`), `decided_by`, `decided_at` | |
+| `approvals` | `id`, `shop_id`, `document_id`, `reason` (`discount_over_20`), `discount_pct`, `created_by` (who asked), `status` (`pending`/`approved`/`rejected`/`withdrawn`), `decided_by`, `decided_at` | One per order, or per quick sale of the owner's own. |
 | `payments` | from SO-M3, plus `document_id`, `received` (cash handed over; the change is `received - amount`) | Insert only. An invoice for a customer adds +total to `contact_ledger`, each payment -amount. So "on account" is not a payment, it is what's left to pay. |
 | `doc_counters` | `shop_id`, `doc_type`, `last_number` | For gap-free numbers per shop: `Q-0001`, `SO-0001`, `INV-0001`. |
 
@@ -90,10 +90,13 @@ stateDiagram-v2
   direction LR
   state "Quotation (Q-0001)" as Q {
     draft --> converted: confirm
+    converted --> draft: discount rejected, or taken back
     draft --> q_cancelled: cancel
     state "cancelled" as q_cancelled
   }
   state "Order (SO-0001)" as O {
+    pending --> confirmed: the owner approves
+    pending --> o_cancelled: the owner rejects
     confirmed --> invoiced: create invoice
     invoiced --> confirmed: its invoice was cancelled
     confirmed --> o_cancelled: cancel
@@ -104,10 +107,12 @@ stateDiagram-v2
     state "cancelled" as i_cancelled
   }
   converted --> confirmed: makes an order
+  converted --> pending: makes an order, discount over 20%
   invoiced --> posted: makes an invoice, stock goes out
 ```
 
 - Confirming holds the stock (D3): refused if less than that is available. Held stock can still be lost or broken, so on hand can go below reserved; available is then below 0 until stock arrives or an order is cancelled.
+- A discount over 20% (D1, T-SAL-5) counts per line, with the whole-sale discount in it: 10% and then 12% is 20.8%. From anybody but the owner the order waits as `pending`. It holds no stock, so approving it checks the stock again. A "no" makes the quotation a draft again, with a message. The owner's own discount is approved at once, and logged.
 - A quick sale (T-SAL-3) makes a posted invoice at once, with no quotation, order or customer (`source_id` is null). It can't take what an order holds. It can have a customer, who is required when something is left to pay (T-SAL-4).
 - Cancelling an invoice gives back what was paid, the same way it was paid (payments with direction `out`), and takes the invoice off the customer's balance (T-SAL-4).
 - Invoicing an order puts its total on the customer's balance, so the credit limit (CON-6) is checked there too, and in a quick sale for the part on account.

@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { lineTotal } from "@/lib/pricing";
+import { biggestDiscount, documentTotal, lineTotal } from "@/lib/pricing";
 import {
   asAdmin,
   asUser,
@@ -11,6 +11,7 @@ import {
   type TestUser,
 } from "@/test/local-supabase";
 
+import { discountPolicy } from "./discount-policy";
 import { salesContract, type NewProduct } from "./sales-repository.contract";
 import { salesStatuses, salesTypes, transition } from "./sales-status";
 import { SupabaseSalesRepository } from "./supabase-sales-repository";
@@ -177,11 +178,17 @@ afterAll(async () => {
 
 salesContract("supabase", () => ({
   repo: repoFor(ahmed),
+  cashier: repoFor(karim),
   shopId: shopA,
   newContact: (name) => newContact(shopA, name),
   newProduct: (product) => newProduct(shopA, product),
   setPrice: async (id, price) => {
     await asAdmin("PATCH", `products?id=eq.${id}`, { sale_price: price });
+  },
+  setCost: async (id, cost) => {
+    await asAdmin("PATCH", `product_costs?product_id=eq.${id}`, {
+      cost_price: cost,
+    });
   },
   onHand,
   reserved,
@@ -880,6 +887,190 @@ describe("sales: at the same moment", () => {
 });
 
 // T-SAL-4: payments, and what the customer owes.
+describe("discounts (T-SAL-5): who may do what", () => {
+  const ask = async (seller: TestUser, productId: string, discountPct = 25) => {
+    const id = crypto.randomUUID();
+    const contactId = await newContact(shopA);
+    const lines = [{ productId, qty: 1, discountPct }];
+    expect(
+      await repoFor(seller).saveQuotation(shopA, { id, contactId, lines }),
+    ).toEqual({ ok: true });
+    return step(seller, "confirm", id);
+  };
+  const status = async (id: string) =>
+    (await repoFor(ahmed).get(shopA, id))?.status;
+
+  it("a manager can't approve or reject, nor another shop's owner", async () => {
+    const product = await newProduct(shopA, { price: 1000, stock: 5 });
+    // A manager's own big discount waits too.
+    for (const seller of [karim, hoda]) {
+      const order = await ask(seller, product);
+      expect(await status(order)).toBe("pending");
+      for (const approve of [true, false]) {
+        for (const user of [hoda, seller])
+          expect(
+            await repoFor(user).decideDiscount(shopA, order, approve),
+          ).toEqual({ ok: false, error: "ownerOnly" });
+        for (const shop of [shopA, shopB])
+          expect(
+            (await repoFor(mona).decideDiscount(shop, order, approve)).ok,
+          ).toBe(false);
+      }
+      expect(await status(order)).toBe("pending");
+    }
+    expect(await repoFor(hoda).pendingApprovals(shopA)).toEqual([]);
+    expect(await repoFor(mona).pendingApprovals(shopA)).toEqual([]);
+    const anon = await asUser(null, "POST", "rpc/decide_discount", {
+      p_shop_id: shopA,
+      p_order_id: product,
+      p_approve: true,
+    });
+    expect(anon.status).toBe(401);
+  });
+
+  it("who asked and who decided is saved; a cashier sees first names", async () => {
+    const product = await newProduct(shopA, { price: 1000, stock: 5 });
+    const order = await ask(karim, product);
+    await repoFor(ahmed).decideDiscount(shopA, order, true);
+    const [row] = rowsOf(
+      await asAdmin(
+        "GET",
+        `approvals?document_id=eq.${order}&select=reason,status,created_by,created_by_name,decided_by,decided_by_name`,
+      ),
+    );
+    expect(row).toEqual({
+      reason: "discount_over_20",
+      status: "approved",
+      created_by: karim.id,
+      created_by_name: "Karim Nabil",
+      decided_by: ahmed.id,
+      decided_by_name: "Ahmed Samy",
+    });
+    const seen = async (user: TestUser) =>
+      (await repoFor(user).get(shopA, order))?.approval?.decidedBy;
+    expect(await seen(hoda)).toBe("Ahmed Samy");
+    expect(await seen(karim)).toBe("Ahmed");
+    // Somebody else's sale (D4), also straight from the API.
+    const path = `approvals?document_id=eq.${order}&select=id`;
+    expect(rowsOf(await asUser(karim, "GET", path))).toHaveLength(1);
+    for (const user of [sara, mona]) {
+      expect((await asUser(user, "GET", path)).body).toEqual([]);
+      const latest = await asUser(user, "POST", "rpc/sale_approval", {
+        p_shop_id: shopA,
+        p_document_id: order,
+      });
+      expect(latest.body).toEqual([]);
+    }
+    const names = "approvals?select=decided_by_name";
+    expect((await asUser(karim, "GET", names)).status).toBe(403);
+  });
+
+  it("nobody writes an approval, or a status, directly", async () => {
+    const product = await newProduct(shopA, { price: 1000, stock: 5 });
+    const order = await ask(karim, product);
+    for (const user of [karim, ahmed]) {
+      for (const [method, path, body] of [
+        ["PATCH", `approvals?document_id=eq.${order}`, { status: "approved" }],
+        ["DELETE", `approvals?document_id=eq.${order}`, undefined],
+        ["POST", "approvals", { shop_id: shopA, document_id: order }],
+        ["PATCH", `sales_documents?id=eq.${order}`, { status: "confirmed" }],
+      ] as const)
+        expect(
+          (await asUser(user, method, path, body, "return=minimal")).status,
+        ).toBe(403);
+    }
+    expect(await status(order)).toBe("pending");
+  });
+
+  it("the discount of a confirmed order is fixed, even with the admin key", async () => {
+    const product = await newProduct(shopA, { price: 1000, stock: 5 });
+    const order = await ask(karim, product, 10);
+    const res = await asAdmin("PATCH", `sales_documents?id=eq.${order}`, {
+      discount_pct: 50,
+    });
+    expect(res.status).toBeGreaterThanOrEqual(400);
+  });
+
+  it("at the same moment: approved or rejected or taken back, only one", async () => {
+    for (let i = 0; i < 5; i++) {
+      const product = await newProduct(shopA, { price: 1000, stock: 5 });
+      const order = await ask(karim, product);
+      const results = await Promise.all([
+        repoFor(ahmed).decideDiscount(shopA, order, true),
+        repoFor(ahmed).decideDiscount(shopA, order, false),
+        repoFor(karim).cancel(shopA, order),
+      ]);
+      // An approved order can still be cancelled after.
+      const [approved, rejected] = results;
+      expect([approved, rejected].filter((r) => r.ok).length).toBeLessThan(2);
+      const end = await status(order);
+      expect(await reserved(product)).toBe(end === "confirmed" ? 1 : 0);
+    }
+  });
+
+  it("counts the rule and the total like the app", async () => {
+    for (const [line, whole] of [
+      [10, 11.11],
+      [10, 11.12],
+      [20, 0],
+      [0, 20],
+      [20, 0.01],
+      [19.99, 0.01],
+      [33.33, 7.77],
+    ]) {
+      const product = await newProduct(shopA, { price: 33333, stock: 5 });
+      const lines = [{ productId: product, qty: 1, discountPct: line }];
+      const id = crypto.randomUUID();
+      const contactId = await newContact(shopA);
+      await repoFor(karim).saveQuotation(shopA, {
+        id,
+        contactId,
+        lines,
+        discountPct: whole,
+      });
+      const order = await repoFor(karim).get(
+        shopA,
+        await step(karim, "confirm", id),
+      );
+      expect(order?.total, `${line} + ${whole}`).toBe(
+        documentTotal([{ ...lines[0], unitPrice: 33333 }], whole),
+      );
+      const answer = discountPolicy.check(
+        biggestDiscount(lines, whole),
+        "cashier",
+      );
+      expect(order?.status, `${line} + ${whole}`).toBe(
+        answer === "ok" ? "confirmed" : "pending",
+      );
+      if (order?.approval)
+        expect(order.approval.discountPct).toBe(biggestDiscount(lines, whole));
+    }
+  });
+
+  it("the app that runs meanwhile still saves and sells", async () => {
+    const product = await newProduct(shopA, { price: 1000, stock: 5 });
+    const id = crypto.randomUUID();
+    const old = [{ product_id: product, qty: 1 }];
+    const saved = await asUser(karim, "POST", "rpc/save_quotation", {
+      p_shop_id: shopA,
+      p_id: id,
+      p_contact_id: await newContact(shopA),
+      p_lines: old,
+    });
+    expect(saved.status, JSON.stringify(saved.body)).toBeLessThan(300);
+    const sold = await asUser(karim, "POST", "rpc/quick_sale", {
+      p_shop_id: shopA,
+      p_id: crypto.randomUUID(),
+      p_lines: old,
+      p_total: 1000,
+      p_contact_id: null,
+      p_payments: null,
+      p_over_limit_ok: false,
+    });
+    expect(sold.status, JSON.stringify(sold.body)).toBeLessThan(300);
+  });
+});
+
 describe("payments: who may do what", () => {
   const onAccount = async (user: TestUser, contactId: string, price = 1000) => {
     const id = crypto.randomUUID();

@@ -215,6 +215,43 @@ with o as (
 insert into public.stock_reservations (shop_id, order_id, product_id, qty)
 select shop_id, document_id, product_id, qty from lines;
 
+-- An order each that waits for the owner (T-SAL-5): 25% off one of the same
+-- product. Nobody's name is on them: an owner's own discount never waits, and
+-- the demo shops have no cashier yet.
+update public.doc_counters set last_number = 2
+where doc_type in ('quotation', 'order');
+
+with docs as (
+  insert into public.sales_documents
+    (id, shop_id, type, number, status, contact_id, contact_name, source_id,
+     total, created_by)
+  select
+    v.id::uuid, d.shop_id, v.type, v.number, v.status, d.contact_id,
+    d.contact_name, v.source_id::uuid, round(l.unit_price * 0.75), null
+  from (values
+    ('Ahmed Mobile', 'da000000-0000-4000-8000-00000000000a', 'quotation', 'Q-0002', 'converted', null),
+    ('Ahmed Mobile', 'ea000000-0000-4000-8000-00000000000a', 'order', 'SO-0002', 'pending', 'da000000-0000-4000-8000-00000000000a'),
+    ('Mona Beauty', 'db000000-0000-4000-8000-00000000000b', 'quotation', 'Q-0002', 'converted', null),
+    ('Mona Beauty', 'eb000000-0000-4000-8000-00000000000b', 'order', 'SO-0002', 'pending', 'db000000-0000-4000-8000-00000000000b')
+  ) as v (shop, id, type, number, status, source_id)
+  join public.shops s on s.name = v.shop
+  join public.sales_documents d on d.shop_id = s.id and d.number = 'Q-0001'
+  join public.sales_lines l on l.document_id = d.id
+  returning id, shop_id, type
+), lines as (
+  insert into public.sales_lines
+    (shop_id, document_id, position, product_id, name_ar, name_en, unit, qty,
+     unit_price, discount_pct, line_total)
+  select n.shop_id, n.id, 1, l.product_id, l.name_ar, l.name_en, l.unit, 1,
+    l.unit_price, 25, round(l.unit_price * 0.75)
+  from docs n
+  join public.sales_documents d on d.shop_id = n.shop_id and d.number = 'Q-0001'
+  join public.sales_lines l on l.document_id = d.id
+)
+insert into public.approvals
+  (shop_id, document_id, discount_pct, status)
+select shop_id, id, 25, 'pending' from docs where type = 'order';
+
 -- A quick sale each, paid in cash (T-SAL-4): one of the same product to a
 -- walk-in customer. Its stock movement is above.
 insert into public.doc_counters (shop_id, doc_type, last_number)

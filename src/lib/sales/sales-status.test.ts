@@ -7,6 +7,9 @@ import { salesStatuses, transition, type SalesType } from "./sales-status";
 const allowed = [
   "quotation: draft → converted",
   "quotation: draft → cancelled",
+  "quotation: converted → draft", // the owner said no, or it was taken back
+  "order: pending → confirmed", // the owner approved the discount
+  "order: pending → cancelled",
   "order: confirmed → invoiced",
   "order: confirmed → cancelled",
   "order: invoiced → confirmed", // its invoice was cancelled
