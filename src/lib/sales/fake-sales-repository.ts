@@ -281,8 +281,12 @@ export class FakeSalesRepository implements SalesRepository {
     if (document.type === "invoice") {
       this.move(document.lines, 1);
       this.owe(document, -document.total);
-      for (const { method, amount } of [...document.payments])
-        this.pay(document, "out", { method, amount });
+      const paid = Object.groupBy(document.payments, (p) => p.method);
+      for (const [method, payments] of Object.entries(paid))
+        this.pay(document, "out", {
+          method: method as PaymentInput["method"],
+          amount: sumOf(payments),
+        });
       // A quick sale has no order.
       const order = document.sourceId && this.find(shopId, document.sourceId);
       if (order) order.status = "confirmed";

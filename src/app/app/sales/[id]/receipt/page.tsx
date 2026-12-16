@@ -8,6 +8,7 @@ import { ReceiptActions } from "@/components/sales/receipt-actions";
 import { getMyMembership, requireUser } from "@/lib/auth";
 import { formatMoney } from "@/lib/format-money";
 import { formatDateTime, formatQty } from "@/lib/format-stock";
+import { amountPaid } from "@/lib/pricing";
 import { can } from "@/lib/permissions";
 import { productName } from "@/lib/sales/product-name";
 import { SupabaseSalesRepository } from "@/lib/sales/supabase-sales-repository";
@@ -17,7 +18,7 @@ import { saleIdParam } from "@/lib/validation/sales";
 
 // The receipt of a quick sale (T-SAL-3): opens after Pay. A simple one to look
 // at and print; the 80 mm layout, the logo and the PDF are T-SAL-7. Only quick
-// sales: those are always paid in cash. An invoice from an order isn't (yet).
+// sales. It says how it was paid and the change (T-SAL-4).
 export default async function ReceiptPage({
   params,
 }: PageProps<"/app/sales/[id]/receipt">) {
@@ -38,7 +39,23 @@ export default async function ReceiptPage({
   const t = await getTranslations("Sales");
   const locale = (await getLocale()) === "en" ? "en" : "ar";
   const money = (amount: number) => formatMoney(amount, shop.currency, locale);
-  const paid = sale.status === "posted";
+  const posted = sale.status === "posted";
+  const left = sale.total - amountPaid(sale.payments);
+  const rows = sale.payments.flatMap(
+    ({ id, method, amount, received }): [string, string, number][] => [
+      [id, t(`pay.methods.${method}`), received ?? amount],
+      ...(received
+        ? [
+            [`${id}-change`, t("pay.changeLabel"), received - amount] as [
+              string,
+              string,
+              number,
+            ],
+          ]
+        : []),
+    ],
+  );
+  if (left > 0) rows.push(["left", t("pay.methods.account"), left]);
   return (
     <Page size="narrow">
       <article
@@ -55,7 +72,12 @@ export default async function ReceiptPage({
           <p className="text-sm text-muted-foreground">
             {formatDateTime(sale.createdAt, locale)}
           </p>
-          {!paid && <Chip>{t(`statuses.${sale.status}`)}</Chip>}
+          {sale.contactName && (
+            <p className="wrap-anywhere">
+              <bdi>{sale.contactName}</bdi>
+            </p>
+          )}
+          {!posted && <Chip>{t(`statuses.${sale.status}`)}</Chip>}
         </header>
         <ul aria-label={t("detail.lines")} className="divide-y border-y">
           {sale.lines.map((line) => (
@@ -85,15 +107,26 @@ export default async function ReceiptPage({
           <span>{t("detail.total")}</span>
           <bdi className="tabular-nums">{money(sale.total)}</bdi>
         </p>
-        {paid && (
-          <p className="text-center">
-            {t("quick.paidCash")}
-            <br />
-            {t("quick.thanks")}
-          </p>
+        {posted && (
+          <>
+            <dl className="space-y-1">
+              {rows.map(([key, label, amount]) => (
+                <div
+                  key={key}
+                  className="flex items-baseline justify-between gap-3"
+                >
+                  <dt>{label}</dt>
+                  <dd className="tabular-nums">
+                    <bdi>{money(amount)}</bdi>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p className="text-center">{t("quick.thanks")}</p>
+          </>
         )}
       </article>
-      <ReceiptActions id={sale.id} canPrint={paid} />
+      <ReceiptActions id={sale.id} canPrint={posted} />
     </Page>
   );
 }

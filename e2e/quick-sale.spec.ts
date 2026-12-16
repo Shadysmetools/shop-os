@@ -136,19 +136,19 @@ test("only the keyboard: scan, scan, F9, Enter, and the receipt opens", async ({
   // Payment is open and one more scan comes: it is added, and its Enter
   // doesn't take the cash.
   await page.keyboard.press("F9");
-  await expect(button(page, "Cash")).toBeFocused();
+  await expect(button(page, "Finish sale")).toBeFocused();
   await scan(page, TEA);
   await expect(qtyOf(page, "Tea")).toHaveValue("3");
-  await expect(button(page, "Cash")).toHaveCount(0);
+  await expect(button(page, "Finish sale")).toHaveCount(0);
 
   await page.keyboard.press("F9");
-  await expect(button(page, "Cash")).toBeFocused();
+  await expect(button(page, "Finish sale")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/receipt$/);
   const receipt = page.getByRole("article", { name: "Receipt INV-0001" });
   await expect(receipt).toContainText(shop.name);
   await expect(receipt).toContainText("221.50");
-  await expect(receipt).toContainText("Paid in cash");
+  await expect(receipt).toContainText("Cash");
   expect(await invoicesOf(shop.shopId)).toEqual([
     { type: "invoice", number: "INV-0001", total: 22150 },
   ]);
@@ -214,7 +214,7 @@ test("not more than there is, and an unknown barcode", async ({ browser }) => {
   await button(page, "Pay").click();
   await expect(qtyOf(page, "Tea")).toBeFocused();
   await expect(page.getByText("Only 10 available for Tea.")).toBeVisible();
-  await expect(button(page, "Cash")).toHaveCount(0);
+  await expect(button(page, "Finish sale")).toHaveCount(0);
   await qtyOf(page, "Tea").fill("2");
   await qtyOf(page, "Tea").press("Enter");
   await expect(scanBox(page)).toBeFocused();
@@ -228,7 +228,7 @@ test("not more than there is, and an unknown barcode", async ({ browser }) => {
     reason: "damaged",
   });
   await button(page, "Pay").click();
-  await button(page, "Cash").click();
+  await button(page, "Finish sale").click();
   await expect(
     page.getByText("Only 0 available for Phone case.").first(),
   ).toBeVisible();
@@ -236,7 +236,7 @@ test("not more than there is, and an unknown barcode", async ({ browser }) => {
   expect(await invoicesOf(shop.shopId)).toEqual([]);
   await button(page, "Remove Phone case").click();
   await button(page, "Pay").click();
-  await button(page, "Cash").click();
+  await button(page, "Finish sale").click();
   await expect(page).toHaveURL(/\/receipt$/);
 });
 
@@ -249,12 +249,12 @@ test("a price changed while scanning: the cashier sees the new total first", asy
   await expect(total(page)).toContainText("10.50");
   await asAdmin("PATCH", `products?id=eq.${shop.tea}`, { sale_price: 1200 });
   await button(page, "Pay").click();
-  await button(page, "Cash").click();
+  await button(page, "Finish sale").click();
   await expect(page.getByText(/The new total is.*12\.00/)).toBeVisible();
   await expect(total(page)).toContainText("12.00");
   expect(await invoicesOf(shop.shopId)).toEqual([]);
   await button(page, "Pay").click();
-  await button(page, "Cash").click();
+  await button(page, "Finish sale").click();
   await expect(page).toHaveURL(/\/receipt$/);
   expect(await invoicesOf(shop.shopId)).toMatchObject([{ total: 1200 }]);
 });
@@ -273,7 +273,7 @@ test("the answer gets lost: the cart stays, and trying again sells once", async 
     await route.abort();
   });
   await button(page, "Pay").click();
-  await button(page, "Cash").click();
+  await button(page, "Finish sale").click();
   await expect(
     page.getByText(/don't know if this sale was saved/),
   ).toBeVisible();
@@ -287,7 +287,7 @@ test("the answer gets lost: the cart stays, and trying again sells once", async 
   expect(await invoicesOf(shop.shopId)).toHaveLength(1);
 });
 
-test("F9 right after a scan waits for it; two taps on Cash sell once", async ({
+test("F9 right after a scan waits for it; two taps on Finish sell once", async ({
   browser,
 }) => {
   const shop = await makeShop();
@@ -303,7 +303,7 @@ test("F9 right after a scan waits for it; two taps on Cash sell once", async ({
   await page.keyboard.press("F9");
   await page.keyboard.press("Enter"); // too early: the case isn't there yet
   await expect(qtyOf(page, "Phone case")).toHaveValue("1");
-  await button(page, "Cash").evaluate((el: HTMLElement) => {
+  await button(page, "Finish sale").evaluate((el: HTMLElement) => {
     el.click();
     el.click();
   });
@@ -325,13 +325,13 @@ test("at the keyboard: nothing is paid or printed by accident", async ({
   await page.keyboard.type("3");
   await expect(qtyOf(page, "Tea")).toHaveValue("3");
   await expect(scanBox(page)).toHaveValue("");
-  await expect(button(page, "Cash")).toHaveCount(0);
+  await expect(button(page, "Finish sale")).toHaveCount(0);
 
   // Enter held down on Pay opens the payment, and doesn't take the cash.
   await button(page, "Pay").focus();
   for (let i = 0; i < 5; i++) await page.keyboard.down("Enter");
   await page.keyboard.up("Enter");
-  await expect(button(page, "Cash")).toBeFocused();
+  await expect(button(page, "Finish sale")).toBeFocused();
   expect(await invoicesOf(shop.shopId)).toEqual([]);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/receipt$/);
@@ -381,12 +381,12 @@ test("switched shop in another tab: nothing is sold, and the cart isn't locked",
     page.context().addCookies([{ name: "active_shop", value, url: origin }]);
   await openShop(second.shopId);
   await button(page, "Pay").click();
-  await button(page, "Cash").click();
+  await button(page, "Finish sale").click();
   await expect(page.getByText(/This page is for another shop/)).toBeVisible();
   await expect(qtyOf(page, "Tea")).toBeEnabled();
   await openShop(shop.shopId);
   await button(page, "Pay").click();
-  await button(page, "Cash").click();
+  await button(page, "Finish sale").click();
   await expect(page).toHaveURL(/\/receipt$/);
   expect(await invoicesOf(second.shopId)).toEqual([]);
 });
@@ -411,7 +411,7 @@ test("Arabic on a tablet and a phone: fits, and every button is big enough", asy
     await button(page, "نقّص واحد شاي").click();
     await expect(page.getByLabel("كمية شاي")).toHaveValue("1");
     await button(page, "ادفع").click();
-    await expect(button(page, "كاش")).toBeVisible();
+    await expect(button(page, "خلّص البيعة")).toBeVisible();
     for (const b of await page.locator("main button:visible").all()) {
       const box = (await b.boundingBox())!;
       const name = await b.innerText();
@@ -421,7 +421,7 @@ test("Arabic on a tablet and a phone: fits, and every button is big enough", asy
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
-    await button(page, "كاش").click();
+    await button(page, "خلّص البيعة").click();
     await expect(page.getByRole("article")).toContainText("شكرا لزيارتكم");
   }
 });

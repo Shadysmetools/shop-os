@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { readQty, readQuickSale, readQuotation } from "./quotation-form";
+import {
+  readInvoicePayment,
+  readQty,
+  readQuickSale,
+  readQuotation,
+} from "./quotation-form";
 import { MAX_SALES_LINES } from "./sales-repository";
 
 // T-SAL-1: the quotation form, used in the browser and in the Server Action.
@@ -63,6 +68,57 @@ describe("readQuickSale (T-SAL-3)", () => {
       ok: false,
       error: "invalidLines",
     });
+  });
+});
+
+describe("payments from the browser (T-SAL-4)", () => {
+  const sale = {
+    id: crypto.randomUUID(),
+    lines: [{ productId: crypto.randomUUID(), qty: 2 }],
+    total: 2100,
+  };
+  const read = (changes: object) => {
+    const data = new FormData();
+    data.set("sale", JSON.stringify({ ...sale, ...changes }));
+    return readQuickSale(data);
+  };
+
+  it("reads the customer, the payments and the yes to the limit", () => {
+    const extra = {
+      contactId: crypto.randomUUID(),
+      payments: [{ method: "cash", amount: 1000, received: 1500 }],
+      overLimitOk: true,
+    };
+    expect(read(extra)).toEqual({ ok: true, input: { ...sale, ...extra } });
+  });
+
+  it("refuses a payment that makes no sense", () => {
+    for (const payment of [
+      { method: "gold", amount: 5 },
+      { method: "cash", amount: 0 },
+      { method: "cash", amount: 1.5 },
+      { method: "cash", amount: "5" },
+      { method: "cash", amount: 5, received: -1 },
+    ])
+      expect(read({ payments: [payment] })).toEqual({
+        ok: false,
+        error: "invalidPayment",
+      });
+  });
+
+  it("reads one payment for an invoice", () => {
+    const payment = {
+      id: crypto.randomUUID(),
+      invoiceId: crypto.randomUUID(),
+      method: "card",
+      amount: 500,
+    };
+    const data = new FormData();
+    data.set("payment", JSON.stringify({ ...payment, shopId: "x" }));
+    expect(readInvoicePayment(data)).toEqual({ ok: true, input: payment });
+    data.set("payment", JSON.stringify({ ...payment, invoiceId: "x" }));
+    expect(readInvoicePayment(data)).toEqual({ ok: false, error: "notFound" });
+    expect(readInvoicePayment(new FormData())).toMatchObject({ ok: false });
   });
 });
 

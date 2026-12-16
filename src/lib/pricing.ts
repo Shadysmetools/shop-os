@@ -85,6 +85,16 @@ export function lineTotal(qty: number, unitPrice: number): number {
   return Number((thousandths + BigInt(500)) / BigInt(1000));
 }
 
+/** T-SAL-4: what was paid for an invoice and not given back. */
+export function amountPaid(
+  payments: { direction: "in" | "out"; amount: number }[],
+): number {
+  return payments.reduce(
+    (sum, p) => sum + (p.direction === "in" ? p.amount : -p.amount),
+    0,
+  );
+}
+
 /** A document: the sum of its rounded lines (PRD 04, "Rounding"). */
 export function documentTotal(
   lines: { qty: number; unitPrice: number }[],

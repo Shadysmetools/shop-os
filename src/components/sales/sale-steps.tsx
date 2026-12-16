@@ -14,6 +14,7 @@ import { orNoAnswer } from "@/components/app/or-no-answer";
 import { useSendOnce } from "@/components/app/use-send-once";
 import { useHydrated } from "@/components/auth/use-hydrated";
 import { Button } from "@/components/ui/button";
+import { formatMoney } from "@/lib/format-money";
 import { moveSaleAction, type StepFormState } from "@/lib/sales-actions";
 import type { SalesType } from "@/lib/sales/sales-status";
 
@@ -29,6 +30,8 @@ export function SaleSteps({
   next,
   canCancel,
   quickSale = false,
+  paid,
+  over,
   names,
   children,
 }: {
@@ -38,6 +41,10 @@ export function SaleSteps({
   next: "confirm" | "invoice" | null;
   canCancel: boolean;
   quickSale?: boolean; // an invoice without an order (T-SAL-3)
+  paid?: string; // given back when the invoice is cancelled (T-SAL-4)
+  // Over the credit limit (CON-6): canGoOn shows the button; the database
+  // checks the role.
+  over: { currency: string; locale: "ar" | "en"; canGoOn: boolean };
   names: Record<string, string>; // product id -> name, for "Only 6 available"
   children?: ReactNode; // the Edit link
 }) {
@@ -63,18 +70,25 @@ export function SaleSteps({
     [],
   );
 
-  function send(step: "confirm" | "invoice" | "cancel") {
+  function send(step: "confirm" | "invoice" | "cancel", overLimitOk = false) {
     if (!canSend()) return;
     setAsking(false);
     const data = new FormData();
     data.set("shopId", shopId);
     data.set("id", id);
     data.set("step", step);
+    if (overLimitOk) data.set("overLimitOk", "yes");
     startTransition(() => action(data));
   }
 
   const off = pending || !ready;
-  const question = t(`steps.cancelTitle.${quickSale ? "quickSale" : type}`);
+  const question = [
+    t(`steps.cancelTitle.${quickSale ? "quickSale" : type}`),
+    paid && t("steps.giveBack", { amount: paid }),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const overLimit = state.formError === "overLimit" && !pending;
   return (
     <div className="flex flex-col gap-3">
       {next && (
@@ -134,12 +148,27 @@ export function SaleSteps({
         </div>
       )}
       {state.formError && !pending && (
-        <p role="alert" className="text-sm text-destructive">
-          {t(`errors.${state.formError}`, {
-            name: names[state.productId ?? ""] ?? "",
-            available: state.available ?? 0,
-          })}
-        </p>
+        <div role="alert" className="text-sm text-destructive">
+          <p>
+            {t(`errors.${state.formError}`, {
+              name: names[state.productId ?? ""] ?? "",
+              available: state.available ?? 0,
+              amount: formatMoney(state.over ?? 0, over.currency, over.locale),
+            })}
+          </p>
+          {overLimit && !over.canGoOn && <p>{t("errors.overLimitStep")}</p>}
+        </div>
+      )}
+      {overLimit && over.canGoOn && (
+        <Button
+          type="button"
+          variant="outline"
+          className="self-start"
+          disabled={off}
+          onClick={() => send("invoice", true)}
+        >
+          {t("steps.anyway")}
+        </Button>
       )}
     </div>
   );

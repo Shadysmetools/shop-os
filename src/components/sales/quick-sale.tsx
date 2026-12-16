@@ -16,31 +16,51 @@ import { SaveBar } from "@/components/app/save-bar";
 import { useSendOnce } from "@/components/app/use-send-once";
 import { useHydrated } from "@/components/auth/use-hydrated";
 import { CartLines } from "@/components/sales/cart-lines";
+import {
+  CustomerPicker,
+  type Customer,
+} from "@/components/sales/customer-picker";
 import { NotAdded } from "@/components/sales/not-added";
+import {
+  payCash,
+  PaymentFields,
+  readPay,
+  type Pay,
+} from "@/components/sales/payment-fields";
+import { isUnsure, type Unsure } from "@/components/sales/unsure";
 import { SearchPicker } from "@/components/sales/search-picker";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format-money";
 import { formatQty } from "@/lib/format-stock";
-import { documentTotal } from "@/lib/pricing";
+import { documentTotal, moneyDecimals } from "@/lib/pricing";
 import {
   findProductsAction,
   quickSaleAction,
   type QuickSaleState,
 } from "@/lib/sales-actions";
 import { cartReducer, emptyCart, lineProblem } from "@/lib/sales/cart";
+import {
+  paymentStrategies,
+  planPayment,
+  type PayMethod,
+} from "@/lib/sales/payment-methods";
 import { productName } from "@/lib/sales/product-name";
 import { readQty } from "@/lib/sales/quotation-form";
 
 const sell = orNoAnswer(quickSaleAction, { formError: "noAnswer" });
 const findForSale = (text: string) => findProductsAction(text, true);
 
-// The sale may have been saved, and only the answer got lost: the cart must not
-// change until we know, or trying again would be another sale. After that, a
-// refusal that comes before the database is asked still doesn't tell us.
-type State = QuickSaleState & { unsure?: boolean };
-const isUnsure = (before: State, { formError = "" }: State) =>
-  ["noAnswer", "generic"].includes(formError) ||
-  (before.unsure === true && ["notAllowed", "shopChanged"].includes(formError));
+type State = Unsure<QuickSaleState>;
+
+// Refused because of the payment, not the cart: the payment stays open.
+const isPayProblem = (error = "") =>
+  [
+    "overLimit",
+    "customerRequired",
+    "contactNotFound",
+    "invalidPayment",
+    "paymentTooBig",
+  ].includes(error);
 
 const focusScanBox = (root: HTMLElement | null) =>
   root?.querySelector<HTMLInputElement>("#productSearch")?.focus();
@@ -55,15 +75,18 @@ function focusFirstProblem(root: HTMLElement | null) {
 // in this page until Pay; then the whole sale goes to the server at once. The
 // browser sends products, quantities and the total the customer was told; the
 // prices come from the database. From the keyboard: F2 goes to the scan box,
-// F9 to the payment, Enter takes cash.
+// F9 to the payment, Enter takes cash. Other ways to pay (T-SAL-4) are the
+// strategies in payment-methods.ts.
 export function QuickSale({
   shopId,
   currency,
   locale,
+  canGoOverLimit,
 }: {
   shopId: string;
   currency: string;
   locale: "ar" | "en";
+  canGoOverLimit: boolean; // shows the button; the database checks the role
 }) {
   const t = useTranslations("Sales");
   const ready = useHydrated();
@@ -72,6 +95,9 @@ export function QuickSale({
   const [scanning, setScanning] = useState(0); // scans without an answer
   const [added, setAdded] = useState(""); // for screen readers
   const [paying, setPaying] = useState(false); // the payment is open
+  const [pay, setPay] = useState<Pay>(payCash);
+  const [customer, setCustomer] = useState<Customer | null>(null);
+  const payButton = useRef<HTMLButtonElement>(null);
   // What this page says itself; null: show the server's last answer.
   const [clientError, setClientError] = useState<string | null>(null);
   const [state, action, pending] = useActionState<State, FormData>(
@@ -85,7 +111,7 @@ export function QuickSale({
           productId: answer.productId,
           available: answer.available ?? 0,
         });
-      if (!answer.unsure) setPaying(false);
+      if (!answer.unsure && !isPayProblem(answer.formError)) setPaying(false);
       return answer;
     },
     {},
@@ -99,7 +125,8 @@ export function QuickSale({
   const focusCart = () => focusFirstProblem(root.current);
   // Refused: only now is the cart open again, with the problem marked.
   useEffect(() => {
-    if (state.formError && !state.unsure) focusFirstProblem(root.current);
+    if (state.formError && !state.unsure && !isPayProblem(state.formError))
+      focusFirstProblem(root.current);
   }, [state]);
 
   const unsure = paying && !pending && state.unsure === true;
@@ -118,6 +145,12 @@ export function QuickSale({
         ? "fixLines"
         : null;
 
+  const typed = readPay(pay, moneyDecimals(currency));
+  const plan =
+    typed && planPayment(typed, total, { hasCustomer: customer !== null });
+  const needsCustomer =
+    pay.mode === "account" || Boolean(pay.typed.account?.trim());
+
   // A scan that couldn't be added, just now: back to the cart to see it.
   const notices = missed.length + cart.short.length;
   const [noticesBefore, setNoticesBefore] = useState(0);
@@ -131,16 +164,30 @@ export function QuickSale({
     focusCart();
   }
 
-  function pay() {
+  function openPayment() {
     if (!ready || frozen) return;
+    // Always cash first: a choice left from before could put this sale on
+    // somebody else's account.
+    if (!paying) {
+      setPay(payCash);
+      setCustomer(null);
+    }
     setClientError(problem ?? "");
     if (problem) focusCart();
     else setPaying(true);
   }
 
-  function takeCash() {
+  function finish(overLimitOk = false) {
     // A scan is still on its way: it belongs to this sale.
-    if (scanning > 0 || problem || !canSend()) return;
+    if (scanning > 0 || problem) return;
+    if (!plan) return setClientError("amountInvalid");
+    if (!plan.ok) {
+      // To the search box: that is where it's said, for a screen reader too.
+      if (plan.error === "customerRequired")
+        root.current?.querySelector<HTMLElement>("#customerSearch")?.focus();
+      return setClientError(plan.error);
+    }
+    if (!canSend()) return;
     const data = new FormData();
     data.set("shopId", shopId);
     data.set(
@@ -152,6 +199,9 @@ export function QuickSale({
           return { productId, qty: read.ok ? read.qty : 0 };
         }),
         total,
+        payments: plan.payments,
+        contactId: plan.onAccount > 0 ? customer?.id : null,
+        overLimitOk,
       }),
     );
     setClientError(null);
@@ -166,7 +216,7 @@ export function QuickSale({
       if (event.key === "Enter" && event.repeat) event.preventDefault();
       if (event.key === "F9") {
         event.preventDefault();
-        pay();
+        openPayment();
       } else if (event.key === "F2") {
         event.preventDefault();
         if (frozen) return;
@@ -176,6 +226,11 @@ export function QuickSale({
         return;
       } else if (paying && event.key === "Escape") {
         backToCart();
+      } else if (
+        event.target instanceof Element &&
+        event.target.matches("[data-payment] input")
+      ) {
+        return; // an amount, or the customer's name
       } else if (
         // Typing while the payment is open (or nothing has the focus) is a
         // scanner: one more product. It goes to the scan box, or the Enter at
@@ -196,6 +251,23 @@ export function QuickSale({
   const error = clientError ?? (pending ? undefined : state.formError);
   const shortName =
     cart.lines.find((l) => l.productId === state.productId)?.name ?? "";
+  // Said under the search box already.
+  const noCustomer = error === "customerRequired" && needsCustomer && !customer;
+  const errorText =
+    !error || noCustomer
+      ? null
+      : ["noAnswer", "generic"].includes(error)
+        ? t("errors.unsure")
+        : error === "amountInvalid"
+          ? t("pay.amountInvalid")
+          : t(`errors.${error}`, {
+              name: shortName,
+              available: state.available ?? 0,
+              total: money(total),
+              left: money(plan && !plan.ok ? plan.left : 0),
+              amount: money(state.over ?? 0),
+            });
+  const overLimit = !pending && error === "overLimit";
   return (
     <div
       ref={root}
@@ -299,16 +371,53 @@ export function QuickSale({
           <span className="text-lg">{t("form.total")}</span>
           <bdi className="text-4xl tabular-nums">{money(total)}</bdi>
         </p>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {["noAnswer", "generic"].includes(error)
-              ? t("errors.unsure")
-              : t(`errors.${error}`, {
-                  name: shortName,
-                  available: state.available ?? 0,
-                  total: money(total),
-                })}
-          </p>
+        {paying && (
+          <fieldset disabled={frozen} className="min-w-0">
+            <PaymentFields
+              methods={Object.keys(paymentStrategies) as PayMethod[]}
+              split
+              pay={pay}
+              onChange={(next) => {
+                setPay(next);
+                setClientError("");
+              }}
+              onDone={() => payButton.current?.focus()}
+              plan={plan}
+              money={money}
+            >
+              {needsCustomer && (
+                <CustomerPicker
+                  customer={customer}
+                  error={
+                    error === "customerRequired"
+                      ? t("errors.customerRequired")
+                      : undefined
+                  }
+                  onPick={(picked) => {
+                    setCustomer(picked);
+                    setClientError("");
+                    if (picked) payButton.current?.focus();
+                  }}
+                />
+              )}
+            </PaymentFields>
+          </fieldset>
+        )}
+        {errorText && (
+          <div role="alert" className="text-sm text-destructive">
+            <p>{errorText}</p>
+            {overLimit && !canGoOverLimit && <p>{t("errors.overLimitAsk")}</p>}
+          </div>
+        )}
+        {/* Its own button: a second Enter must not do it by accident. */}
+        {overLimit && canGoOverLimit && (
+          <Button
+            variant="outline"
+            className="h-12 self-start"
+            onClick={() => finish(true)}
+          >
+            {t("pay.anyway")}
+          </Button>
         )}
         <SaveBar>
           {paying ? (
@@ -320,10 +429,11 @@ export function QuickSale({
               {/* Not disabled while saving: it would lose the focus. One tap
                   is one sale anyway (useSendOnce, and the sale's id). */}
               <Button
+                ref={payButton}
                 autoFocus
                 className="h-14 flex-1 text-lg"
                 aria-disabled={pending || scanning > 0}
-                onClick={takeCash}
+                onClick={() => finish()}
               >
                 {pending
                   ? t("quick.saving")
@@ -331,7 +441,7 @@ export function QuickSale({
                     ? t("form.searching")
                     : unsure
                       ? t("quick.again")
-                      : t("quick.cash")}
+                      : t("pay.finish")}
               </Button>
               {!frozen && (
                 <Button variant="outline" className="h-14" onClick={backToCart}>
@@ -344,7 +454,7 @@ export function QuickSale({
               className="h-14 flex-1 text-lg"
               aria-keyshortcuts="F9"
               disabled={!ready}
-              onClick={pay}
+              onClick={openPayment}
             >
               {t("quick.pay")}
             </Button>
