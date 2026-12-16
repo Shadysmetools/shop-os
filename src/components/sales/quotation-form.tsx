@@ -17,15 +17,17 @@ import { SaveBar } from "@/components/app/save-bar";
 import { useSendOnce } from "@/components/app/use-send-once";
 import { FormField } from "@/components/auth/form-field";
 import { useHydrated } from "@/components/auth/use-hydrated";
+import {
+  CustomerPicker,
+  type Customer,
+} from "@/components/sales/customer-picker";
 import { NotAdded } from "@/components/sales/not-added";
 import { SearchPicker } from "@/components/sales/search-picker";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { displayPhone } from "@/lib/contacts/normalize-phone";
 import { formatMoney } from "@/lib/format-money";
 import { documentTotal, lineTotal } from "@/lib/pricing";
 import type { Unit } from "@/lib/products/product-repository";
 import {
-  findCustomersAction,
   findProductsAction,
   saveQuotationAction,
   type FoundProduct,
@@ -77,8 +79,7 @@ export function QuotationForm({
 
   const [scanning, setScanning] = useState(0); // scans without an answer
   const [missed, setMissed] = useState<string[]>([]); // scans not found
-  const [changing, setChanging] = useState(false); // tapped "Change customer"
-  const [customer, setCustomer] = useState(
+  const [customer, setCustomer] = useState<Customer | null>(
     quotation?.contactId
       ? { id: quotation.contactId, name: quotation.contactName ?? "" }
       : null,
@@ -176,53 +177,20 @@ export function QuotationForm({
         <h2 id="customer" className="text-lg font-semibold">
           {t("form.customer")}
         </h2>
-        {customer ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-4 py-3 shadow-sm">
-            <p className="min-w-0 font-semibold wrap-anywhere">
-              <bdi>{customer.name}</bdi>
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setChanging(true);
-                setCustomer(null);
-              }}
-            >
-              {t("form.change")}
-            </Button>
-          </div>
-        ) : (
-          <SearchPicker
-            name="customerSearch"
-            label={t("form.findCustomer")}
-            error={
-              tried && clientError !== "fixLines"
-                ? t("errors.contactRequired")
-                : undefined
-            }
-            autoFocus={changing}
-            find={findCustomersAction}
-            onPick={(contact) => {
-              setCustomer(contact);
-              setClientError(null);
-              focusProducts(); // this box is gone; products come next
-            }}
-            texts={{ ...texts, none: t("form.noCustomers") }}
-          >
-            {(contact) => (
-              <>
-                <bdi className="min-w-0 font-medium wrap-anywhere">
-                  {contact.name}
-                </bdi>
-                <bdi dir="ltr" className="text-sm text-muted-foreground">
-                  {displayPhone(contact.phone)}
-                </bdi>
-              </>
-            )}
-          </SearchPicker>
-        )}
+        <CustomerPicker
+          customer={customer}
+          error={
+            tried && clientError !== "fixLines"
+              ? t("errors.contactRequired")
+              : undefined
+          }
+          onPick={(contact) => {
+            setCustomer(contact);
+            if (!contact) return;
+            setClientError(null);
+            focusProducts(); // this box is gone; products come next
+          }}
+        />
       </section>
 
       <section aria-labelledby="products" className="flex flex-col gap-3">

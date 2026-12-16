@@ -115,13 +115,15 @@ stateDiagram-v2
 - The lines copy the product's name and price when it's added, so a later price change doesn't touch a quotation.
 - An order or invoice belongs to the seller who made the quotation, also when the owner confirmed it (D4). The stock movement says who really did it.
 
+"Paid", "Partly paid" and "Not paid" are not statuses: the invoice page works them out from its payments (T-SAL-4).
+
 Later tickets add to this. The full list: Quotation (Draft, Sent, Converted, Expired). Order (Draft, Pending approval, Confirmed, Invoiced, Cancelled). Invoice (Unpaid, Partially paid, Paid, Returned).
 
 ## Screens
 
 | Screen | Description |
 |---|---|
-| Quick sale | Left: big search/scan box and product tiles. Right: cart with lines, qty +/-, discount, total in big numbers, buttons Cash / Card / Credit / Split. Works on a tablet. Keyboard shortcuts (F2 search, F9 pay). Built so far (T-SAL-3): scan or search, the cart and Cash; card, credit, split and change are T-SAL-4, discounts T-SAL-5. No product tiles yet. |
+| Quick sale | Left: big search/scan box and product tiles. Right: cart with lines, qty +/-, discount, total in big numbers, buttons Cash / Card / Credit / Split. Works on a tablet. Keyboard shortcuts (F2 search, F9 pay). Built so far (T-SAL-3): scan or search, the cart, and cash with change, card, on account and split (T-SAL-4). Discounts are T-SAL-5. No product tiles yet. |
 | Sales list | Tabs: Quotations, Orders, Invoices, Returns. Filters by status, date, customer, seller. Built so far (T-SAL-1): the first three tabs, newest first. |
 | Document editor | Customer, lines, discounts, notes. Buttons change with status: Send, Convert, Confirm, Invoice, Cancel. |
 | Approvals | Owner only. List of pending sales with seller, discount and margin impact. Approve / Reject. Badge count in the menu. |

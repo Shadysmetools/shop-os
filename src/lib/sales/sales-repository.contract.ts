@@ -652,15 +652,17 @@ export function salesContract(name: string, setup: () => SalesContractSetup) {
       });
       const card = { invoiceId: id, method: "card", amount: 200 } as const;
       await repo.addPayment(shopId, { ...card, id: crypto.randomUUID() });
-      expect(await balance(contactId)).toBe(500);
+      const more = { ...card, method: "cash", amount: 100 } as const;
+      await repo.addPayment(shopId, { ...more, id: crypto.randomUUID() });
+      expect(await balance(contactId)).toBe(400);
 
       expect(await repo.cancel(shopId, id)).toEqual({ ok: true });
       expect(await balance(contactId)).toBe(0);
       const { payments } = await get(id);
-      expect(payments).toHaveLength(4);
+      expect(payments).toHaveLength(5); // the cash goes back in one go
       expect(payments.filter((p) => p.direction === "out")).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ method: "cash", amount: 300 }),
+          expect.objectContaining({ method: "cash", amount: 400 }),
           expect.objectContaining({ method: "card", amount: 200 }),
         ]),
       );

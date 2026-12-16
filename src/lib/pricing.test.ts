@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  amountPaid,
   documentTotal,
   isBelowCost,
   lineTotal,
@@ -116,6 +117,17 @@ describe("overCreditLimitBy", () => {
 });
 
 // T-SAL-1.
+it("amountPaid: money given back counts as not paid (T-SAL-4)", () => {
+  expect(amountPaid([])).toBe(0);
+  expect(
+    amountPaid([
+      { direction: "in", amount: 600 },
+      { direction: "in", amount: 400 },
+      { direction: "out", amount: 600 },
+    ]),
+  ).toBe(400);
+});
+
 describe("lineTotal and documentTotal", () => {
   it.each([
     [1, 15000, 15000],

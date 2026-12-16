@@ -6,6 +6,9 @@ import type { Unit } from "@/lib/products/product-repository";
 import {
   MAX_SALES_LINES,
   MAX_SALES_QTY,
+  MAX_SALES_TOTAL,
+  paymentMethods,
+  type InvoicePayment,
   type QuickSaleInput,
   type QuotationInput,
 } from "./sales-repository";
@@ -43,28 +46,65 @@ const quotationSchema = z.object({
   lines: linesSchema,
   id: z.uuid({ error: "notFound" }),
 });
+// T-SAL-4. Cash may be more than it pays (change); the database checks it.
+const amountSchema = z
+  .int({ error: "invalidPayment" })
+  .min(1, { error: "invalidPayment" })
+  .max(MAX_SALES_TOTAL, { error: "invalidPayment" });
+const paymentSchema = z.object({
+  method: z.enum(paymentMethods, { error: "invalidPayment" }),
+  amount: amountSchema,
+  received: amountSchema.optional(),
+});
 const quickSaleSchema = z.object({
   id: z.uuid({ error: "notFound" }),
   lines: linesSchema,
   total: z.int().min(0),
+  contactId: z.uuid({ error: "contactNotFound" }).nullish(),
+  payments: z
+    .array(paymentSchema, { error: "invalidPayment" })
+    .max(paymentMethods.length, { error: "invalidPayment" })
+    .optional(),
+  overLimitOk: z.boolean().optional(),
+});
+const invoicePaymentSchema = paymentSchema.extend({
+  id: z.uuid({ error: "notFound" }),
+  invoiceId: z.uuid({ error: "notFound" }),
 });
 const formErrors = [
   "contactRequired",
   "linesRequired",
   "tooManyLines",
   "notFound",
+  "contactNotFound",
+  "invalidPayment",
 ];
 
 type Read<T> = { ok: true; input: T } | { ok: false; error: string };
 
-function read<T>(schema: z.ZodType<T>, value: unknown): Read<T> {
+function read<T>(
+  schema: z.ZodType<T>,
+  value: unknown,
+  other = "invalidLines",
+): Read<T> {
   const parsed = schema.safeParse(value);
   if (parsed.success) return { ok: true, input: parsed.data };
   const { message } = parsed.error.issues[0];
   return {
     ok: false,
-    error: formErrors.includes(message) ? message : "invalidLines",
+    error: formErrors.includes(message) ? message : other,
   };
+}
+
+/** T-SAL-4: one payment for an invoice that isn't fully paid. */
+export function readInvoicePayment(formData: FormData): Read<InvoicePayment> {
+  let payment: unknown;
+  try {
+    payment = JSON.parse(String(formData.get("payment")));
+  } catch {
+    return { ok: false, error: "invalidPayment" };
+  }
+  return read(invoicePaymentSchema, payment, "invalidPayment");
 }
 
 /** T-SAL-3: the cart and the total the customer was told, and no prices. */

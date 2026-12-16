@@ -679,7 +679,7 @@
       "confirm": "Confirm order",
       "confirmHint": "The customer said yes: this makes an order and keeps its products for them.",
       "invoice": "Create invoice",
-      "invoiceHint": "This takes the products out of your stock. The invoice can't be edited after.",
+      "invoiceHint": "This takes the products out of your stock and puts the total on the customer's balance. The invoice can't be edited after.",
       "cancel": {
         "quotation": "Cancel quotation",
         "order": "Cancel order",
@@ -689,10 +689,12 @@
         "quotation": "Cancel this quotation?",
         "order": "Cancel this order? Its products are free to sell again.",
         "invoice": "Cancel this invoice? Its products go back to your stock, and you can make a new invoice from the order.",
-        "quickSale": "Cancel this sale? Its products go back to your stock. Give the customer their money back."
+        "quickSale": "Cancel this sale? Its products go back to your stock."
       },
       "cancelYes": "Yes, cancel it",
-      "keep": "No, keep it"
+      "keep": "No, keep it",
+      "anyway": "Create it anyway",
+      "giveBack": "Give the customer {amount} back."
     },
     "errors": {
       "contactRequired": "Choose a customer",
@@ -709,7 +711,7 @@
       "illegalMove": "This was already done, or someone changed it. Reload the page.",
       "locked": "Only a draft quotation can be edited. Someone may have confirmed it.",
       "notEnoughStock": "Only {available} available for {name}.",
-      "overLimit": "This goes over the customer's credit limit.",
+      "overLimit": "This is {amount} over the customer's credit limit.",
       "managerOnly": "Only the owner or a manager can cancel an invoice.",
       "notAllowed": "Your role can't make this change.",
       "shopChanged": "This page is for another shop: you switched shop in another tab. Reload the page.",
@@ -718,7 +720,14 @@
       "noAnswer": "No answer. Check your internet, then save again. It won't be saved twice.",
       "noAnswerStep": "No answer. Check your internet, then reload the page to see if it worked.",
       "priceChanged": "A price changed. The new total is {total}: tell the customer, then take the payment.",
-      "unsure": "We don't know if this sale was saved. Check your internet, then tap Try again. It won't be saved twice."
+      "unsure": "We don't know if this sale was saved. Check your internet, then tap Try again. It won't be saved twice.",
+      "overLimitAsk": "Only the owner or a manager can go on. Or take the money now.",
+      "overLimitStep": "Only the owner or a manager can go on.",
+      "customerRequired": "Choose the customer who will owe this",
+      "notAllPaid": "{left} is still left to pay.",
+      "paymentTooBig": "This is more than is left to pay. Check the amount, or reload the page.",
+      "invalidPayment": "Something is wrong with the payment. Check the amounts.",
+      "unsurePayment": "We don't know if this payment was saved. Check your internet, then tap Try again. It won't be saved twice."
     },
     "units": {
       "piece": "piece",
@@ -737,7 +746,6 @@
       "left": "{qty} available",
       "pay": "Pay",
       "payTitle": "Take {total}",
-      "cash": "Cash",
       "again": "Try again",
       "back": "Back to the cart",
       "saving": "Saving...",
@@ -745,8 +753,38 @@
       "print": "Print receipt",
       "next": "New sale",
       "open": "Open the invoice",
-      "paidCash": "Paid in cash",
       "thanks": "Thank you for your visit"
+    },
+    "pay": {
+      "title": "Payment",
+      "how": "How do they pay?",
+      "methods": {
+        "cash": "Cash",
+        "card": "Card",
+        "account": "On account",
+        "wallet": "Mobile wallet",
+        "bank": "Bank transfer",
+        "link": "Payment link"
+      },
+      "split": "Split",
+      "received": "Cash received",
+      "amount": "Amount",
+      "exact": "Leave it empty if they pay it all, with no change.",
+      "change": "Change: {amount}",
+      "changeLabel": "Change",
+      "left": "Left to pay: {amount}",
+      "leftLabel": "Left to pay",
+      "paidLabel": "Paid",
+      "givenBack": "{method}, given back",
+      "amountInvalid": "Enter an amount like 500 or 500.50",
+      "finish": "Finish sale",
+      "save": "Take payment",
+      "anyway": "Sell anyway",
+      "statuses": {
+        "paid": "Paid",
+        "partly": "Partly paid",
+        "unpaid": "Not paid"
+      }
     }
   }
 }

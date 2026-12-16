@@ -22,6 +22,7 @@ export default async function QuickSalePage() {
         shopId={membership.shop.id}
         currency={membership.shop.currency}
         locale={(await getLocale()) === "en" ? "en" : "ar"}
+        canGoOverLimit={can(membership.role, "contacts.creditLimit")}
       />
     </Page>
   );

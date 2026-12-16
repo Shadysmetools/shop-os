@@ -11,7 +11,11 @@ import { can } from "@/lib/permissions";
 import type { Product, Unit } from "@/lib/products/product-repository";
 import { ProductService } from "@/lib/products/product-service";
 import { SupabaseProductRepository } from "@/lib/products/supabase-product-repository";
-import { readQuickSale, readQuotation } from "@/lib/sales/quotation-form";
+import {
+  readInvoicePayment,
+  readQuickSale,
+  readQuotation,
+} from "@/lib/sales/quotation-form";
 import type {
   NextResult,
   QuickSaleResult,
@@ -70,6 +74,7 @@ export type StepFormState = {
   // notEnoughStock: which product, and how many there are.
   productId?: string;
   available?: number;
+  over?: number; // overLimit: by how much
   done?: true;
 };
 
@@ -78,6 +83,7 @@ export type QuickSaleState = {
   productId?: string; // notEnoughStock
   available?: number;
   prices?: { productId: string; unitPrice: number }[]; // priceChanged
+  over?: number; // overLimit
 };
 
 /** T-SAL-3: Pay on the quick sale screen. The whole cart comes in one go;
@@ -107,15 +113,38 @@ export async function quickSaleAction(
   }
   if (!result.ok) {
     const { error, ...details } = result;
-    return {
-      formError: error,
-      ...("productId" in details && details),
-      ...("prices" in details && details),
-    };
+    return { formError: error, ...details };
   }
   await stockChanged(shopId, result.id);
   revalidatePath("/app/sales");
   redirect(`/app/sales/${result.id}/receipt`);
+}
+
+export type PaymentFormState = { formError?: string };
+
+/** T-SAL-4: take money for an invoice. Sent again, it's saved once. */
+export async function addPaymentAction(
+  _prev: PaymentFormState,
+  formData: FormData,
+): Promise<PaymentFormState> {
+  await requireUser();
+  const context = await salesContext();
+  if ("formError" in context) return context;
+  if (formIsForAnotherShop(formData, context.shopId))
+    return { formError: "shopChanged" };
+  const read = readInvoicePayment(formData);
+  if (!read.ok) return { formError: read.error };
+  try {
+    const result = await new SupabaseSalesRepository(
+      await createClient(),
+    ).addPayment(context.shopId, read.input);
+    if (!result.ok) return { formError: result.error };
+  } catch (error) {
+    console.error("addPaymentAction failed", error);
+    return { formError: "generic" };
+  }
+  revalidatePath(`/app/sales/${read.input.invoiceId}`);
+  return {};
 }
 
 const stepSchema = z.object({
@@ -145,14 +174,18 @@ export async function moveSaleAction(
   let result: NextResult | SalesResult;
   try {
     const repo = new SupabaseSalesRepository(await createClient());
-    result = await repo[step](shopId, id);
+    // Only says the warning was seen: the database checks the role.
+    const overLimitOk = formData.get("overLimitOk") === "yes";
+    if (step === "invoice")
+      result = await repo.invoice(shopId, id, { overLimitOk });
+    else result = await repo[step](shopId, id);
   } catch (error) {
     console.error("moveSaleAction failed", error);
     return { formError: "generic" };
   }
   if (!result.ok) {
     const { error, ...details } = result;
-    return { formError: error, ...("productId" in details ? details : {}) };
+    return { formError: error, ...details };
   }
 
   const opened = "id" in result ? result.id : id;

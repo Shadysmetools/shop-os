@@ -10,11 +10,13 @@ import {
   PageHeader,
   Section,
 } from "@/components/app/page-layout";
+import { SalePayments } from "@/components/sales/sale-payments";
 import { SaleSteps } from "@/components/sales/sale-steps";
 import { buttonVariants } from "@/components/ui/button";
 import { getMyMembership, requireUser } from "@/lib/auth";
 import { formatMoney } from "@/lib/format-money";
 import { formatDateTime, formatQty } from "@/lib/format-stock";
+import { amountPaid } from "@/lib/pricing";
 import { can } from "@/lib/permissions";
 import { productName } from "@/lib/sales/product-name";
 import { transition } from "@/lib/sales/sales-status";
@@ -50,6 +52,7 @@ export default async function SalePage({
     : sale.type === "order" && transition(sale, "invoiced").ok
       ? "invoice"
       : null;
+  const paid = amountPaid(sale.payments);
   const quickSale = sale.type === "invoice" && sale.related.length === 0;
   const canCancel =
     transition(sale, "cancelled").ok &&
@@ -156,6 +159,15 @@ export default async function SalePage({
         </div>
       </Section>
 
+      {sale.type === "invoice" && (
+        <SalePayments
+          sale={sale}
+          shopId={shop.id}
+          currency={shop.currency}
+          locale={locale}
+        />
+      )}
+
       {(next || canCancel) && (
         <SaleSteps
           // A new status: forget the last answer.
@@ -166,6 +178,12 @@ export default async function SalePage({
           next={next}
           canCancel={canCancel}
           quickSale={quickSale}
+          paid={paid > 0 ? money(paid) : undefined}
+          over={{
+            currency: shop.currency,
+            locale,
+            canGoOn: can(role, "contacts.creditLimit"),
+          }}
           names={Object.fromEntries(
             sale.lines.map((line) => [
               line.productId,
