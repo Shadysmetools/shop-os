@@ -199,14 +199,14 @@ as $$
 $$;
 
 -- D1. The same limit is in src/lib/sales/discount-policy.ts. Exactly 20 is
--- fine.
+-- fine. Unknown: ask the owner.
 create function private.discount_over_limit(p_pct numeric)
 returns boolean
 language sql
 immutable
 set search_path = ''
 as $$
-  select p_pct > 20;
+  select coalesce(p_pct > 20, true);
 $$;
 create function private.discount_needs_owner(p_shop_id uuid, p_pct numeric)
 returns boolean
