@@ -5,12 +5,15 @@ import {
   biggestDiscount,
   documentTotal,
   isBelowCost,
+  leftToPay,
   lineTotal,
   marginPercent,
   moneyDecimals,
   parseMoney,
   toMoneyInput,
   overCreditLimitBy,
+  refundDue,
+  returnedValue,
 } from "./pricing";
 
 describe("moneyDecimals", () => {
@@ -118,6 +121,55 @@ describe("overCreditLimitBy", () => {
 });
 
 // T-SAL-1.
+describe("returns (T-SAL-6)", () => {
+  it("a returned item is worth what the customer paid for it", () => {
+    // 3 for 150, then 10% off the whole sale: 135 for three, 45 each.
+    const line = { qty: 3, lineTotal: 15000 };
+    expect(returnedValue([{ ...line, returned: 0 }], 13500)).toBe(0);
+    expect(returnedValue([{ ...line, returned: 1 }], 13500)).toBe(4500);
+    expect(returnedValue([{ ...line, returned: 3 }], 13500)).toBe(13500);
+  });
+
+  it("one after the other, the pieces add up to the total exactly", () => {
+    // 3 for 1.00: 33 + 34 + 33 piastres.
+    const worth = [0, 1, 2, 3].map((returned) =>
+      returnedValue([{ qty: 3, lineTotal: 100, returned }], 100),
+    );
+    expect(worth).toEqual([0, 33, 67, 100]);
+  });
+
+  it("kilos, free items and very big sales", () => {
+    expect(
+      returnedValue([{ qty: 1.5, lineTotal: 6000, returned: 0.25 }], 6000),
+    ).toBe(1000);
+    expect(returnedValue([{ qty: 2, lineTotal: 0, returned: 1 }], 0)).toBe(0);
+    const big = 999_999_999_999;
+    expect(
+      returnedValue(
+        [{ qty: 999_999_999, lineTotal: big, returned: 999_999_999 }],
+        big,
+      ),
+    ).toBe(big);
+  });
+
+  it("first off what they still owe for it, and only the rest is given back", () => {
+    const sale = { total: 300, returnedBefore: 0, amount: 100 };
+    expect(refundDue({ ...sale, paid: 300 })).toBe(100);
+    expect(refundDue({ ...sale, paid: 250 })).toBe(50);
+    expect(refundDue({ ...sale, paid: 200 })).toBe(0);
+    expect(refundDue({ ...sale, paid: 0 })).toBe(0);
+    // 100 went to their account the first time: not given back twice.
+    expect(refundDue({ ...sale, returnedBefore: 100, paid: 300 })).toBe(100);
+  });
+
+  it("leftToPay: the total, less what came back and what was paid", () => {
+    const paid = [{ direction: "in" as const, amount: 100 }];
+    const sale = { total: 300, payments: paid, returns: [{ amount: 50 }] };
+    expect(leftToPay(sale)).toBe(150);
+    expect(leftToPay({ ...sale, returns: [{ amount: 250 }] })).toBe(0);
+  });
+});
+
 it("amountPaid: money given back counts as not paid (T-SAL-4)", () => {
   expect(amountPaid([])).toBe(0);
   expect(

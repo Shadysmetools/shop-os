@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { PaymentInput, SalesRepository } from "./sales-repository";
+import { planReturn } from "./returns";
+import type {
+  PaymentInput,
+  ReturnInput,
+  SalesRepository,
+} from "./sales-repository";
 
 // The rules EVERY SalesRepository must follow: the fake (pnpm test) and the
 // real database (pnpm test:db) run these same tests.
@@ -938,6 +943,244 @@ export function salesContract(name: string, setup: () => SalesContractSetup) {
       expect(
         await repo.addPayment(shopId, { ...card, id: crypto.randomUUID() }),
       ).toEqual({ ok: false, error: "illegalMove" });
+    });
+
+    // T-SAL-6: returns (D2).
+    /** 3 sold for 1,000 each, to a customer or a walk-in. */
+    async function soldThree({
+      paid = 3000,
+      customer = true,
+      discountPct = 0,
+      price = 1000,
+    } = {}) {
+      const { repo, shopId, newProduct, newContact } = setup();
+      const productId = await newProduct({ price, stock: 10 });
+      const contactId = customer ? await newContact() : null;
+      const id = crypto.randomUUID();
+      const total = Math.round((price * 3 * (100 - discountPct)) / 100);
+      expect(
+        await repo.quickSale(shopId, {
+          id,
+          contactId,
+          lines: [{ productId, qty: 3 }],
+          discountPct,
+          total,
+          payments: paid ? [{ method: "cash", amount: paid }] : [],
+        }),
+      ).toEqual({ ok: true, id });
+      return { id, productId, contactId };
+    }
+    const returnOf = (
+      sale: { id: string; productId: string },
+      qty: number,
+      changes: Partial<ReturnInput> = {},
+    ): ReturnInput => ({
+      id: crypto.randomUUID(),
+      invoiceId: sale.id,
+      lines: [{ productId: sale.productId, qty }],
+      reason: "faulty",
+      refundMethod: "cash",
+      refund: 1000 * qty,
+      ...changes,
+    });
+
+    it("a paid sale: 1 of 3 comes back to the stock, and its money goes out", async () => {
+      const { repo, shopId, onHand, balance } = setup();
+      for (const customer of [false, true]) {
+        const sale = await soldThree({ customer });
+        const back = returnOf(sale, 1);
+        expect(await repo.returnItems(shopId, back)).toEqual({ ok: true });
+        // A lost answer, sent again: saved once.
+        expect(await repo.returnItems(shopId, back)).toEqual({ ok: true });
+        expect(await onHand(sale.productId)).toBe(8);
+
+        const invoice = await get(sale.id);
+        expect(invoice.status).toBe("posted");
+        expect(invoice.total).toBe(3000); // the invoice itself never changes
+        expect(invoice.returns).toMatchObject([
+          {
+            id: back.id,
+            reason: "faulty",
+            amount: 1000,
+            refund: 1000,
+            refundMethod: "cash",
+            lines: [{ productId: sale.productId, qty: 1 }],
+          },
+        ]);
+        expect(invoice.payments).toMatchObject([
+          { direction: "in", amount: 3000 },
+          { direction: "out", method: "cash", amount: 1000 },
+        ]);
+        if (sale.contactId) expect(await balance(sale.contactId)).toBe(0);
+
+        // The same id for something else.
+        expect(
+          await repo.returnItems(shopId, { ...back, reason: "other" }),
+        ).toEqual({ ok: false, error: "locked" });
+      }
+    });
+
+    it("a sale on credit: they owe less, and no money moves", async () => {
+      const { repo, shopId, balance } = setup();
+      const sale = await soldThree({ paid: 500 });
+      expect(await balance(sale.contactId!)).toBe(2500);
+      const back = returnOf(sale, 1, { refund: 0, refundMethod: null });
+      expect(await repo.returnItems(shopId, back)).toEqual({ ok: true });
+      expect(await balance(sale.contactId!)).toBe(1500);
+      expect((await get(sale.id)).payments).toHaveLength(1);
+
+      // What is left is 1,500 now, not 2,500.
+      const pay = (amount: number) =>
+        repo.addPayment(shopId, {
+          id: crypto.randomUUID(),
+          invoiceId: sale.id,
+          method: "cash",
+          amount,
+        });
+      expect(await pay(1501)).toEqual({ ok: false, error: "paymentTooBig" });
+      expect(await pay(1500)).toEqual({ ok: true });
+      expect(await balance(sale.contactId!)).toBe(0);
+    });
+
+    it("partly paid: first off what they owe, the rest goes back", async () => {
+      const { repo, shopId, balance } = setup();
+      const sale = await soldThree({ paid: 2500 });
+      const back = returnOf(sale, 1, { refund: 500, refundMethod: "card" });
+      expect(await repo.returnItems(shopId, back)).toEqual({ ok: true });
+      expect(await balance(sale.contactId!)).toBe(0);
+      expect((await get(sale.id)).payments.at(-1)).toMatchObject({
+        direction: "out",
+        method: "card",
+        amount: 500,
+      });
+    });
+
+    it("kept on their account: the shop owes them; a walk-in has no account", async () => {
+      const { repo, shopId, balance } = setup();
+      const sale = await soldThree();
+      const keep = { refundMethod: null };
+      expect(await repo.returnItems(shopId, returnOf(sale, 1, keep))).toEqual({
+        ok: true,
+      });
+      expect(await balance(sale.contactId!)).toBe(-1000);
+      // The next one in cash: only its own money, not the kept one too.
+      expect(await repo.returnItems(shopId, returnOf(sale, 1))).toEqual({
+        ok: true,
+      });
+      expect(await balance(sale.contactId!)).toBe(-1000);
+
+      const walkIn = await soldThree({ customer: false });
+      expect(await repo.returnItems(shopId, returnOf(walkIn, 1, keep))).toEqual(
+        { ok: false, error: "customerRequired" },
+      );
+    });
+
+    it("never more than was sold, also after an earlier return", async () => {
+      const { repo, shopId, onHand } = setup();
+      const sale = await soldThree();
+      const tooMany = (max: number) => ({
+        ok: false,
+        error: "tooManyReturned",
+        productId: sale.productId,
+        max,
+      });
+      expect(await repo.returnItems(shopId, returnOf(sale, 4))).toEqual(
+        tooMany(3),
+      );
+      await repo.returnItems(shopId, returnOf(sale, 2));
+      expect(await repo.returnItems(shopId, returnOf(sale, 2))).toEqual(
+        tooMany(1),
+      );
+      await repo.returnItems(shopId, returnOf(sale, 1));
+      expect(await repo.returnItems(shopId, returnOf(sale, 1))).toEqual(
+        tooMany(0),
+      );
+      expect(await onHand(sale.productId)).toBe(10);
+    });
+
+    it("with a discount: what they really paid, and all of it adds up", async () => {
+      const { repo, shopId } = setup();
+      // 3 × 3.33 less 7% is 9.29: it doesn't divide by three.
+      const sale = await soldThree({ price: 333, discountPct: 7, paid: 929 });
+      const amounts: number[] = [];
+      for (let i = 0; i < 3; i++) {
+        const lines = [{ productId: sale.productId, qty: 1 }];
+        const plan = planReturn(await get(sale.id), lines);
+        amounts.push(plan.amount);
+        expect(
+          await repo.returnItems(
+            shopId,
+            returnOf(sale, 1, { refund: plan.refund }),
+          ),
+        ).toEqual({ ok: true });
+      }
+      const { returns, payments } = await get(sale.id);
+      expect(returns.map((r) => r.amount)).toEqual(amounts);
+      expect(amounts.reduce((a, b) => a + b)).toBe(929);
+      expect(payments.filter((p) => p.direction === "out")).toHaveLength(3);
+    });
+
+    it("the money to give back changed meanwhile: nothing is saved", async () => {
+      const { repo, shopId, onHand } = setup();
+      const sale = await soldThree({ paid: 2000 });
+      // The screen said 1,000, but 1,000 of it was never paid.
+      expect(await repo.returnItems(shopId, returnOf(sale, 1))).toEqual({
+        ok: false,
+        error: "refundChanged",
+      });
+      expect(await onHand(sale.productId)).toBe(7);
+      expect((await get(sale.id)).returns).toEqual([]);
+    });
+
+    it("refuses returns that make no sense", async () => {
+      const { repo, shopId, newProduct } = setup();
+      const sale = await soldThree();
+      const other = await newProduct({ price: 1000, stock: 5 });
+      const { productId } = sale;
+      const refused = async (changes: Partial<ReturnInput>, error: string) =>
+        expect(
+          await repo.returnItems(shopId, returnOf(sale, 1, changes)),
+        ).toEqual({ ok: false, error });
+      await refused({ lines: [] }, "invalidLines");
+      await refused({ lines: [{ productId, qty: 0 }] }, "invalidLines");
+      await refused({ lines: [{ productId, qty: -1 }] }, "invalidLines");
+      await refused({ lines: [{ productId: other, qty: 1 }] }, "invalidLines");
+      await refused(
+        {
+          lines: [
+            { productId, qty: 1 },
+            { productId, qty: 1 },
+          ],
+        },
+        "invalidLines",
+      );
+      await refused({ lines: [{ productId, qty: 0.5 }] }, "wholeUnits");
+      await refused({ reason: "stolen" as "other" }, "invalidReturn");
+      await refused({ refundMethod: "gold" as "cash" }, "invalidReturn");
+      await refused({ invoiceId: crypto.randomUUID() }, "notFound");
+      const draft = await quote([{ productId: other, qty: 1 }]);
+      await refused(
+        { invoiceId: draft, lines: [{ productId: other, qty: 1 }] },
+        "illegalMove",
+      );
+    });
+
+    it("an invoice with a return can't be cancelled, nor a cancelled one returned", async () => {
+      const { repo, shopId, onHand } = setup();
+      const sale = await soldThree();
+      await repo.returnItems(shopId, returnOf(sale, 1));
+      expect(await repo.cancel(shopId, sale.id)).toEqual({
+        ok: false,
+        error: "hasReturns",
+      });
+      expect(await onHand(sale.productId)).toBe(8);
+
+      const cancelled = await soldThree();
+      await repo.cancel(shopId, cancelled.id);
+      expect(await repo.returnItems(shopId, returnOf(cancelled, 1))).toEqual({
+        ok: false,
+        error: "illegalMove",
+      });
     });
 
     it("over the credit limit: stopped, unless the owner says yes (CON-6)", async () => {

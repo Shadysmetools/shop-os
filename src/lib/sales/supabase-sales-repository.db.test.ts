@@ -1,7 +1,12 @@
 import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { biggestDiscount, documentTotal, lineTotal } from "@/lib/pricing";
+import {
+  amountPaid,
+  biggestDiscount,
+  documentTotal,
+  lineTotal,
+} from "@/lib/pricing";
 import {
   asAdmin,
   asUser,
@@ -12,6 +17,7 @@ import {
 } from "@/test/local-supabase";
 
 import { discountPolicy } from "./discount-policy";
+import { planReturn } from "./returns";
 import { salesContract, type NewProduct } from "./sales-repository.contract";
 import { salesStatuses, salesTypes, transition } from "./sales-status";
 import { SupabaseSalesRepository } from "./supabase-sales-repository";
@@ -1235,6 +1241,214 @@ describe("payments: who may do what", () => {
           0,
         ),
       ).toBe(0);
+    }
+  });
+});
+
+describe("returns (T-SAL-6): who may do what", () => {
+  /** `user` sells 3 for 1,000 each, on the customer's account. */
+  async function sold(user: TestUser, paid = 0) {
+    const id = crypto.randomUUID();
+    const contactId = await newContact(shopA);
+    const productId = await newProduct(shopA, { price: 1000, stock: 9 });
+    const result = await repoFor(user).quickSale(shopA, {
+      id,
+      contactId,
+      lines: [{ productId, qty: 3 }],
+      total: 3000,
+      payments: paid ? [{ method: "cash", amount: paid }] : [],
+    });
+    expect(result).toEqual({ ok: true, id });
+    return { id, contactId, productId };
+  }
+  const one = (
+    sale: { id: string; productId: string },
+    refund = 0,
+    qty = 1,
+  ) => ({
+    id: crypto.randomUUID(),
+    invoiceId: sale.id,
+    lines: [{ productId: sale.productId, qty }],
+    reason: "wrong_item" as const,
+    refundMethod: refund ? ("cash" as const) : null,
+    refund,
+  });
+
+  it("a cashier returns their own sale: the stock and the balance say so", async () => {
+    const sale = await sold(karim);
+    const back = one(sale);
+    expect(await repoFor(karim).returnItems(shopA, back)).toEqual({ ok: true });
+    expect((await movementsOf(sale.productId)).at(-1)).toMatchObject({
+      qty: 1,
+      type: "returned",
+      ref_type: "sale",
+      ref_id: sale.id,
+      created_by: karim.id,
+    });
+    expect((await ledgerOf(sale.contactId)).at(-1)).toMatchObject({
+      amount: -1000,
+      entry_type: "return",
+      ref_type: "return",
+      ref_id: back.id,
+      created_by: karim.id,
+    });
+  });
+
+  it("only who sees the sale sees its returns, or makes one (D4)", async () => {
+    const sale = await sold(karim);
+    const notFound = { ok: false, error: "notFound" };
+    for (const user of [sara, mona])
+      expect(await repoFor(user).returnItems(shopA, one(sale))).toEqual(
+        notFound,
+      );
+    expect(await repoFor(mona).returnItems(shopB, one(sale))).toEqual(notFound);
+    expect(await repoFor(hoda).returnItems(shopA, one(sale))).toEqual({
+      ok: true,
+    });
+    const seen = async (user: TestUser, table: string) =>
+      rowsOf(
+        await asUser(
+          user,
+          "GET",
+          `${table}?document_id=eq.${sale.id}&select=id`,
+        ),
+      ).length;
+    for (const table of ["sales_returns", "sales_return_lines"]) {
+      for (const user of [karim, hoda, ahmed])
+        expect(await seen(user, table), table).toBe(1);
+      for (const user of [sara, mona])
+        expect(await seen(user, table), table).toBe(0);
+    }
+    const anon = await asUser(null, "POST", "rpc/return_sale", {
+      p_shop_id: shopA,
+      p_id: crypto.randomUUID(),
+      p_invoice_id: sale.id,
+      p_lines: [{ product_id: sale.productId, qty: 1 }],
+      p_reason: "other",
+      p_refund_method: null,
+      p_refund: 0,
+    });
+    expect(anon.status).toBe(401);
+  });
+
+  it("counts what the items are worth like the app", async () => {
+    // The database refuses a refund that isn't its own answer, to the piastre.
+    const products = [
+      { price: 333, unit: "piece", qty: 3, discountPct: 0 },
+      { price: 1999, unit: "kg", qty: 1.255, discountPct: 12.5 },
+      { price: 7, unit: "piece", qty: 5, discountPct: 33.33 },
+    ] as const;
+    for (const discountPct of [0, 7, 19.99, 100]) {
+      const lines = await Promise.all(
+        products.map(async ({ price, unit, qty, discountPct }) => ({
+          productId: await newProduct(shopA, { price, unit, stock: 9 }),
+          qty,
+          discountPct,
+          unitPrice: price,
+        })),
+      );
+      const id = crypto.randomUUID();
+      const total = documentTotal(lines, discountPct);
+      const repo = repoFor(ahmed);
+      expect(
+        await repo.quickSale(shopA, { id, lines, discountPct, total }),
+      ).toEqual({ ok: true, id });
+
+      const [a, b, c] = lines.map((l) => l.productId);
+      for (const back of [
+        [{ productId: b, qty: 0.333 }],
+        [
+          { productId: a, qty: 1 },
+          { productId: c, qty: 2 },
+        ],
+        [{ productId: c, qty: 3 }],
+        [
+          { productId: a, qty: 2 },
+          { productId: b, qty: 0.922 },
+        ],
+      ]) {
+        const plan = planReturn((await repo.get(shopA, id))!, back);
+        expect(
+          await repo.returnItems(shopA, {
+            id: crypto.randomUUID(),
+            invoiceId: id,
+            lines: back,
+            reason: "other",
+            refundMethod: "cash",
+            refund: plan.refund,
+          }),
+        ).toEqual({ ok: true });
+      }
+      const { returns, payments } = (await repo.get(shopA, id))!;
+      expect(returns.reduce((sum, r) => sum + r.amount, 0)).toBe(total);
+      expect(amountPaid(payments)).toBe(0);
+    }
+  });
+
+  it("nobody writes a return directly", async () => {
+    const sale = await sold(ahmed);
+    await repoFor(ahmed).returnItems(shopA, one(sale));
+    for (const table of ["sales_returns", "sales_return_lines"]) {
+      const path = `${table}?document_id=eq.${sale.id}`;
+      for (const [method, url, body] of [
+        ["POST", table, { shop_id: shopA, document_id: sale.id }],
+        ["PATCH", path, { shop_id: shopA }],
+        ["DELETE", path, undefined],
+      ] as const)
+        expect(
+          (await asUser(ahmed, method, url, body, "return=minimal")).status,
+          `${method} ${table}`,
+        ).toBe(403);
+    }
+  });
+
+  it("at the same moment: never more back than was sold, one request once", async () => {
+    const sale = await sold(karim, 3000);
+    const all = await Promise.all(
+      [karim, ahmed, hoda].map((u) =>
+        repoFor(u).returnItems(shopA, one(sale, 2000, 2)),
+      ),
+    );
+    expect(all.filter((r) => r.ok)).toHaveLength(1);
+    expect(await onHand(sale.productId)).toBe(8);
+
+    const last = one(sale, 1000);
+    for (const r of await Promise.all(
+      [1, 2, 3, 4].map(() => repoFor(karim).returnItems(shopA, last)),
+    ))
+      expect(r).toEqual({ ok: true });
+    expect(await onHand(sale.productId)).toBe(9);
+    expect(await balance(sale.contactId)).toBe(0);
+  });
+
+  it("returned while it's paid or cancelled: stock and money stay right", async () => {
+    for (let i = 0; i < 5; i++) {
+      const sale = await sold(ahmed);
+      const [back, , gone] = await Promise.all([
+        repoFor(ahmed).returnItems(shopA, one(sale)),
+        repoFor(ahmed).addPayment(shopA, {
+          id: crypto.randomUUID(),
+          invoiceId: sale.id,
+          method: "cash",
+          amount: 3000,
+        }),
+        repoFor(hoda).cancel(shopA, sale.id),
+      ]);
+      expect(back.ok && gone.ok).toBe(false);
+      const { status, payments, returns } = (await repoFor(ahmed).get(
+        shopA,
+        sale.id,
+      ))!;
+      const paid = payments.reduce(
+        (sum, p) => sum + (p.direction === "in" ? p.amount : -p.amount),
+        0,
+      );
+      const owed =
+        status === "cancelled" ? 0 : 3000 - (returns.length ? 1000 : 0);
+      expect(await balance(sale.contactId)).toBe(owed - paid);
+      expect(await onHand(sale.productId)).toBe(
+        status === "cancelled" ? 9 : 6 + returns.length,
+      );
     }
   });
 });

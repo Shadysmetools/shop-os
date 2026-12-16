@@ -284,3 +284,54 @@ with sold as (
 insert into public.payments
   (shop_id, document_id, direction, method, amount, created_by)
 select shop_id, id, 'in', 'cash', total, created_by from sold;
+
+-- Another quick sale each, and its return (T-SAL-6): the item came back and so
+-- did the cash, so the stock is as it was.
+update public.doc_counters set last_number = 2 where doc_type = 'invoice';
+
+with sold as (
+  insert into public.sales_documents
+    (id, shop_id, type, number, status, total, created_by)
+  select v.id::uuid, d.shop_id, 'invoice', 'INV-0002', 'posted', d.total,
+    d.created_by
+  from (values
+    ('ca000000-0000-4000-8000-00000000000a', 'cc000000-0000-4000-8000-00000000000a'),
+    ('cb000000-0000-4000-8000-00000000000b', 'cd000000-0000-4000-8000-00000000000b')
+  ) as v (first_id, id)
+  join public.sales_documents d on d.id = v.first_id::uuid
+  returning shop_id, id, total, created_by
+), lines as (
+  insert into public.sales_lines
+    (shop_id, document_id, position, product_id, name_ar, name_en, unit, qty,
+     unit_price, line_total, unit_cost)
+  select s.shop_id, s.id, 1, l.product_id, l.name_ar, l.name_en, l.unit, 1,
+    l.unit_price, l.line_total, l.unit_cost
+  from sold s
+  join public.sales_documents d
+    on d.shop_id = s.shop_id and d.number = 'INV-0001'
+  join public.sales_lines l on l.document_id = d.id
+  returning shop_id, document_id, product_id
+), returns as (
+  insert into public.sales_returns
+    (shop_id, document_id, reason, amount, refund, refund_method, created_by)
+  select shop_id, id, 'faulty', total, total, 'cash', created_by from sold
+  returning shop_id, id, document_id
+), return_lines as (
+  insert into public.sales_return_lines
+    (shop_id, return_id, document_id, product_id, qty)
+  select r.shop_id, r.id, r.document_id, l.product_id, 1
+  from returns r join lines l on l.document_id = r.document_id
+), paid as (
+  insert into public.payments
+    (shop_id, document_id, direction, method, amount, created_by)
+  select s.shop_id, s.id, v.direction, 'cash', s.total, s.created_by
+  from sold s cross join (values (1, 'in'), (2, 'out')) as v (n, direction)
+  order by v.n
+)
+insert into public.stock_movements
+  (shop_id, product_id, qty, type, ref_type, ref_id, created_by)
+select l.shop_id, l.product_id, v.qty, v.type, 'sale', s.id, s.created_by
+from sold s
+join lines l on l.document_id = s.id
+cross join (values (-1, 'sale'), (1, 'returned')) as v (qty, type)
+order by v.qty;
