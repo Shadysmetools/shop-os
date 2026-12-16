@@ -1,5 +1,6 @@
 import type { Product } from "@/lib/products/product-repository";
 
+import type { ReturnLine, ReturnReason } from "./returns";
 import type { SalesStatus, SalesType } from "./sales-status";
 
 // T-SAL-1: quotations, orders and invoices (PRD 04). One table, three types;
@@ -64,6 +65,17 @@ export type SalesPayment = {
   createdAt: string;
 };
 
+/** T-SAL-6: items of an invoice that came back. Never changed or deleted. */
+export type SaleReturn = {
+  id: string;
+  reason: ReturnReason;
+  amount: number; // piastres: what the items cost the customer
+  refund: number; // the part of it they had already paid
+  refundMethod: PaymentMethodKey | null; // null: it stays on their account
+  createdAt: string;
+  lines: ReturnLine[];
+};
+
 /** T-SAL-5: a discount over 20%, and what the owner said. */
 export type SaleApproval = {
   status: "pending" | "approved" | "rejected";
@@ -91,6 +103,7 @@ export type SalesDocument = SalesSummary & {
   // it back.
   approval: SaleApproval | null;
   payments: SalesPayment[]; // oldest first; only an invoice has any
+  returns: SaleReturn[]; // the same
   lines: SalesLine[];
   // The document it came from, and the ones made from it.
   related: SalesLink[];
@@ -131,6 +144,17 @@ export type InvoicePayment = PaymentInput & {
   invoiceId: string;
 };
 
+/** T-SAL-6. */
+export type ReturnInput = {
+  id: string; // made by the app: sent twice, saved once
+  invoiceId: string;
+  lines: ReturnLine[];
+  reason: ReturnReason;
+  refund: number; // planReturn(): what the screen said to give back
+  /** How it's given back. Null: it stays on the customer's account. */
+  refundMethod: PaymentMethodKey | null;
+};
+
 /** Expected problems, returned (not thrown) so callers must handle them. */
 export type SalesError =
   | "notFound"
@@ -147,8 +171,15 @@ export type SalesError =
   | "managerOnly" // a cashier cancelling an invoice
   | "customerRequired" // something is left to pay, and nobody to owe it
   | "invalidPayment"
-  | "paymentTooBig"; // more than is left to pay
+  | "paymentTooBig" // more than is left to pay
+  | "invalidReturn" // an unknown reason or way to give the money back
+  | "refundChanged" // the money to give back is different by now
+  | "hasReturns"; // cancelling an invoice after a return
 export type SalesResult = { ok: true } | { ok: false; error: SalesError };
+export type ReturnResult =
+  | SalesResult
+  // More than was sold and not returned yet: how many can come back.
+  | { ok: false; error: "tooManyReturned"; productId: string; max: number };
 /** A step that makes a new document: its id. */
 export type NextResult =
   | { ok: true; id: string }
@@ -207,6 +238,10 @@ export interface SalesRepository {
   ): Promise<NextResult>;
   /** Take money for a posted invoice, at most what is left to pay. */
   addPayment(shopId: string, payment: InvoicePayment): Promise<SalesResult>;
+  /** T-SAL-6: items of a posted invoice come back (D2): the stock goes up
+   * ("returned"), and their worth comes off what the customer owes. What was
+   * already paid for them is given back, or stays on their account. */
+  returnItems(shopId: string, input: ReturnInput): Promise<ReturnResult>;
   /** Sell at once: a posted invoice with no quotation or order. A customer
    * only if you name one; they owe what isn't paid now.
    * Never takes what a confirmed order holds. Sending the same sale again
@@ -215,7 +250,8 @@ export interface SalesRepository {
   /** Cancel a draft quotation, a pending order (its quotation is a draft
    * again), a confirmed order (its products are free again), or (owner, manager) an invoice: its stock comes back, its
    * order holds it and can be invoiced again, and what was paid is given
-   * back (payments "out"; the customer owes nothing for it any more). */
+   * back (payments "out"; the customer owes nothing for it any more). Not
+   * after a return: return the rest instead. */
   cancel(shopId: string, id: string): Promise<SalesResult>;
   /** Null if there is none, or it's not mine to see (D4). */
   get(shopId: string, id: string): Promise<SalesDocument | null>;

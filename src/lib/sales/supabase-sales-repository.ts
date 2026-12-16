@@ -8,7 +8,10 @@ import type {
   QuickSaleInput,
   QuickSaleResult,
   QuotationInput,
+  ReturnInput,
+  ReturnResult,
   SaleApproval,
+  SaleReturn,
   SalesDocument,
   SalesError,
   SalesLine,
@@ -41,6 +44,9 @@ const errors: Record<string, SalesError> = {
   sale_customer_required: "customerRequired",
   sale_payment_invalid: "invalidPayment",
   sale_payment_too_big: "paymentTooBig",
+  sale_return_invalid: "invalidReturn",
+  sale_refund_changed: "refundChanged",
+  sale_has_returns: "hasReturns",
 };
 
 /** An expected problem is returned; anything else is thrown. */
@@ -94,6 +100,11 @@ type DocumentRow = SummaryRow & {
     line_total: number;
   }[];
   payments: (Omit<SalesPayment, "createdAt"> & { created_at: string })[];
+  sales_returns: (Pick<SaleReturn, "id" | "reason" | "amount" | "refund"> & {
+    refund_method: SaleReturn["refundMethod"];
+    created_at: string;
+    sales_return_lines: { product_id: string; qty: number }[];
+  })[];
 };
 
 const toSummary = (row: SummaryRow): SalesSummary => ({
@@ -237,6 +248,28 @@ export class SupabaseSalesRepository implements SalesRepository {
     return error ? refused(error) : { ok: true };
   }
 
+  async returnItems(
+    shopId: string,
+    { id, invoiceId, lines, reason, refund, refundMethod }: ReturnInput,
+  ): Promise<ReturnResult> {
+    const { error } = await this.supabase.rpc("return_sale", {
+      p_shop_id: shopId,
+      p_id: id,
+      p_invoice_id: invoiceId,
+      p_lines: lines.map((l) => ({ product_id: l.productId, qty: l.qty })),
+      p_reason: reason,
+      p_refund_method: refundMethod,
+      p_refund: refund,
+    });
+    if (error?.message === "sale_return_too_many")
+      return {
+        ok: false,
+        error: "tooManyReturned",
+        ...(JSON.parse(error.details) as { productId: string; max: number }),
+      };
+    return error ? refused(error) : { ok: true };
+  }
+
   async quickSale(
     shopId: string,
     sale: QuickSaleInput,
@@ -272,12 +305,13 @@ export class SupabaseSalesRepository implements SalesRepository {
     const { data, error } = await this.supabase
       .from("sales_documents")
       .select(
-        `${summaryColumns}, contact_id, source_id, discount_pct, sales_lines(product_id, name_ar, name_en, unit, qty, unit_price, discount_pct, line_total), payments(id, direction, method, amount, received, created_at)`,
+        `${summaryColumns}, contact_id, source_id, discount_pct, sales_lines(product_id, name_ar, name_en, unit, qty, unit_price, discount_pct, line_total), payments(id, direction, method, amount, received, created_at), sales_returns(id, reason, amount, refund, refund_method, created_at, sales_return_lines!return_id(product_id, qty))`,
       )
       .eq("shop_id", shopId)
       .eq("id", id)
       .order("position", { referencedTable: "sales_lines" })
       .order("seq", { referencedTable: "payments" })
+      .order("seq", { referencedTable: "sales_returns" })
       .maybeSingle();
     if (error) throw error;
     if (!data) return null;
@@ -313,6 +347,18 @@ export class SupabaseSalesRepository implements SalesRepository {
       payments: row.payments.map(({ created_at, ...payment }) => ({
         ...payment,
         createdAt: created_at,
+      })),
+      returns: row.sales_returns.map((r) => ({
+        id: r.id,
+        reason: r.reason,
+        amount: r.amount,
+        refund: r.refund,
+        refundMethod: r.refund_method,
+        createdAt: r.created_at,
+        lines: r.sales_return_lines.map((l) => ({
+          productId: l.product_id,
+          qty: l.qty,
+        })),
       })),
       related: related.data as SalesLink[],
     };

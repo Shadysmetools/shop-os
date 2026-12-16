@@ -122,6 +122,54 @@ export function amountPaid(
   );
 }
 
+/** a / b in whole numbers, half goes up. */
+const divide = (a: bigint, b: bigint) => (BigInt(2) * a + b) / (BigInt(2) * b);
+
+/**
+ * T-SAL-6: what the returned part of an invoice is worth: its share of the
+ * total, so every discount is in it. Give it EVERYTHING that came back until
+ * now; one return is the difference between two answers. That way the pieces
+ * always add up to the total, also when it doesn't divide. The database
+ * (private.returned_value) does the same math: change both together.
+ */
+export function returnedValue(
+  lines: { qty: number; lineTotal: number; returned: number }[],
+  total: number,
+): number {
+  const thousandths = (qty: number) => BigInt(Math.round(qty * 1000));
+  let all = BigInt(0);
+  let back = BigInt(0);
+  for (const { qty, lineTotal, returned } of lines) {
+    all += BigInt(lineTotal);
+    back += divide(BigInt(lineTotal) * thousandths(returned), thousandths(qty));
+  }
+  return all ? Number(divide(BigInt(total) * back, all)) : 0;
+}
+
+/**
+ * T-SAL-6: a return first takes off what is still owed for the invoice. Only
+ * the rest was paid: that is given back, or stays on their account.
+ */
+export function refundDue(sale: {
+  total: number;
+  returnedBefore: number; // what earlier returns took off
+  paid: number; // amountPaid()
+  amount: number; // what this return is worth
+}): number {
+  const left = sale.total - sale.returnedBefore - sale.paid;
+  return Math.max(0, Math.min(sale.amount, sale.amount - left));
+}
+
+/** What a posted invoice still needs: less its payments and its returns. */
+export function leftToPay(sale: {
+  total: number;
+  payments: { direction: "in" | "out"; amount: number }[];
+  returns: { amount: number }[];
+}): number {
+  const returned = sale.returns.reduce((sum, r) => sum + r.amount, 0);
+  return Math.max(0, sale.total - returned - amountPaid(sale.payments));
+}
+
 /** A document: the sum of its rounded lines (PRD 04, "Rounding"), less the
  * discount on the whole sale. */
 export function documentTotal(

@@ -2,16 +2,23 @@ import type { Role } from "@/lib/permissions";
 import {
   biggestDiscount,
   documentTotal,
+  leftToPay,
   lineTotal,
   overCreditLimitBy,
 } from "@/lib/pricing";
 
 import { discountPolicy } from "./discount-policy";
-
+import {
+  planReturn,
+  returnable,
+  returnReasons,
+  type ReturnLine,
+} from "./returns";
 import {
   MAX_SALES_LINES,
   MAX_SALES_QTY,
   MAX_SALES_TOTAL,
+  paymentMethods,
   type InvoicePayment,
   type LineInput,
   type NextResult,
@@ -20,6 +27,8 @@ import {
   type QuickSaleInput,
   type QuickSaleResult,
   type QuotationInput,
+  type ReturnInput,
+  type ReturnResult,
   type SaleApproval,
   type SalesDocument,
   type SalesError,
@@ -268,9 +277,62 @@ export class FakeSalesRepository implements SalesRepository {
     if (invoice.type !== "invoice" || invoice.status !== "posted")
       return { ok: false, error: "illegalMove" };
     if (old) return { ok: false, error: "locked" };
-    if (sumOf(invoice.payments) + payment.amount > invoice.total)
+    if (payment.amount > leftToPay(invoice))
       return { ok: false, error: "paymentTooBig" };
     this.pay(invoice, "in", payment, id);
+    return { ok: true };
+  }
+
+  async returnItems(
+    shopId: string,
+    { id, invoiceId, lines, reason, refund, refundMethod }: ReturnInput,
+  ): Promise<ReturnResult> {
+    const invoice = this.find(shopId, invoiceId);
+    if (!invoice) return { ok: false, error: "notFound" };
+    if (
+      !returnReasons.includes(reason) ||
+      (refundMethod && !paymentMethods.includes(refundMethod))
+    )
+      return { ok: false, error: "invalidReturn" };
+    const sold = new Map(invoice.lines.map((l) => [l.productId, l]));
+    if (badLines(lines) || lines.some((l) => !sold.has(l.productId)))
+      return { ok: false, error: "invalidLines" };
+    const method = refund ? refundMethod : null;
+    const old = invoice.returns.find((r) => r.id === id);
+    if (old) {
+      const same =
+        old.reason === reason &&
+        old.refund === refund &&
+        old.refundMethod === method &&
+        JSON.stringify(old.lines) === JSON.stringify(lines);
+      return same ? { ok: true } : { ok: false, error: "locked" };
+    }
+    if (invoice.type !== "invoice" || invoice.status !== "posted")
+      return { ok: false, error: "illegalMove" };
+    for (const { productId, qty } of lines)
+      if (sold.get(productId)!.unit === "piece" && !Number.isInteger(qty))
+        return { ok: false, error: "wholeUnits" };
+    for (const { productId, qty } of lines) {
+      const max = returnable(invoice, sold.get(productId)!);
+      if (qty > max)
+        return { ok: false, error: "tooManyReturned", productId, max };
+    }
+    const plan = planReturn(invoice, lines);
+    if (plan.refund !== refund) return { ok: false, error: "refundChanged" };
+    if (refund > 0 && !method && !invoice.contactId)
+      return { ok: false, error: "customerRequired" };
+
+    invoice.returns.push({
+      id,
+      reason,
+      ...plan,
+      refundMethod: method,
+      createdAt: new Date().toISOString(),
+      lines: structuredClone(lines),
+    });
+    this.move(lines, 1);
+    this.owe(invoice, -plan.amount);
+    if (method) this.pay(invoice, "out", { method, amount: refund });
     return { ok: true };
   }
 
@@ -393,6 +455,7 @@ export class FakeSalesRepository implements SalesRepository {
     if (!document) return { ok: false, error: "notFound" };
     const moved = transition(document, "cancelled");
     if (!moved.ok) return moved;
+    if (document.returns.length) return { ok: false, error: "hasReturns" };
     if (document.status === "pending") {
       this.closeRequest(document, "withdrawn");
       return { ok: true };
@@ -554,6 +617,7 @@ export class FakeSalesRepository implements SalesRepository {
       approval: null,
       total: from.total,
       payments: [],
+      returns: [],
       createdAt: new Date().toISOString(),
       sellerName: "Owner",
       sourceId,
@@ -561,7 +625,7 @@ export class FakeSalesRepository implements SalesRepository {
     return id;
   }
 
-  private move(lines: SalesLine[], sign: 1 | -1) {
+  private move(lines: ReturnLine[], sign: 1 | -1) {
     for (const { productId, qty } of lines)
       this.products.get(productId)!.stock += sign * qty;
   }
