@@ -9,7 +9,7 @@ import { LineDiscount, SaleDiscount } from "@/components/sales/sale-discount";
 import { getMyMembership, requireUser } from "@/lib/auth";
 import { formatMoney } from "@/lib/format-money";
 import { formatDateTime, formatQty } from "@/lib/format-stock";
-import { amountPaid } from "@/lib/pricing";
+import { leftToPay } from "@/lib/pricing";
 import { can } from "@/lib/permissions";
 import { productName } from "@/lib/sales/product-name";
 import { SupabaseSalesRepository } from "@/lib/sales/supabase-sales-repository";
@@ -41,21 +41,30 @@ export default async function ReceiptPage({
   const locale = (await getLocale()) === "en" ? "en" : "ar";
   const money = (amount: number) => formatMoney(amount, shop.currency, locale);
   const posted = sale.status === "posted";
-  const left = sale.total - amountPaid(sale.payments);
+  const left = leftToPay(sale);
+  type Row = [key: string, label: string, amount: number];
   const rows = sale.payments.flatMap(
-    ({ id, method, amount, received }): [string, string, number][] => [
-      [id, t(`pay.methods.${method}`), received ?? amount],
+    ({ id, direction, method, amount, received }): Row[] => [
+      direction === "in"
+        ? [id, t(`pay.methods.${method}`), received ?? amount]
+        : [
+            id,
+            t("pay.givenBack", { method: t(`pay.methods.${method}`) }),
+            -amount,
+          ],
       ...(received
-        ? [
-            [`${id}-change`, t("pay.changeLabel"), received - amount] as [
-              string,
-              string,
-              number,
-            ],
-          ]
+        ? [[`${id}-change`, t("pay.changeLabel"), received - amount] as Row]
         : []),
     ],
   );
+  // T-SAL-6: what came back, and what of it stayed on their account.
+  const returned = sale.returns.reduce((sum, r) => sum + r.amount, 0);
+  const kept = sale.returns
+    .filter((r) => !r.refundMethod)
+    .reduce((sum, r) => sum + r.refund, 0);
+  if (returned > 0)
+    rows.unshift(["returned", t("pay.returnedLabel"), -returned]);
+  if (kept > 0) rows.push(["kept", t("returns.kept"), kept]);
   if (left > 0) rows.push(["left", t("pay.methods.account"), left]);
   return (
     <Page size="narrow">

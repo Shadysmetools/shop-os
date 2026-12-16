@@ -136,7 +136,7 @@ Later tickets add to this. The full list: Quotation (Draft, Sent, Converted, Exp
 | Document editor | Customer, lines, discounts, notes. Buttons change with status: Send, Convert, Confirm, Invoice, Cancel. |
 | Approvals | Owner only. List of pending sales with seller, discount and margin impact. Approve / Reject. Badge count in the menu. |
 | Receipt / PDF preview | Print and "Share on WhatsApp" (link to the PDF). |
-| Return dialog | Pick invoice, pick lines and quantities, reason, refund method (cash or credit to account). |
+| Return dialog | Pick invoice, pick lines and quantities, reason, refund method (cash or credit to account). Built (T-SAL-6) as a page that opens from the invoice, with card as a third method. |
 
 ## Edge cases
 

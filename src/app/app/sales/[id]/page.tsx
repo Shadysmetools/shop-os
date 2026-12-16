@@ -13,6 +13,7 @@ import {
 import { DecideDiscount } from "@/components/sales/decide-discount";
 import { LineDiscount, SaleDiscount } from "@/components/sales/sale-discount";
 import { SalePayments } from "@/components/sales/sale-payments";
+import { SaleReturns } from "@/components/sales/sale-returns";
 import { SaleSteps } from "@/components/sales/sale-steps";
 import { buttonVariants } from "@/components/ui/button";
 import { getMyMembership, requireUser } from "@/lib/auth";
@@ -22,6 +23,7 @@ import { amountPaid, biggestDiscount } from "@/lib/pricing";
 import { can } from "@/lib/permissions";
 import { discountPolicy } from "@/lib/sales/discount-policy";
 import { productName } from "@/lib/sales/product-name";
+import { canReturn } from "@/lib/sales/returns";
 import { transition } from "@/lib/sales/sales-status";
 import { SupabaseSalesRepository } from "@/lib/sales/supabase-sales-repository";
 import { createClient } from "@/lib/supabase/server";
@@ -69,6 +71,7 @@ export default async function SalePage({
   const { approval } = sale;
   const canCancel =
     !decides &&
+    sale.returns.length === 0 &&
     transition(sale, "cancelled").ok &&
     (sale.type !== "invoice" || can(role, "sales.cancelInvoice"));
 
@@ -92,14 +95,24 @@ export default async function SalePage({
           </span>
         }
         actions={
-          quickSale && (
-            <Link
-              href={`/app/sales/${sale.id}/receipt`}
-              className={buttonVariants({ variant: "outline" })}
-            >
-              {t("quick.receipt")}
-            </Link>
-          )
+          <>
+            {canReturn(sale) && (
+              <Link
+                href={`/app/sales/${sale.id}/return`}
+                className={buttonVariants({ variant: "outline" })}
+              >
+                {t("returns.open")}
+              </Link>
+            )}
+            {quickSale && (
+              <Link
+                href={`/app/sales/${sale.id}/receipt`}
+                className={buttonVariants({ variant: "outline" })}
+              >
+                {t("quick.receipt")}
+              </Link>
+            )}
+          </>
         }
       />
 
@@ -209,6 +222,13 @@ export default async function SalePage({
           </div>
         </div>
       </Section>
+
+      <SaleReturns
+        returns={sale.returns}
+        names={names}
+        currency={shop.currency}
+        locale={locale}
+      />
 
       {sale.type === "invoice" && (
         <SalePayments

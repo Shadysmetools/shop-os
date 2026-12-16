@@ -8,12 +8,8 @@ import {
 } from "@/lib/pricing";
 
 import { discountPolicy } from "./discount-policy";
-import {
-  planReturn,
-  returnable,
-  returnReasons,
-  type ReturnLine,
-} from "./returns";
+import { returnReasons } from "./return-reasons";
+import { planReturn, returnable, type ReturnLine } from "./returns";
 import {
   MAX_SALES_LINES,
   MAX_SALES_QTY,
