@@ -709,6 +709,7 @@
       "illegalMove": "This was already done, or someone changed it. Reload the page.",
       "locked": "Only a draft quotation can be edited. Someone may have confirmed it.",
       "notEnoughStock": "Only {available} available for {name}.",
+      "overLimit": "This goes over the customer's credit limit.",
       "managerOnly": "Only the owner or a manager can cancel an invoice.",
       "notAllowed": "Your role can't make this change.",
       "shopChanged": "This page is for another shop: you switched shop in another tab. Reload the page.",

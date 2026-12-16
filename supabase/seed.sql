@@ -102,10 +102,19 @@ where c.product_id = p.id;
 insert into public.stock_movements (shop_id, product_id, qty, type, created_by)
 select p.shop_id, p.id, v.qty, 'opening', v.created_by::uuid
 from (values
-  ('CASE-IP15-BLK', 25, 'a0000000-0000-4000-8000-000000000001'),
+  -- The cases and the lipstick: one more, sold in the quick sale below.
+  ('CASE-IP15-BLK', 26, 'a0000000-0000-4000-8000-000000000001'),
   ('CHG-20W', 2, 'a0000000-0000-4000-8000-000000000001'), -- min 3: low (T-INV-4)
-  ('LIP-RED', 3, 'b0000000-0000-4000-8000-000000000002') -- min 4: low (T-INV-4)
+  ('LIP-RED', 4, 'b0000000-0000-4000-8000-000000000002') -- 3 left, min 4: low (T-INV-4)
 ) as v (sku, qty, created_by)
+join public.products p on p.sku = v.sku;
+insert into public.stock_movements
+  (shop_id, product_id, qty, type, ref_type, ref_id, created_by)
+select p.shop_id, p.id, -1, 'sale', 'sale', v.sale_id::uuid, v.created_by::uuid
+from (values
+  ('CASE-IP15-BLK', 'ca000000-0000-4000-8000-00000000000a', 'a0000000-0000-4000-8000-000000000001'),
+  ('LIP-RED', 'cb000000-0000-4000-8000-00000000000b', 'b0000000-0000-4000-8000-000000000002')
+) as v (sku, sale_id, created_by)
 join public.products p on p.sku = v.sku;
 
 -- Low-stock alerts (T-INV-4): one low product per demo shop (20W charger,
@@ -205,3 +214,36 @@ with o as (
 )
 insert into public.stock_reservations (shop_id, order_id, product_id, qty)
 select shop_id, document_id, product_id, qty from lines;
+
+-- A quick sale each, paid in cash (T-SAL-4): one of the same product to a
+-- walk-in customer. Its stock movement is above.
+insert into public.doc_counters (shop_id, doc_type, last_number)
+values
+  ('5a000000-0000-4000-8000-00000000000a', 'invoice', 1),
+  ('5b000000-0000-4000-8000-00000000000b', 'invoice', 1);
+
+with sold as (
+  insert into public.sales_documents
+    (id, shop_id, type, number, status, total, created_by)
+  select v.id::uuid, p.shop_id, 'invoice', 'INV-0001', 'posted', p.sale_price,
+    v.created_by::uuid
+  from (values
+    ('CASE-IP15-BLK', 'ca000000-0000-4000-8000-00000000000a', 'a0000000-0000-4000-8000-000000000001'),
+    ('LIP-RED', 'cb000000-0000-4000-8000-00000000000b', 'b0000000-0000-4000-8000-000000000002')
+  ) as v (sku, id, created_by)
+  join public.products p on p.sku = v.sku
+  returning shop_id, id, total, created_by
+), lines as (
+  insert into public.sales_lines
+    (shop_id, document_id, position, product_id, name_ar, name_en, unit, qty,
+     unit_price, line_total, unit_cost)
+  select s.shop_id, s.id, 1, p.id, p.name_ar, p.name_en, p.unit, 1,
+    p.sale_price, p.sale_price, c.cost_price
+  from sold s
+  join public.products p
+    on p.shop_id = s.shop_id and p.sku in ('CASE-IP15-BLK', 'LIP-RED')
+  join public.product_costs c on c.product_id = p.id
+)
+insert into public.payments
+  (shop_id, document_id, direction, method, amount, created_by)
+select shop_id, id, 'in', 'cash', total, created_by from sold;

@@ -36,8 +36,36 @@ export type SalesSummary = SalesLink & {
   sellerName: string | null; // who made the quotation
 };
 
+/** How money changes hands (T-SAL-4). The first two are on the screens; a new
+ * one is a new strategy in payment-methods.ts. "On account" is not here: it
+ * is what is left to pay, on the customer's balance. */
+export const paymentMethods = [
+  "cash",
+  "card",
+  "wallet",
+  "bank",
+  "link",
+] as const;
+export type PaymentMethodKey = (typeof paymentMethods)[number];
+
+export type PaymentInput = {
+  method: PaymentMethodKey;
+  amount: number; // piastres that stay in the shop
+  received?: number; // cash only: what they handed over; the rest is change
+};
+/** Never changed or deleted. Money given back is a new one, "out". */
+export type SalesPayment = {
+  id: string;
+  direction: "in" | "out";
+  method: PaymentMethodKey;
+  amount: number;
+  received: number | null;
+  createdAt: string;
+};
+
 export type SalesDocument = SalesSummary & {
   contactId: string | null;
+  payments: SalesPayment[]; // oldest first; only an invoice has any
   lines: SalesLine[];
   // The document it came from, and the ones made from it.
   related: SalesLink[];
@@ -56,6 +84,17 @@ export type QuickSaleInput = {
   id: string; // made by the app, like a quotation's
   lines: { productId: string; qty: number }[];
   total: number; // piastres: what the customer was told
+  contactId?: string | null;
+  /** What was paid now, one per method. The rest goes on the customer's
+   * balance. Left out = all of it, in cash. */
+  payments?: PaymentInput[];
+  overLimitOk?: boolean;
+};
+
+/** T-SAL-4: money for an invoice that isn't fully paid. */
+export type InvoicePayment = PaymentInput & {
+  id: string; // made by the app: sent twice, saved once
+  invoiceId: string;
 };
 
 /** Expected problems, returned (not thrown) so callers must handle them. */
@@ -68,7 +107,10 @@ export type SalesError =
   | "invalidLines" // none, too many, the same product twice, a bad quantity
   | "wholeUnits" // half a piece
   | "totalTooBig"
-  | "managerOnly"; // a cashier cancelling an invoice
+  | "managerOnly" // a cashier cancelling an invoice
+  | "customerRequired" // something is left to pay, and nobody to owe it
+  | "invalidPayment"
+  | "paymentTooBig"; // more than is left to pay
 export type SalesResult = { ok: true } | { ok: false; error: SalesError };
 /** A step that makes a new document: its id. */
 export type NextResult =
@@ -79,7 +121,10 @@ export type NextResult =
       error: "notEnoughStock";
       productId: string;
       available: number;
-    };
+    }
+  // CON-6: on credit, this much over the customer's limit. An owner or
+  // manager may go on with overLimitOk; from a cashier that changes nothing.
+  | { ok: false; error: "overLimit"; over: number };
 
 export type QuickSaleResult =
   | NextResult
@@ -104,15 +149,24 @@ export interface SalesRepository {
    * id. */
   confirm(shopId: string, quotationId: string): Promise<NextResult>;
   /** Order → invoice: the stock goes out, and the order holds nothing any
-   * more. Returns the invoice's id. */
-  invoice(shopId: string, orderId: string): Promise<NextResult>;
-  /** Sell at once: a posted invoice with no customer, quotation or order.
+   * more. The customer owes its total until it's paid. Returns the invoice's
+   * id. */
+  invoice(
+    shopId: string,
+    orderId: string,
+    options?: { overLimitOk?: boolean },
+  ): Promise<NextResult>;
+  /** Take money for a posted invoice, at most what is left to pay. */
+  addPayment(shopId: string, payment: InvoicePayment): Promise<SalesResult>;
+  /** Sell at once: a posted invoice with no quotation or order. A customer
+   * only if you name one; they owe what isn't paid now.
    * Never takes what a confirmed order holds. Sending the same sale again
    * (same id) saves it once; "locked" if that id is another sale. */
   quickSale(shopId: string, sale: QuickSaleInput): Promise<QuickSaleResult>;
   /** Cancel a draft quotation, a confirmed order (its products are free
-   * again), or (owner, manager) an invoice: its stock comes back, and its
-   * order holds it and can be invoiced again. */
+   * again), or (owner, manager) an invoice: its stock comes back, its
+   * order holds it and can be invoiced again, and what was paid is given
+   * back (payments "out"; the customer owes nothing for it any more). */
   cancel(shopId: string, id: string): Promise<SalesResult>;
   /** Null if there is none, or it's not mine to see (D4). */
   get(shopId: string, id: string): Promise<SalesDocument | null>;

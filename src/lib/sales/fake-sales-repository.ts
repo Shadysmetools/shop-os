@@ -1,16 +1,19 @@
-import { documentTotal, lineTotal } from "@/lib/pricing";
+import { documentTotal, lineTotal, overCreditLimitBy } from "@/lib/pricing";
 
 import {
   MAX_SALES_LINES,
   MAX_SALES_QTY,
   MAX_SALES_TOTAL,
+  type InvoicePayment,
   type NextResult,
+  type PaymentInput,
   type QuickSaleInput,
   type QuickSaleResult,
   type QuotationInput,
   type SalesDocument,
   type SalesError,
   type SalesLine,
+  type SalesPayment,
   type SalesRepository,
   type SalesResult,
 } from "./sales-repository";
@@ -38,11 +41,21 @@ const badLines = (lines: QuotationInput["lines"]) =>
       !(qty > 0 && qty <= MAX_SALES_QTY) || Number(qty.toFixed(3)) !== qty,
   );
 
+const badPayment = ({ method, amount, received }: PaymentInput) =>
+  !(amount > 0) ||
+  (received !== undefined && (method !== "cash" || received < amount));
+const sumOf = (payments: { amount: number }[]) =>
+  payments.reduce((sum, p) => sum + p.amount, 0);
+
 // T-SAL-1: an in-memory SalesRepository for unit tests. Acts as an owner.
 // Tests add contacts and products with newContact() and newProduct().
 export class FakeSalesRepository implements SalesRepository {
   private documents = new Map<string, Stored>(); // in the order they were made
-  private contacts = new Map<string, { shopId: string; name: string }>();
+  private paidAtSale = new Map<string, PaymentInput[]>(); // of a quick sale
+  private contacts = new Map<
+    string,
+    { shopId: string; name: string; limit: number | null; balance: number }
+  >();
   private products = new Map<
     string,
     Required<NewProduct> & { shopId: string }
@@ -50,13 +63,19 @@ export class FakeSalesRepository implements SalesRepository {
 
   newContact(shopId: string, name: string): string {
     const id = crypto.randomUUID();
-    this.contacts.set(id, { shopId, name });
+    this.contacts.set(id, { shopId, name, limit: null, balance: 0 });
     return id;
   }
   newProduct(shopId: string, product: NewProduct): string {
     const id = crypto.randomUUID();
     this.products.set(id, { shopId, stock: 0, unit: "piece", ...product });
     return id;
+  }
+  balance(id: string) {
+    return this.contacts.get(id)!.balance;
+  }
+  setCreditLimit(id: string, limit: number) {
+    this.contacts.get(id)!.limit = limit;
   }
   setPrice(id: string, price: number) {
     this.products.get(id)!.price = price;
@@ -109,28 +128,103 @@ export class FakeSalesRepository implements SalesRepository {
     return this.next(shopId, quotationId, "converted", "order");
   }
 
-  async invoice(shopId: string, orderId: string): Promise<NextResult> {
+  async invoice(
+    shopId: string,
+    orderId: string,
+    { overLimitOk = false } = {},
+  ): Promise<NextResult> {
     const order = this.find(shopId, orderId);
     if (order && transition(order, "invoiced").ok) {
       const short = this.short(order.lines, (id) => this.onHand(id));
       if (short) return short;
+      const over = this.overLimit(order.contactId, order.total);
+      if (over && !overLimitOk) return over;
     }
     const result = this.next(shopId, orderId, "invoiced", "invoice");
-    if (result.ok) this.move(order!.lines, -1);
+    if (result.ok) {
+      this.move(order!.lines, -1);
+      this.owe(order!, order!.total);
+    }
     return result;
+  }
+
+  async addPayment(
+    shopId: string,
+    { id, invoiceId, ...payment }: InvoicePayment,
+  ): Promise<SalesResult> {
+    const invoice = this.find(shopId, invoiceId);
+    if (!invoice) return { ok: false, error: "notFound" };
+    if (badPayment(payment)) return { ok: false, error: "invalidPayment" };
+    const old = invoice.payments.find((p) => p.id === id);
+    if (
+      old?.method === payment.method &&
+      old.amount === payment.amount &&
+      old.received === (payment.received ?? null)
+    )
+      return { ok: true };
+    if (invoice.type !== "invoice" || invoice.status !== "posted")
+      return { ok: false, error: "illegalMove" };
+    if (old) return { ok: false, error: "locked" };
+    if (sumOf(invoice.payments) + payment.amount > invoice.total)
+      return { ok: false, error: "paymentTooBig" };
+    this.pay(invoice, "in", payment, id);
+    return { ok: true };
+  }
+
+  /** CON-6. The fake is an owner, so overLimitOk is enough to go on. */
+  private overLimit(contactId: string | null, credit: number) {
+    const contact = contactId ? this.contacts.get(contactId) : undefined;
+    if (!contact || credit === 0) return null;
+    const over = overCreditLimitBy(contact.balance, credit, contact.limit);
+    return over > 0
+      ? { ok: false as const, error: "overLimit" as const, over }
+      : null;
+  }
+  private owe({ contactId }: Pick<Stored, "contactId">, amount: number) {
+    if (contactId) this.contacts.get(contactId)!.balance += amount;
+  }
+  private pay(
+    invoice: Stored,
+    direction: SalesPayment["direction"],
+    { method, amount, received }: PaymentInput,
+    id: string = crypto.randomUUID(),
+  ) {
+    invoice.payments.push({
+      id,
+      direction,
+      method,
+      amount,
+      received: received ?? null,
+      createdAt: new Date().toISOString(),
+    });
+    this.owe(invoice, direction === "in" ? -amount : amount);
   }
 
   async quickSale(
     shopId: string,
-    { id, lines, total }: QuickSaleInput,
+    {
+      id,
+      lines,
+      total,
+      contactId = null,
+      payments = total > 0 ? [{ method: "cash", amount: total }] : [],
+      overLimitOk = false,
+    }: QuickSaleInput,
   ): Promise<QuickSaleResult> {
     if (badLines(lines)) return { ok: false, error: "invalidLines" };
+    if (
+      payments.some(badPayment) ||
+      new Set(payments.map((p) => p.method)).size < payments.length
+    )
+      return { ok: false, error: "invalidPayment" };
     const old = this.documents.get(id);
     if (old && old.shopId !== shopId) return { ok: false, error: "notFound" };
     if (old) {
       const same =
         old.type === "invoice" &&
         !old.sourceId &&
+        old.contactId === contactId &&
+        JSON.stringify(this.paidAtSale.get(id)) === JSON.stringify(payments) &&
         old.lines.length === lines.length &&
         lines.every((l) =>
           old.lines.some((o) => o.productId === l.productId && o.qty === l.qty),
@@ -148,14 +242,33 @@ export class FakeSalesRepository implements SalesRepository {
           unitPrice,
         })),
       };
+    const contact = contactId ? this.contacts.get(contactId) : undefined;
+    if (contactId && contact?.shopId !== shopId)
+      return { ok: false, error: "contactNotFound" };
+    const credit = total - sumOf(payments);
+    if (credit < 0) return { ok: false, error: "paymentTooBig" };
+    if (credit > 0 && !contact) return { ok: false, error: "customerRequired" };
     const short = this.short(
       priced.lines,
       (id) => this.onHand(id) - this.reserved(id),
     );
     if (short) return short;
-    const walkIn = { contactId: null, contactName: null };
-    this.add(shopId, "invoice", { ...walkIn, ...priced }, null, id);
+    const over = this.overLimit(contactId, credit);
+    if (over && !overLimitOk) return over;
+
+    const contactName = contact?.name ?? null;
+    this.add(
+      shopId,
+      "invoice",
+      { contactId, contactName, ...priced },
+      null,
+      id,
+    );
     this.move(priced.lines, -1);
+    const invoice = this.documents.get(id)!;
+    this.owe(invoice, total);
+    for (const payment of payments) this.pay(invoice, "in", payment);
+    this.paidAtSale.set(id, payments);
     return { ok: true, id };
   }
 
@@ -167,6 +280,9 @@ export class FakeSalesRepository implements SalesRepository {
     document.status = "cancelled";
     if (document.type === "invoice") {
       this.move(document.lines, 1);
+      this.owe(document, -document.total);
+      for (const { method, amount } of [...document.payments])
+        this.pay(document, "out", { method, amount });
       // A quick sale has no order.
       const order = document.sourceId && this.find(shopId, document.sourceId);
       if (order) order.status = "confirmed";
@@ -286,6 +402,7 @@ export class FakeSalesRepository implements SalesRepository {
       contactName: from.contactName,
       lines: structuredClone(from.lines),
       total: from.total,
+      payments: [],
       createdAt: new Date().toISOString(),
       sellerName: "Owner",
       sourceId,

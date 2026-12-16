@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { SalesRepository } from "./sales-repository";
+import type { PaymentInput, SalesRepository } from "./sales-repository";
 
 // The rules EVERY SalesRepository must follow: the fake (pnpm test) and the
 // real database (pnpm test:db) run these same tests.
@@ -20,6 +20,9 @@ export type SalesContractSetup = {
   onHand(productId: string): Promise<number>;
   /** Held for confirmed orders (T-SAL-2). */
   reserved(productId: string): Promise<number>;
+  /** What a contact owes the shop: the sum of their ledger (T-SAL-4). */
+  balance(contactId: string): Promise<number>;
+  setCreditLimit(contactId: string, limit: number): Promise<void>;
   /** Something broke on the shelf: on hand goes down. */
   breakStock(productId: string, qty: number): Promise<void>;
   /** A contact and a product of ANOTHER shop. */
@@ -449,6 +452,255 @@ export function salesContract(name: string, setup: () => SalesContractSetup) {
       expect(await sell([{ productId: gold, qty: 11 }])).toEqual(
         refused("totalTooBig"),
       );
+    });
+
+    // T-SAL-4: payments.
+    it("split: 600 cash and 400 card are two payments, and nothing is left", async () => {
+      const { repo, shopId, newProduct } = setup();
+      const productId = await newProduct({ price: 100000, stock: 5 });
+      const id = crypto.randomUUID();
+      const sale = {
+        id,
+        lines: [{ productId, qty: 1 }],
+        total: 100000,
+        payments: [
+          { method: "cash", amount: 60000, received: 70000 },
+          { method: "card", amount: 40000 },
+        ] satisfies PaymentInput[],
+      };
+      expect(await repo.quickSale(shopId, sale)).toEqual({ ok: true, id });
+      const { payments } = await get(id);
+      expect(payments).toHaveLength(2);
+      expect(payments).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            direction: "in",
+            method: "cash",
+            amount: 60000,
+            received: 70000, // the receipt says: change 100
+          }),
+          expect.objectContaining({ method: "card", received: null }),
+        ]),
+      );
+      // Sent again: still two. With other payments, it's another sale.
+      expect(await repo.quickSale(shopId, sale)).toEqual({ ok: true, id });
+      expect((await get(id)).payments).toHaveLength(2);
+      expect(
+        await repo.quickSale(shopId, { ...sale, payments: undefined }),
+      ).toEqual({ ok: false, error: "locked" });
+    });
+
+    it("no payments named: cash, paid in full", async () => {
+      const { repo, shopId, newProduct } = setup();
+      const productId = await newProduct({ price: 500, stock: 5 });
+      const gift = await newProduct({ price: 0, stock: 5 });
+      const sell = async (productId: string, total: number) => {
+        const id = crypto.randomUUID();
+        const lines = [{ productId, qty: 1 }];
+        expect(await repo.quickSale(shopId, { id, lines, total })).toEqual({
+          ok: true,
+          id,
+        });
+        return (await get(id)).payments;
+      };
+      expect(await sell(productId, 500)).toMatchObject([
+        { direction: "in", method: "cash", amount: 500, received: null },
+      ]);
+      expect(await sell(gift, 0)).toEqual([]);
+    });
+
+    it("on account: needs a customer, and the rest goes on their balance", async () => {
+      const { repo, shopId, newProduct, newContact, balance, other } = setup();
+      const productId = await newProduct({ price: 100000, stock: 5 });
+      const sale = {
+        id: crypto.randomUUID(),
+        lines: [{ productId, qty: 1 }],
+        total: 100000,
+        payments: [{ method: "cash", amount: 60000 }] satisfies PaymentInput[],
+      };
+      expect(await repo.quickSale(shopId, sale)).toEqual({
+        ok: false,
+        error: "customerRequired",
+      });
+      expect(
+        await repo.quickSale(shopId, { ...sale, contactId: other.contactId }),
+      ).toEqual({ ok: false, error: "contactNotFound" });
+      expect(await repo.get(shopId, sale.id)).toBeNull();
+
+      const contactId = await newContact("Mahmoud");
+      const sold = await repo.quickSale(shopId, { ...sale, contactId });
+      expect(sold).toEqual({ ok: true, id: sale.id });
+      expect(await get(sale.id)).toMatchObject({
+        contactId,
+        contactName: "Mahmoud",
+      });
+      expect(await balance(contactId)).toBe(40000);
+      // Sent again, the balance doesn't move; for someone else, it's refused.
+      await repo.quickSale(shopId, { ...sale, contactId });
+      expect(await balance(contactId)).toBe(40000);
+      expect(
+        await repo.quickSale(shopId, {
+          ...sale,
+          contactId: await newContact(),
+        }),
+      ).toEqual({ ok: false, error: "locked" });
+    });
+
+    it("refuses payments that make no sense", async () => {
+      const { repo, shopId, newProduct } = setup();
+      const productId = await newProduct({ price: 1000, stock: 5 });
+      const pay = (...payments: PaymentInput[]) =>
+        repo.quickSale(shopId, {
+          id: crypto.randomUUID(),
+          lines: [{ productId, qty: 1 }],
+          total: 1000,
+          payments,
+        });
+      const refused = (error: string) => ({ ok: false, error });
+      for (const amount of [0, -5])
+        expect(await pay({ method: "cash", amount })).toEqual(
+          refused("invalidPayment"),
+        );
+      // Less received than taken, or change on a card.
+      expect(
+        await pay({ method: "cash", amount: 1000, received: 900 }),
+      ).toEqual(refused("invalidPayment"));
+      expect(
+        await pay({ method: "card", amount: 1000, received: 1100 }),
+      ).toEqual(refused("invalidPayment"));
+      // The same method twice is one payment.
+      expect(
+        await pay(
+          { method: "cash", amount: 500 },
+          { method: "cash", amount: 500 },
+        ),
+      ).toEqual(refused("invalidPayment"));
+      expect(
+        await pay(
+          { method: "cash", amount: 600 },
+          { method: "card", amount: 401 },
+        ),
+      ).toEqual(refused("paymentTooBig"));
+    });
+
+    it("an order's invoice goes on the customer's balance; paying takes it off", async () => {
+      const { repo, shopId, newProduct, balance } = setup();
+      const productId = await newProduct({ price: 100000, stock: 5 });
+      const order = await next("confirm", await quote([{ productId, qty: 1 }]));
+      const contactId = (await get(order)).contactId!;
+      expect(await balance(contactId)).toBe(0);
+      const invoiceId = await next("invoice", order);
+      expect(await balance(contactId)).toBe(100000);
+
+      const cash = {
+        id: crypto.randomUUID(),
+        invoiceId,
+        method: "cash",
+        amount: 60000,
+      } as const;
+      expect(await repo.addPayment(shopId, cash)).toEqual({ ok: true });
+      expect(await repo.addPayment(shopId, cash)).toEqual({ ok: true }); // twice
+      expect(await balance(contactId)).toBe(40000);
+      const card = {
+        ...cash,
+        id: crypto.randomUUID(),
+        method: "card",
+      } as const;
+      expect(await repo.addPayment(shopId, card)).toEqual({
+        ok: false,
+        error: "paymentTooBig",
+      });
+      expect(await repo.addPayment(shopId, { ...card, amount: 0 })).toEqual({
+        ok: false,
+        error: "invalidPayment",
+      });
+      expect(await repo.addPayment(shopId, { ...card, amount: 40000 })).toEqual(
+        { ok: true },
+      );
+      expect(await balance(contactId)).toBe(0);
+      expect((await get(invoiceId)).payments).toMatchObject([
+        { method: "cash", amount: 60000 },
+        { method: "card", amount: 40000 },
+      ]);
+      // The same id for another payment; and only an invoice is paid.
+      expect(await repo.addPayment(shopId, { ...cash, amount: 1 })).toEqual({
+        ok: false,
+        error: "locked",
+      });
+      expect(
+        await repo.addPayment(shopId, { ...card, invoiceId: order }),
+      ).toEqual({ ok: false, error: "illegalMove" });
+      expect(
+        await repo.addPayment(shopId, {
+          ...card,
+          invoiceId: crypto.randomUUID(),
+        }),
+      ).toEqual({ ok: false, error: "notFound" });
+    });
+
+    it("cancelling a paid invoice gives the money back, and nothing is owed", async () => {
+      const { repo, shopId, newProduct, newContact, balance } = setup();
+      const productId = await newProduct({ price: 1000, stock: 5 });
+      const contactId = await newContact();
+      const id = crypto.randomUUID();
+      await repo.quickSale(shopId, {
+        id,
+        contactId,
+        lines: [{ productId, qty: 1 }],
+        total: 1000,
+        payments: [{ method: "cash", amount: 300, received: 500 }],
+      });
+      const card = { invoiceId: id, method: "card", amount: 200 } as const;
+      await repo.addPayment(shopId, { ...card, id: crypto.randomUUID() });
+      expect(await balance(contactId)).toBe(500);
+
+      expect(await repo.cancel(shopId, id)).toEqual({ ok: true });
+      expect(await balance(contactId)).toBe(0);
+      const { payments } = await get(id);
+      expect(payments).toHaveLength(4);
+      expect(payments.filter((p) => p.direction === "out")).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ method: "cash", amount: 300 }),
+          expect.objectContaining({ method: "card", amount: 200 }),
+        ]),
+      );
+      expect(
+        await repo.addPayment(shopId, { ...card, id: crypto.randomUUID() }),
+      ).toEqual({ ok: false, error: "illegalMove" });
+    });
+
+    it("over the credit limit: stopped, unless the owner says yes (CON-6)", async () => {
+      const { repo, shopId, newProduct, setCreditLimit, balance } = setup();
+      const productId = await newProduct({ price: 100000, stock: 9 });
+      const first = await next("confirm", await quote([{ productId, qty: 4 }]));
+      const contactId = (await get(first)).contactId!;
+      await setCreditLimit(contactId, 450000);
+      await next("invoice", first); // owes 4,000 of 4,500
+      const sale = {
+        id: crypto.randomUUID(),
+        contactId,
+        lines: [{ productId, qty: 1 }],
+        total: 100000,
+      };
+      const over = { ok: false, error: "overLimit", over: 50000 };
+      expect(await repo.quickSale(shopId, { ...sale, payments: [] })).toEqual(
+        over,
+      );
+      // Paid now: the limit has nothing to say.
+      expect(await repo.quickSale(shopId, sale)).toEqual({
+        ok: true,
+        id: sale.id,
+      });
+      expect(await balance(contactId)).toBe(400000);
+
+      const quotation = crypto.randomUUID();
+      await repo.saveQuotation(shopId, { ...sale, id: quotation });
+      const order = await next("confirm", quotation);
+      expect(await repo.invoice(shopId, order)).toEqual(over);
+      expect((await get(order)).status).toBe("confirmed"); // nothing moved
+      const forced = await repo.invoice(shopId, order, { overLimitOk: true });
+      expect(forced).toMatchObject({ ok: true });
+      expect(await balance(contactId)).toBe(500000);
     });
 
     it("cancels a draft quotation and a confirmed order", async () => {
