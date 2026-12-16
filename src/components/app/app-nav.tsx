@@ -9,6 +9,7 @@ import { can, type Action, type Role } from "@/lib/permissions";
 // again on the server, and the database checks with RLS.
 const items: { href: string; label: string; action?: Action }[] = [
   { href: "/app", label: "dashboard" },
+  { href: "/app/quick-sale", label: "quickSale", action: "sales.create" },
   { href: "/app/products", label: "products", action: "products.view" },
   { href: "/app/low-stock", label: "lowStock", action: "products.manage" },
   { href: "/app/sales", label: "sales", action: "sales.create" },
@@ -42,7 +43,10 @@ export async function AppNav({
 
   return (
     // Desktop (md and up). Phones get the bottom tab bar (TabBar, T-UX-3).
-    <nav aria-label={t("label")} className="hidden border-b bg-card md:block">
+    <nav
+      aria-label={t("label")}
+      className="hidden border-b bg-card md:block print:hidden"
+    >
       <Container className="flex gap-1 overflow-x-auto pt-1">
         <NavLinks links={links} />
       </Container>

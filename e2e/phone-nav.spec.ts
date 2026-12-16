@@ -234,6 +234,7 @@ test("desktop keeps the top menu and the header buttons; no tab bar", async ({
   await expect(nav).toHaveCount(1);
   await expect(nav.getByRole("link")).toHaveText([
     "Dashboard",
+    "Quick sale",
     "Products",
     "Low stock",
     "Sales",

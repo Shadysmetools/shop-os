@@ -31,17 +31,19 @@ describe("tabs", () => {
 });
 
 describe("moreLinks", () => {
-  it("owner: Sales, Contacts, Staff and Settings", () => {
+  it("owner: Quick sale, Sales, Contacts, Staff and Settings", () => {
     expect(moreLinks("owner").map((l) => l.label)).toEqual([
+      "quickSale",
       "sales",
       "contacts",
       "staff",
       "settings",
     ]);
   });
-  it("manager and cashier: Sales and Contacts", () => {
+  it("manager and cashier: Quick sale, Sales and Contacts", () => {
     for (const role of ["manager", "cashier"] as const)
       expect(moreLinks(role).map((l) => l.label)).toEqual([
+        "quickSale",
         "sales",
         "contacts",
       ]);

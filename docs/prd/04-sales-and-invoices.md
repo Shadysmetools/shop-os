@@ -119,7 +119,7 @@ Later tickets add to this. The full list: Quotation (Draft, Sent, Converted, Exp
 
 | Screen | Description |
 |---|---|
-| Quick sale | Left: big search/scan box and product tiles. Right: cart with lines, qty +/-, discount, total in big numbers, buttons Cash / Card / Credit / Split. Works on a tablet. Keyboard shortcuts (F2 search, F9 pay). |
+| Quick sale | Left: big search/scan box and product tiles. Right: cart with lines, qty +/-, discount, total in big numbers, buttons Cash / Card / Credit / Split. Works on a tablet. Keyboard shortcuts (F2 search, F9 pay). Built so far (T-SAL-3): scan or search, the cart and Cash; card, credit, split and change are T-SAL-4, discounts T-SAL-5. No product tiles yet. |
 | Sales list | Tabs: Quotations, Orders, Invoices, Returns. Filters by status, date, customer, seller. Built so far (T-SAL-1): the first three tabs, newest first. |
 | Document editor | Customer, lines, discounts, notes. Buttons change with status: Send, Convert, Confirm, Invoice, Cancel. |
 | Approvals | Owner only. List of pending sales with seller, discount and margin impact. Approve / Reject. Badge count in the menu. |

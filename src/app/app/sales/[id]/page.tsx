@@ -50,6 +50,7 @@ export default async function SalePage({
     : sale.type === "order" && transition(sale, "invoiced").ok
       ? "invoice"
       : null;
+  const quickSale = sale.type === "invoice" && sale.related.length === 0;
   const canCancel =
     transition(sale, "cancelled").ok &&
     (sale.type !== "invoice" || can(role, "sales.cancelInvoice"));
@@ -72,6 +73,16 @@ export default async function SalePage({
             </span>
             <Chip>{t(`statuses.${sale.status}`)}</Chip>
           </span>
+        }
+        actions={
+          quickSale && (
+            <Link
+              href={`/app/sales/${sale.id}/receipt`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {t("quick.receipt")}
+            </Link>
+          )
         }
       />
 
@@ -154,6 +165,7 @@ export default async function SalePage({
           type={sale.type}
           next={next}
           canCancel={canCancel}
+          quickSale={quickSale}
           names={Object.fromEntries(
             sale.lines.map((line) => [
               line.productId,

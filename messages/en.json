@@ -92,7 +92,8 @@
       "lowStock": "Low stock",
       "lowStockCount": "Low stock: {count, plural, one {# product} other {# products}}",
       "contacts": "Contacts",
-      "sales": "Sales"
+      "sales": "Sales",
+      "quickSale": "Quick sale"
     },
     "notAllowed": {
       "title": "Not allowed",
@@ -614,12 +615,12 @@
         "invoice": "Invoices"
       },
       "emptyTitle": "No sales yet",
-      "emptyBody": "Start with a quotation. When the customer says yes, it becomes an order, then an invoice, without typing it again.",
+      "emptyBody": "At the counter, use a quick sale. For an order that needs a yes first, start with a quotation.",
       "addFirst": "Make your first quotation",
       "none": {
         "quotation": "No quotations yet.",
         "order": "No orders yet. Confirm a quotation to make one.",
-        "invoice": "No invoices yet. Create one from an order."
+        "invoice": "No invoices yet. Make a quick sale, or create one from an order."
       },
       "count": "{total, plural, =0 {Nothing here} one {# document} other {# documents}}",
       "noCustomer": "No customer"
@@ -687,7 +688,8 @@
       "cancelTitle": {
         "quotation": "Cancel this quotation?",
         "order": "Cancel this order? Its products are free to sell again.",
-        "invoice": "Cancel this invoice? Its products go back to your stock, and you can make a new invoice from the order."
+        "invoice": "Cancel this invoice? Its products go back to your stock, and you can make a new invoice from the order.",
+        "quickSale": "Cancel this sale? Its products go back to your stock. Give the customer their money back."
       },
       "cancelYes": "Yes, cancel it",
       "keep": "No, keep it"
@@ -695,7 +697,7 @@
     "errors": {
       "contactRequired": "Choose a customer",
       "linesRequired": "Add at least one product",
-      "tooManyLines": "200 products at most in one quotation",
+      "tooManyLines": "200 products at most in one sale",
       "qtyInvalid": "Enter a quantity more than 0, like 3 or 2.5",
       "wholeUnits": "This product is sold in whole units. Use a whole number.",
       "fixLines": "Fix the quantities marked in red",
@@ -713,13 +715,37 @@
       "searchFailed": "The search didn't work. Try again.",
       "generic": "Something went wrong. Nothing was saved. Try again.",
       "noAnswer": "No answer. Check your internet, then save again. It won't be saved twice.",
-      "noAnswerStep": "No answer. Check your internet, then reload the page to see if it worked."
+      "noAnswerStep": "No answer. Check your internet, then reload the page to see if it worked.",
+      "priceChanged": "A price changed. The new total is {total}: tell the customer, then take the payment.",
+      "unsure": "We don't know if this sale was saved. Check your internet, then tap Try again. It won't be saved twice."
     },
     "units": {
       "piece": "piece",
       "box": "box",
       "kg": "kg",
       "liter": "liter"
+    },
+    "quick": {
+      "title": "Quick sale",
+      "scan": "Scan or search: name, SKU or barcode",
+      "keys": "{search} search · {pay} pay",
+      "cart": "Cart",
+      "empty": "Scan the first product.",
+      "more": "One more {name}",
+      "less": "One less {name}",
+      "left": "{qty} available",
+      "pay": "Pay",
+      "payTitle": "Take {total}",
+      "cash": "Cash",
+      "again": "Try again",
+      "back": "Back to the cart",
+      "saving": "Saving...",
+      "receipt": "Receipt",
+      "print": "Print receipt",
+      "next": "New sale",
+      "open": "Open the invoice",
+      "paidCash": "Paid in cash",
+      "thanks": "Thank you for your visit"
     }
   }
 }

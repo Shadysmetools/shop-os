@@ -28,6 +28,7 @@ export function SaleSteps({
   type,
   next,
   canCancel,
+  quickSale = false,
   names,
   children,
 }: {
@@ -36,6 +37,7 @@ export function SaleSteps({
   type: SalesType;
   next: "confirm" | "invoice" | null;
   canCancel: boolean;
+  quickSale?: boolean; // an invoice without an order (T-SAL-3)
   names: Record<string, string>; // product id -> name, for "Only 6 available"
   children?: ReactNode; // the Edit link
 }) {
@@ -72,6 +74,7 @@ export function SaleSteps({
   }
 
   const off = pending || !ready;
+  const question = t(`steps.cancelTitle.${quickSale ? "quickSale" : type}`);
   return (
     <div className="flex flex-col gap-3">
       {next && (
@@ -82,10 +85,10 @@ export function SaleSteps({
       {asking ? (
         <div
           role="group"
-          aria-label={t(`steps.cancelTitle.${type}`)}
+          aria-label={question}
           className="flex flex-col items-start gap-3"
         >
-          <p className="font-medium">{t(`steps.cancelTitle.${type}`)}</p>
+          <p className="font-medium">{question}</p>
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"

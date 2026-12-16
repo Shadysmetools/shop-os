@@ -16,6 +16,7 @@ const tabItems: Item[] = [
 
 // The pages that have no tab of their own: listed on More.
 const moreItems: Item[] = [
+  { href: "/app/quick-sale", label: "quickSale", action: "sales.create" },
   { href: "/app/sales", label: "sales", action: "sales.create" },
   { href: "/app/contacts", label: "contacts", action: "contacts.manage" },
   { href: "/app/staff", label: "staff", action: "staff.manage" },
