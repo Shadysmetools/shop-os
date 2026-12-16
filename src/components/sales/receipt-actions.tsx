@@ -7,7 +7,28 @@ import { useEffect } from "react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 
-import { DownloadPdf } from "./download-pdf";
+import { InvoiceLinks } from "./invoice-links";
+
+// The logo is on the receipt (T-SAL-7), and Enter right after a sale is faster
+// than a picture. Wait for it, but never more than 2 seconds. A second Enter
+// meanwhile doesn't print a second receipt.
+let printing = false;
+async function print() {
+  if (printing) return;
+  printing = true;
+  const logos = document.querySelectorAll<HTMLImageElement>("article img");
+  const loaded = [...logos].map((logo) =>
+    logo.decode().catch(() => {
+      logo.hidden = true; // not a broken picture on paper
+    }),
+  );
+  await Promise.race([
+    Promise.all(loaded),
+    new Promise((resolve) => setTimeout(resolve, 2000)),
+  ]);
+  window.print();
+  printing = false;
+}
 
 // Under a receipt (T-SAL-3). Enter prints, F2 starts the next sale.
 export function ReceiptActions({
@@ -36,7 +57,7 @@ export function ReceiptActions({
   return (
     <div className="flex flex-wrap gap-2 print:hidden">
       {canPrint && (
-        <Button autoFocus onClick={() => window.print()}>
+        <Button autoFocus onClick={print}>
           {t("print")}
         </Button>
       )}
@@ -53,7 +74,7 @@ export function ReceiptActions({
           F2
         </kbd>
       </Link>
-      {canPrint && <DownloadPdf id={id} />}
+      {canPrint && <InvoiceLinks id={id} />}
       <Link
         href={`/app/sales/${id}`}
         className={buttonVariants({ variant: "ghost" })}

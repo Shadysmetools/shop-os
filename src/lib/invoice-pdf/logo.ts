@@ -7,7 +7,8 @@ export async function logoForPdf(file: Uint8Array): Promise<Buffer | null> {
   try {
     // Loaded here, so that a problem with it costs the logo, not the invoice.
     const { default: sharp } = await import("sharp");
-    return await sharp(file)
+    // Far more than any logo: a small file can hold a huge picture.
+    return await sharp(file, { limitInputPixels: 50_000_000 })
       .rotate() // a phone photo says in its data which side is up
       .resize({
         width: 400,

@@ -36,14 +36,18 @@ export async function loadInvoicePdf(id: string) {
 
   const { logo_url: logoPath, ...details } = shop.data;
   const logo = logoPath
-    ? (await supabase.storage.from("shop-logos").download(logoPath)).data
+    ? await supabase.storage.from("shop-logos").download(logoPath)
     : null;
+  // Without its logo is better than no invoice.
+  if (logo?.error) console.error("Invoice logo failed", logo.error.message);
   const pdf = await renderInvoicePdf({
     sale,
     shop: details,
-    logo: logo && (await logoForPdf(new Uint8Array(await logo.arrayBuffer()))),
+    logo: logo?.data
+      ? await logoForPdf(new Uint8Array(await logo.data.arrayBuffer()))
+      : null,
     locale: (await getLocale()) === "en" ? "en" : "ar",
     t: await getTranslations("Sales"),
   });
-  return { sale, shopId, pdf };
+  return { sale, shop: membership.shop, pdf };
 }

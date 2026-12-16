@@ -875,7 +875,10 @@
     "pdf": {
       "product": "Product",
       "price": "Price",
-      "download": "Download PDF"
+      "download": "Download PDF",
+      "share": "Share on WhatsApp",
+      "shareFailed": "The link couldn't be made. Check your internet and try again.",
+      "message": "{shop}: invoice {number}, {total}. Open it here (the link works for 7 days):"
     }
   }
 }

@@ -11,7 +11,7 @@ import {
   Section,
 } from "@/components/app/page-layout";
 import { DecideDiscount } from "@/components/sales/decide-discount";
-import { DownloadPdf } from "@/components/sales/download-pdf";
+import { InvoiceLinks } from "@/components/sales/invoice-links";
 import { LineDiscount, SaleDiscount } from "@/components/sales/sale-discount";
 import { SalePayments } from "@/components/sales/sale-payments";
 import { SaleReturns } from "@/components/sales/sale-returns";
@@ -35,6 +35,7 @@ import { saleIdParam } from "@/lib/validation/sales";
 // status. Another shop's document, or another cashier's (D4), is "not found".
 export default async function SalePage({
   params,
+  searchParams,
 }: PageProps<"/app/sales/[id]">) {
   await requireUser();
   const membership = await getMyMembership();
@@ -106,7 +107,7 @@ export default async function SalePage({
               </Link>
             )}
             {sale.type === "invoice" && sale.status === "posted" && (
-              <DownloadPdf id={sale.id} />
+              <InvoiceLinks id={sale.id} />
             )}
             {quickSale && (
               <Link
@@ -119,6 +120,12 @@ export default async function SalePage({
           </>
         }
       />
+
+      {(await searchParams).share === "failed" && (
+        <p role="alert" className="text-sm text-destructive">
+          {t("pdf.shareFailed")}
+        </p>
+      )}
 
       {approval && (
         <div className={cn(cardClass, "space-y-4")}>
