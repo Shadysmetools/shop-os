@@ -15,6 +15,7 @@ import {
   readInvoicePayment,
   readQuickSale,
   readQuotation,
+  readReturn,
 } from "@/lib/sales/quotation-form";
 import type {
   NextResult,
@@ -236,6 +237,50 @@ export async function addPaymentAction(
   }
   revalidatePath(`/app/sales/${read.input.invoiceId}`);
   return {};
+}
+
+export type ReturnFormState = { formError?: string };
+
+/** T-SAL-6: items of an invoice come back. Sent again, it's saved once. Then
+ * the invoice opens. */
+export async function returnItemsAction(
+  _prev: ReturnFormState,
+  formData: FormData,
+): Promise<ReturnFormState> {
+  await requireUser();
+  const context = await salesContext();
+  if ("formError" in context) return context;
+  const { shopId } = context;
+  if (formIsForAnotherShop(formData, shopId))
+    return { formError: "shopChanged" };
+  const read = readReturn(formData);
+  if (!read.ok) return { formError: read.error };
+  const { invoiceId } = read.input;
+  try {
+    const result = await new SupabaseSalesRepository(
+      await createClient(),
+    ).returnItems(shopId, read.input);
+    if (!result.ok) {
+      // Somebody returned, paid or cancelled meanwhile: the form gets the
+      // invoice as it is now.
+      revalidatePath(`/app/sales/${invoiceId}`, "layout");
+      return {
+        formError:
+          result.error === "tooManyReturned"
+            ? "refundChanged"
+            : // "locked" is about editing a quotation.
+              result.error === "locked"
+              ? "returnLocked"
+              : result.error,
+      };
+    }
+  } catch (error) {
+    console.error("returnItemsAction failed", error);
+    return { formError: "generic" };
+  }
+  await stockChanged(shopId, invoiceId);
+  revalidatePath(`/app/sales/${invoiceId}`);
+  redirect(`/app/sales/${invoiceId}`);
 }
 
 const stepSchema = z.object({

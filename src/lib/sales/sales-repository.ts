@@ -1,6 +1,7 @@
 import type { Product } from "@/lib/products/product-repository";
 
-import type { ReturnLine, ReturnReason } from "./returns";
+import type { ReturnReason } from "./return-reasons";
+import type { ReturnLine } from "./returns";
 import type { SalesStatus, SalesType } from "./sales-status";
 
 // T-SAL-1: quotations, orders and invoices (PRD 04). One table, three types;

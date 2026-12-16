@@ -4,7 +4,8 @@ import { cardClass, Chip, Section } from "@/components/app/page-layout";
 import { TakePayment } from "@/components/sales/take-payment";
 import { formatMoney } from "@/lib/format-money";
 import { formatDateTime } from "@/lib/format-stock";
-import { amountPaid } from "@/lib/pricing";
+import { amountPaid, leftToPay } from "@/lib/pricing";
+import { returnedAll } from "@/lib/sales/returns";
 import type { SalesDocument } from "@/lib/sales/sales-repository";
 import { cn } from "@/lib/utils";
 
@@ -25,8 +26,15 @@ export async function SalePayments({
   const money = (amount: number) => formatMoney(amount, currency, locale);
   const paid = amountPaid(sale.payments);
   const posted = sale.status === "posted";
-  const left = posted ? sale.total - paid : 0;
-  const status = left === 0 ? "paid" : paid > 0 ? "partly" : "unpaid";
+  const left = posted ? leftToPay(sale) : 0;
+  const returned = sale.returns.reduce((sum, r) => sum + r.amount, 0);
+  const status = returnedAll(sale)
+    ? "returned"
+    : left === 0
+      ? "paid"
+      : paid > 0
+        ? "partly"
+        : "unpaid";
   // Cancelled before anybody paid: nothing to say.
   if (!posted && sale.payments.length === 0) return null;
 
@@ -71,6 +79,14 @@ export async function SalePayments({
         {left > 0 && (
           <>
             <dl className="space-y-1 border-t pt-3 first:border-0 first:pt-0">
+              {returned > 0 && (
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt>{t("returnedLabel")}</dt>
+                  <dd className="tabular-nums">
+                    <bdi>{money(-returned)}</bdi>
+                  </dd>
+                </div>
+              )}
               <div className="flex items-baseline justify-between gap-3">
                 <dt>{t("paidLabel")}</dt>
                 <dd className="tabular-nums">
@@ -85,8 +101,8 @@ export async function SalePayments({
               </div>
             </dl>
             <TakePayment
-              // After a payment: an empty form, with a new id.
-              key={sale.payments.length}
+              // After a payment or a return: an empty form, with a new id.
+              key={sale.payments.length + sale.returns.length}
               shopId={shopId}
               invoiceId={sale.id}
               left={left}

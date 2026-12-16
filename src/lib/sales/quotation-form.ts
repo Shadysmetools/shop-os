@@ -3,6 +3,7 @@ import { z } from "zod";
 import { parseQuantity } from "@/lib/products/product-form";
 import type { Unit } from "@/lib/products/product-repository";
 
+import { returnReasons } from "./return-reasons";
 import {
   MAX_SALES_LINES,
   MAX_SALES_QTY,
@@ -11,6 +12,7 @@ import {
   type InvoicePayment,
   type QuickSaleInput,
   type QuotationInput,
+  type ReturnInput,
 } from "./sales-repository";
 
 // T-SAL-1: the quotation form. Used in the browser and again in the Server
@@ -94,7 +96,21 @@ const invoicePaymentSchema = paymentSchema.extend({
   id: z.uuid({ error: "notFound" }),
   invoiceId: z.uuid({ error: "notFound" }),
 });
+// T-SAL-6. The database checks how many, and the money.
+const returnSchema = z.object({
+  id: z.uuid({ error: "notFound" }),
+  invoiceId: z.uuid({ error: "notFound" }),
+  lines: z
+    .array(z.object({ productId: z.uuid(), qty: z.number() }))
+    .min(1, { error: "nothingBack" })
+    .max(MAX_SALES_LINES),
+  reason: z.enum(returnReasons, { error: "reasonRequired" }),
+  refund: z.int().min(0).max(MAX_SALES_TOTAL),
+  refundMethod: z.enum(paymentMethods).nullable(),
+});
 const formErrors = [
+  "nothingBack",
+  "reasonRequired",
   "contactRequired",
   "linesRequired",
   "tooManyLines",
@@ -129,6 +145,17 @@ export function readInvoicePayment(formData: FormData): Read<InvoicePayment> {
     return { ok: false, error: "invalidPayment" };
   }
   return read(invoicePaymentSchema, payment, "invalidPayment");
+}
+
+/** T-SAL-6: what came back of an invoice. */
+export function readReturn(formData: FormData): Read<ReturnInput> {
+  let input: unknown;
+  try {
+    input = JSON.parse(String(formData.get("return")));
+  } catch {
+    return { ok: false, error: "invalidReturn" };
+  }
+  return read(returnSchema, input, "invalidReturn");
 }
 
 /** T-SAL-3: the cart and the total the customer was told, and no prices. */

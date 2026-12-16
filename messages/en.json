@@ -741,7 +741,14 @@
       "invalidDiscount": "Enter a discount from 0 to 100, with at most 2 decimals",
       "needsApproval": "A discount over 20% needs the owner's approval.",
       "ownerOnly": "Only the owner can approve or reject a discount.",
-      "notEnoughNow": "There isn't enough stock for this order any more. Open it to see the products."
+      "notEnoughNow": "There isn't enough stock for this order any more. Open it to see the products.",
+      "nothingBack": "Type how many came back",
+      "reasonRequired": "Choose why it came back",
+      "invalidReturn": "Something is wrong with this return. Reload the page and try again.",
+      "refundChanged": "This invoice changed while you were here. Check the numbers again: they are up to date now.",
+      "hasReturns": "Some of this invoice was returned, so it can't be cancelled. Return the rest instead.",
+      "returnLocked": "This return was already saved with other items. Open the invoice to see it.",
+      "unsureReturn": "We don't know if this return was saved. Check your internet, then tap Try again. It won't be saved twice."
     },
     "units": {
       "piece": "piece",
@@ -797,8 +804,10 @@
       "statuses": {
         "paid": "Paid",
         "partly": "Partly paid",
-        "unpaid": "Not paid"
-      }
+        "unpaid": "Not paid",
+        "returned": "Returned"
+      },
+      "returnedLabel": "Returned"
     },
     "discount": {
       "add": "Discount",
@@ -826,6 +835,42 @@
       "approved": "{name} approved the {percent} discount, {date}.",
       "rejected": "{name} said no to the {percent} discount, {date}.",
       "tryAgain": "{name} said no to the {percent} discount. Change it, then confirm again."
+    },
+    "returns": {
+      "title": "Returns",
+      "open": "Return items",
+      "formTitle": "Return items of <number></number>",
+      "what": "What came back?",
+      "none": "Leave a box empty if nothing came back.",
+      "qty": "How many {name} came back?",
+      "sold": "Sold: {sold}",
+      "soldBack": "Sold: {sold}. Already returned: {returned}",
+      "tooMany": "You can return at most {max}.",
+      "allBack": "All of it is back already.",
+      "why": "Why?",
+      "reasons": {
+        "faulty": "Faulty",
+        "wrong_item": "Wrong item",
+        "changed_mind": "Changed their mind",
+        "other": "Other reason"
+      },
+      "faultyHint": "It goes back into your stock. If it can't be sold, the owner or a manager takes it out: open the product, then Adjust stock, Remove, Damaged.",
+      "how": "How do they get the money?",
+      "methods": {
+        "cash": "Cash",
+        "card": "Card",
+        "account": "Keep it on their account"
+      },
+      "worth": "These items cost the customer {amount}.",
+      "offDebt": "{amount} comes off what they still owe for this invoice.",
+      "give": {
+        "cash": "Give the customer {amount} in cash.",
+        "card": "Give the customer {amount} back on their card.",
+        "account": "{amount} stays on their account. The shop owes it to them."
+      },
+      "save": "Save return",
+      "back": "Back to the invoice",
+      "kept": "The shop owes them"
     }
   }
 }
