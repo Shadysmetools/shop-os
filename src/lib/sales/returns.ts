@@ -79,6 +79,8 @@ export function readReturnLines(
     const text = typed[productId]?.trim() ?? "";
     if (!text || parseQuantity(text) === 0) continue;
     const max = returnable(sale, line);
+    // All of it came back meanwhile: its box is gone, so it can't be wrong.
+    if (max <= 0) continue;
     const read = readQty(text, unit);
     const qty = parseQuantity(text);
     if (qty !== null && qty > max)

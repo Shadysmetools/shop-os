@@ -51,6 +51,14 @@ describe("readReturnLines", () => {
     });
   });
 
+  it("a box that is gone, because all of it came back meanwhile", () => {
+    const after = sale([[{ productId: "phone", qty: 3 }]]);
+    expect(readReturnLines({ phone: "1", rice: "1" }, after)).toEqual({
+      lines: [{ productId: "rice", qty: 1 }],
+      errors: {},
+    });
+  });
+
   it("no half pieces, no letters", () => {
     const { errors } = readReturnLines({ phone: "1.5", rice: "abc" }, sale());
     expect(errors).toEqual({

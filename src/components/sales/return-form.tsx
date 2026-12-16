@@ -92,10 +92,11 @@ export function ReturnForm({
             : null;
       if (problem || !plan || !reason) {
         setClientError(problem);
-        const first =
-          problem === "reasonRequired"
-            ? "[data-reasons] button"
-            : "input[aria-invalid], input";
+        const first = {
+          fixLines: "input[aria-invalid]",
+          nothingBack: "input",
+          reasonRequired: "[data-reasons] button",
+        }[problem ?? "nothingBack"];
         root.current?.querySelector<HTMLElement>(first)?.focus();
         return;
       }
@@ -125,6 +126,9 @@ export function ReturnForm({
       >
         <section className="space-y-3">
           <h2 className="font-semibold">{t("returns.what")}</h2>
+          {sale.lines.length > 1 && (
+            <p className="text-sm text-muted-foreground">{t("returns.none")}</p>
+          )}
           <ul className={cn(cardClass, "divide-y")}>
             {sale.lines.map((line) => {
               const { productId } = line;

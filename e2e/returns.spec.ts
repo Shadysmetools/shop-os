@@ -292,6 +292,71 @@ test("somebody else returned it meanwhile: the form gets the new numbers", async
   expect((await movementsOf(shop.product)).sort()).toEqual([1, 2]);
 });
 
+test("two products: the focus goes to the wrong box, and one that came back meanwhile is left out", async ({
+  browser,
+}) => {
+  const shop = await makeShop();
+  const [oil] = rowsOf(
+    await asAdmin("POST", "products", {
+      shop_id: shop.shopId,
+      name_en: "Oil",
+      name_ar: "زيت",
+      barcode: "6221000000079",
+      sale_price: 10000,
+      unit: "piece",
+    }),
+  );
+  await asAdmin("POST", "stock_movements", {
+    shop_id: shop.shopId,
+    product_id: oil.id,
+    qty: 5,
+    type: "opening",
+  });
+  const page = await logIn(browser, shop.karim);
+  await page.goto("/app/quick-sale");
+  const box = page.getByLabel(/Scan or search/);
+  await expect(box).toBeEditable();
+  for (const code of [PADS, "6221000000079"]) {
+    await box.fill(code);
+    await box.press("Enter");
+  }
+  await expect(page.getByLabel("Quantity of Oil")).toBeVisible();
+  await page.keyboard.press("F9");
+  await button(page, "Finish sale").click();
+  await page.getByRole("link", { name: "Open the invoice" }).click();
+  await page.waitForURL(/\/app\/sales\/[0-9a-f-]+$/);
+  const other = await logIn(browser, shop.owner);
+  await other.goto(page.url());
+  const oilBox = (one: Page) => one.getByLabel("How many Oil came back?");
+
+  await openReturn(page);
+  await howMany(page).fill("1");
+  await oilBox(page).fill("2");
+  await button(page, "Faulty").click();
+  await button(page, "Save return").click();
+  await expect(oilBox(page)).toBeFocused();
+  await oilBox(page).fill("1");
+
+  await openReturn(other);
+  await oilBox(other).fill("1");
+  await button(other, "Faulty").click();
+  await button(other, "Save return").click();
+  await expect(other.getByRole("region", { name: "Returns" })).toBeVisible();
+
+  await button(page, "Save return").click();
+  await expect(page.getByText(/This invoice changed/)).toBeVisible();
+  await expect(page.getByText("All of it is back already.")).toBeVisible();
+  await expect(
+    page.getByText(/Give the customer.*500\.00 in cash/),
+  ).toBeVisible();
+  await button(page, "Save return").click();
+  await expect(page.getByRole("region", { name: "Payment" })).toContainText(
+    "Returned",
+  );
+  expect(await movementsOf(shop.product)).toEqual([1]);
+  expect(await movementsOf(oil.id as string)).toEqual([1]);
+});
+
 test("Arabic on a phone: everything fits and is big enough to tap", async ({
   browser,
 }) => {
