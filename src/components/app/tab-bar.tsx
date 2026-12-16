@@ -11,13 +11,19 @@ import { tabs } from "@/lib/navigation";
 export async function TabBar({
   role,
   lowStockCount = 0,
+  approvalsCount = 0,
 }: {
   role: Role | undefined;
   lowStockCount?: number;
+  approvalsCount?: number; // on More, where Approvals is (T-SAL-5)
 }) {
   const t = await getTranslations("App");
+  const badges: Record<string, { count: number; text: string }> = {
+    stock: { count: lowStockCount, text: "nav.lowStockCount" },
+    more: { count: approvalsCount, text: "nav.approvalsCount" },
+  };
   const links: TabLink[] = tabs(role).map((tab) => {
-    const badge = tab.label === "stock" ? lowStockCount : 0;
+    const { count: badge, text } = badges[tab.label] ?? { count: 0, text: "" };
     return {
       href: tab.href,
       text: t(`tabs.${tab.label}`),
@@ -25,7 +31,7 @@ export async function TabBar({
       // voice control: "Stock, Low stock: 2 products".
       ariaLabel:
         badge > 0
-          ? `${t(`tabs.${tab.label}`)}, ${t("nav.lowStockCount", { count: badge })}`
+          ? `${t(`tabs.${tab.label}`)}, ${t(text, { count: badge })}`
           : undefined,
       badge,
     };

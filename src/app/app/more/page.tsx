@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { getMyMembership, requireUser } from "@/lib/auth";
 import { logOutAction } from "@/lib/auth-actions";
 import { moreLinks } from "@/lib/navigation";
+import { pendingApprovalsCount } from "@/lib/sales/pending-count";
 
 // T-UX-3: "More" on the phone tab bar. The pages without a tab of their
 // own (Sales, Contacts, Staff, Settings: by role), the language switch and Log out, which
@@ -17,22 +18,39 @@ export default async function MorePage() {
   const membership = await getMyMembership();
   const t = await getTranslations("App");
   const links = moreLinks(membership?.role);
+  const approvals = await pendingApprovalsCount();
 
   return (
     <Page size="narrow">
       <PageHeader title={t("morePage.title")} />
       {links.length > 0 && (
         <ul className="flex flex-col divide-y rounded-xl border bg-card">
-          {links.map((link) => (
-            <li key={link.href}>
-              <Link
-                href={link.href}
-                className="flex min-h-12 items-center px-4 hover:bg-muted"
-              >
-                {t(`nav.${link.label}`)}
-              </Link>
-            </li>
-          ))}
+          {links.map((link) => {
+            const badge = link.label === "approvals" ? approvals : 0;
+            return (
+              <li key={link.href}>
+                <Link
+                  href={link.href}
+                  aria-label={
+                    badge > 0
+                      ? t("nav.approvalsCount", { count: badge })
+                      : undefined
+                  }
+                  className="flex min-h-12 items-center gap-2 px-4 hover:bg-muted"
+                >
+                  {t(`nav.${link.label}`)}
+                  {badge > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="rounded-full bg-danger px-1.5 text-xs font-semibold text-white"
+                    >
+                      {badge}
+                    </span>
+                  )}
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
       <section className="space-y-3">

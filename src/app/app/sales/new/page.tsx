@@ -20,6 +20,7 @@ export default async function NewQuotationPage() {
       <PageHeader title={t("newTitle")} />
       <QuotationForm
         shopId={membership.shop.id}
+        role={membership.role}
         currency={membership.shop.currency}
         locale={(await getLocale()) === "en" ? "en" : "ar"}
       />

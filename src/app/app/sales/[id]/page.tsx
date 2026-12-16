@@ -10,14 +10,17 @@ import {
   PageHeader,
   Section,
 } from "@/components/app/page-layout";
+import { DecideDiscount } from "@/components/sales/decide-discount";
+import { LineDiscount, SaleDiscount } from "@/components/sales/sale-discount";
 import { SalePayments } from "@/components/sales/sale-payments";
 import { SaleSteps } from "@/components/sales/sale-steps";
 import { buttonVariants } from "@/components/ui/button";
 import { getMyMembership, requireUser } from "@/lib/auth";
-import { formatMoney } from "@/lib/format-money";
+import { formatMoney, formatPercent } from "@/lib/format-money";
 import { formatDateTime, formatQty } from "@/lib/format-stock";
-import { amountPaid } from "@/lib/pricing";
+import { amountPaid, biggestDiscount } from "@/lib/pricing";
 import { can } from "@/lib/permissions";
+import { discountPolicy } from "@/lib/sales/discount-policy";
 import { productName } from "@/lib/sales/product-name";
 import { transition } from "@/lib/sales/sales-status";
 import { SupabaseSalesRepository } from "@/lib/sales/supabase-sales-repository";
@@ -47,14 +50,25 @@ export default async function SalePage({
   const t = await getTranslations("Sales");
   const locale = (await getLocale()) === "en" ? "en" : "ar";
   const money = (amount: number) => formatMoney(amount, shop.currency, locale);
+  const discount = biggestDiscount(sale.lines, sale.discountPct);
   const next = transition(sale, "converted").ok
-    ? "confirm"
+    ? discountPolicy.check(discount, role) === "ok"
+      ? "confirm"
+      : "ask"
     : sale.type === "order" && transition(sale, "invoiced").ok
       ? "invoice"
       : null;
   const paid = amountPaid(sale.payments);
   const quickSale = sale.type === "invoice" && sale.related.length === 0;
+  // T-SAL-5: the owner answers here too; a "no" is how they cancel it.
+  const waits = sale.status === "pending";
+  const decides = waits && can(role, "discounts.approveOver20");
+  const names = Object.fromEntries(
+    sale.lines.map((line) => [line.productId, productName(line, locale)]),
+  );
+  const { approval } = sale;
   const canCancel =
+    !decides &&
     transition(sale, "cancelled").ok &&
     (sale.type !== "invoice" || can(role, "sales.cancelInvoice"));
 
@@ -88,6 +102,35 @@ export default async function SalePage({
           )
         }
       />
+
+      {approval && (
+        <div className={cn(cardClass, "space-y-4")}>
+          <p className="wrap-anywhere">
+            {t(
+              `approval.${
+                approval.status === "rejected" && sale.status === "draft"
+                  ? "tryAgain"
+                  : approval.status
+              }`,
+              {
+                name: approval.decidedBy ?? t("approval.owner"),
+                percent: formatPercent(approval.discountPct),
+                date: approval.decidedAt
+                  ? formatDateTime(approval.decidedAt, locale)
+                  : "",
+              },
+            )}
+          </p>
+          {decides && (
+            <DecideDiscount
+              shopId={shop.id}
+              id={sale.id}
+              number={sale.number}
+              names={names}
+            />
+          )}
+        </div>
+      )}
 
       <dl className={cn(cardClass, "grid gap-x-6 gap-y-4 sm:grid-cols-3")}>
         <div>
@@ -144,6 +187,7 @@ export default async function SalePage({
                     {formatQty(line.qty, locale, false)}{" "}
                     <bdi>{t(`units.${line.unit}`)}</bdi> ×{" "}
                     <bdi>{money(line.unitPrice)}</bdi>
+                    <LineDiscount pct={line.discountPct} />
                   </p>
                 </div>
                 <bdi className="shrink-0 font-medium tabular-nums">
@@ -152,10 +196,17 @@ export default async function SalePage({
               </li>
             ))}
           </ul>
-          <p className="flex items-baseline justify-between gap-3 border-t pt-3 text-lg font-bold">
-            <span>{t("detail.total")}</span>
-            <bdi className="tabular-nums">{money(sale.total)}</bdi>
-          </p>
+          <div className="space-y-1 border-t pt-3">
+            <SaleDiscount
+              lines={sale.lines}
+              discountPct={sale.discountPct}
+              money={money}
+            />
+            <p className="flex items-baseline justify-between gap-3 text-lg font-bold">
+              <span>{t("detail.total")}</span>
+              <bdi className="tabular-nums">{money(sale.total)}</bdi>
+            </p>
+          </div>
         </div>
       </Section>
 
@@ -178,18 +229,14 @@ export default async function SalePage({
           next={next}
           canCancel={canCancel}
           quickSale={quickSale}
+          waits={waits}
           paid={paid > 0 ? money(paid) : undefined}
           over={{
             currency: shop.currency,
             locale,
             canGoOn: can(role, "contacts.creditLimit"),
           }}
-          names={Object.fromEntries(
-            sale.lines.map((line) => [
-              line.productId,
-              productName(line, locale),
-            ]),
-          )}
+          names={names}
         >
           {sale.status === "draft" && (
             <Link

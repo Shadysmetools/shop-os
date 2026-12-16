@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  readDiscount,
   readInvoicePayment,
   readQty,
   readQuickSale,
@@ -35,6 +36,30 @@ describe("readQty", () => {
   });
 });
 
+describe("readDiscount (T-SAL-5)", () => {
+  it.each([
+    ["", 0],
+    ["0", 0],
+    ["20.01", 20.01],
+    ["٢٥", 25],
+    ["12,5", 12.5],
+    ["25%", 25],
+    ["٢٥٪", 25],
+    [" 100 % ", 100],
+  ])("%j: %s", (text, pct) => {
+    expect(readDiscount(text)).toEqual({ ok: true, pct });
+  });
+  it.each(["100.01", "-5", "20.001", "abc", "%", "6221000000017"])(
+    "%j is not a discount",
+    (text) => {
+      expect(readDiscount(text)).toEqual({
+        ok: false,
+        error: "invalidDiscount",
+      });
+    },
+  );
+});
+
 describe("readQuickSale (T-SAL-3)", () => {
   const sale = {
     id: crypto.randomUUID(),
@@ -50,6 +75,21 @@ describe("readQuickSale (T-SAL-3)", () => {
   it("reads the lines and the total, and nothing else (no price)", () => {
     const lines = [{ ...sale.lines[0], unitPrice: 1 }];
     expect(read({ lines, discount: 5 })).toEqual({ ok: true, input: sale });
+  });
+
+  it("the discounts, on a line and on the whole sale", () => {
+    const lines = [{ ...sale.lines[0], discountPct: 5 }];
+    expect(read({ lines, discountPct: 12.5 })).toEqual({
+      ok: true,
+      input: { ...sale, lines, discountPct: 12.5 },
+    });
+    for (const bad of [-1, 101, "5"]) {
+      const error = { ok: false, error: "invalidDiscount" };
+      expect(read({ discountPct: bad })).toEqual(error);
+      expect(read({ lines: [{ ...sale.lines[0], discountPct: bad }] })).toEqual(
+        error,
+      );
+    }
   });
 
   it("says what is wrong", () => {
@@ -145,7 +185,17 @@ describe("readQuotation", () => {
     });
   });
 
+  it("reads the discounts (T-SAL-5)", () => {
+    const lines = [{ ...line, discountPct: 25 }];
+    const fields = { lines: JSON.stringify(lines), discountPct: "10" };
+    expect(readQuotation(form(fields))).toEqual({
+      ok: true,
+      input: { id, contactId: id, lines, discountPct: 10 },
+    });
+  });
+
   it.each([
+    [{ discountPct: "101" }, "invalidDiscount"],
     [{ contactId: "" }, "contactRequired"],
     [{ lines: "[]" }, "linesRequired"],
     [{ lines: "not json" }, "invalidLines"],

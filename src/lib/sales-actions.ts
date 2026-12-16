@@ -38,7 +38,7 @@ async function salesContext() {
   if (membership === "failed") return { formError: "generic" };
   if (!membership || !can(membership.role, "sales.create"))
     return { formError: "notAllowed" };
-  return { shopId: membership.shop.id };
+  return { shopId: membership.shop.id, role: membership.role };
 }
 
 export type QuotationFormState = { formError?: string };
@@ -118,6 +118,93 @@ export async function quickSaleAction(
   await stockChanged(shopId, result.id);
   revalidatePath("/app/sales");
   redirect(`/app/sales/${result.id}/receipt`);
+}
+
+/** T-SAL-5: the quick sale's cart has a discount over 20%, and this isn't the
+ * owner: save it as a quotation, and confirm that. So it's an order that waits
+ * for the owner; it opens. Sending it again can't make a second one. */
+export async function askOwnerAction(
+  _prev: QuickSaleState,
+  formData: FormData,
+): Promise<QuickSaleState> {
+  await requireUser();
+  const context = await salesContext();
+  if ("formError" in context) return context;
+  const { shopId } = context;
+  if (formIsForAnotherShop(formData, shopId))
+    return { formError: "shopChanged" };
+  const read = readQuickSale(formData);
+  if (!read.ok) return { formError: read.error };
+  const { id, lines, discountPct, contactId } = read.input;
+  if (!contactId) return { formError: "contactRequired" };
+
+  let orderId: string | undefined;
+  try {
+    const repo = new SupabaseSalesRepository(await createClient());
+    const quotation = { id, contactId, lines, discountPct };
+    const saved = await repo.saveQuotation(shopId, quotation);
+    if (saved.ok) {
+      const made = await repo.confirm(shopId, id);
+      if (!made.ok) {
+        const { error, ...details } = made;
+        return { formError: error, ...details };
+      }
+      orderId = made.id;
+    } else if (saved.error === "locked") {
+      // Sent before, and the answer got lost: open that order.
+      const sent = await repo.get(shopId, id);
+      orderId = sent?.related.findLast((r) => r.type === "order")?.id;
+      if (!orderId) return { formError: "illegalMove" };
+    } else return { formError: saved.error };
+  } catch (error) {
+    console.error("askOwnerAction failed", error);
+    return { formError: "generic" };
+  }
+  revalidatePath("/app/sales");
+  redirect(`/app/sales/${orderId}`);
+}
+
+const decisionSchema = z.object({
+  id: z.uuid(),
+  answer: z.enum(["approve", "reject"]),
+});
+
+/** T-SAL-5: the owner's answer to a discount over 20%. The database checks
+ * that it's the owner, and the stock. */
+export async function decideDiscountAction(
+  _prev: StepFormState,
+  formData: FormData,
+): Promise<StepFormState> {
+  await requireUser();
+  const context = await salesContext();
+  if ("formError" in context) return context;
+  if (!can(context.role, "discounts.approveOver20"))
+    return { formError: "ownerOnly" };
+  if (formIsForAnotherShop(formData, context.shopId))
+    return { formError: "shopChanged" };
+  const parsed = decisionSchema.safeParse({
+    id: formData.get("id"),
+    answer: formData.get("answer"),
+  });
+  if (!parsed.success) return { formError: "notFound" };
+  try {
+    const result = await new SupabaseSalesRepository(
+      await createClient(),
+    ).decideDiscount(
+      context.shopId,
+      parsed.data.id,
+      parsed.data.answer === "approve",
+    );
+    if (!result.ok) {
+      const { error, ...details } = result;
+      return { formError: error, ...details };
+    }
+  } catch (error) {
+    console.error("decideDiscountAction failed", error);
+    return { formError: "generic" };
+  }
+  revalidatePath("/app", "layout"); // the badge in the menu too
+  return { done: true };
 }
 
 export type PaymentFormState = { formError?: string };

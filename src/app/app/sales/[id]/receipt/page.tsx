@@ -5,6 +5,7 @@ import { NotAllowed } from "@/components/app/not-allowed";
 import { Page } from "@/components/app/page";
 import { cardClass, Chip } from "@/components/app/page-layout";
 import { ReceiptActions } from "@/components/sales/receipt-actions";
+import { LineDiscount, SaleDiscount } from "@/components/sales/sale-discount";
 import { getMyMembership, requireUser } from "@/lib/auth";
 import { formatMoney } from "@/lib/format-money";
 import { formatDateTime, formatQty } from "@/lib/format-stock";
@@ -95,6 +96,7 @@ export default async function ReceiptPage({
                 >
                   {formatQty(line.qty, locale, false)} ×{" "}
                   <bdi>{money(line.unitPrice)}</bdi>
+                  <LineDiscount pct={line.discountPct} />
                 </p>
               </div>
               <bdi className="shrink-0 tabular-nums">
@@ -103,6 +105,11 @@ export default async function ReceiptPage({
             </li>
           ))}
         </ul>
+        <SaleDiscount
+          lines={sale.lines}
+          discountPct={sale.discountPct}
+          money={money}
+        />
         <p className="flex items-baseline justify-between gap-3 text-xl font-bold">
           <span>{t("detail.total")}</span>
           <bdi className="tabular-nums">{money(sale.total)}</bdi>

@@ -41,3 +41,6 @@ export function formatMoney(
   const decimals = format.resolvedOptions().maximumFractionDigits ?? 2;
   return format.format(minorUnits / 10 ** decimals);
 }
+
+/** 20.01 → "20.01%", in both languages (Western digits, like money). */
+export const formatPercent = (pct: number) => `${Number(pct.toFixed(4))}%`;

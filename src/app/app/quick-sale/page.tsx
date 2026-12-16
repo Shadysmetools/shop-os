@@ -20,6 +20,7 @@ export default async function QuickSalePage() {
       <PageHeader title={t("title")} />
       <QuickSale
         shopId={membership.shop.id}
+        role={membership.role}
         currency={membership.shop.currency}
         locale={(await getLocale()) === "en" ? "en" : "ar"}
         canGoOverLimit={can(membership.role, "contacts.creditLimit")}

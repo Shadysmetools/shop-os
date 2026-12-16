@@ -31,10 +31,11 @@ describe("tabs", () => {
 });
 
 describe("moreLinks", () => {
-  it("owner: Quick sale, Sales, Contacts, Staff and Settings", () => {
+  it("owner: Quick sale, Sales, Approvals, Contacts, Staff and Settings", () => {
     expect(moreLinks("owner").map((l) => l.label)).toEqual([
       "quickSale",
       "sales",
+      "approvals",
       "contacts",
       "staff",
       "settings",
@@ -62,6 +63,7 @@ describe("tabIsActive", () => {
     ["/app/settings", "/app/more", true],
     ["/app/contacts/abc/edit", "/app/more", true],
     ["/app/sales/new", "/app/more", true],
+    ["/app/approvals", "/app/more", true],
     ["/app/products", "/app/more", false],
   ])("%s lights up %s: %s", (pathname, href, expected) => {
     expect(tabIsActive(pathname, href)).toBe(expected);
