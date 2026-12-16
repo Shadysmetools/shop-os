@@ -27,6 +27,7 @@ import {
   readPay,
   type Pay,
 } from "@/components/sales/payment-fields";
+import { isUnsure, type Unsure } from "@/components/sales/unsure";
 import { SearchPicker } from "@/components/sales/search-picker";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format-money";
@@ -49,13 +50,7 @@ import { readQty } from "@/lib/sales/quotation-form";
 const sell = orNoAnswer(quickSaleAction, { formError: "noAnswer" });
 const findForSale = (text: string) => findProductsAction(text, true);
 
-// The sale may have been saved, and only the answer got lost: the cart must not
-// change until we know, or trying again would be another sale. After that, a
-// refusal that comes before the database is asked still doesn't tell us.
-type State = QuickSaleState & { unsure?: boolean };
-const isUnsure = (before: State, { formError = "" }: State) =>
-  ["noAnswer", "generic"].includes(formError) ||
-  (before.unsure === true && ["notAllowed", "shopChanged"].includes(formError));
+type State = Unsure<QuickSaleState>;
 
 // Refused because of the payment, not the cart: the payment stays open.
 const isPayProblem = (error = "") =>
@@ -171,8 +166,12 @@ export function QuickSale({
 
   function openPayment() {
     if (!ready || frozen) return;
-    // Amounts typed for another total don't count any more.
-    if (!paying) setPay(({ mode }) => ({ mode, typed: {} }));
+    // Always cash first: a choice left from before could put this sale on
+    // somebody else's account.
+    if (!paying) {
+      setPay(payCash);
+      setCustomer(null);
+    }
     setClientError(problem ?? "");
     if (problem) focusCart();
     else setPaying(true);
@@ -247,19 +246,22 @@ export function QuickSale({
   const error = clientError ?? (pending ? undefined : state.formError);
   const shortName =
     cart.lines.find((l) => l.productId === state.productId)?.name ?? "";
-  const errorText = !error
-    ? null
-    : ["noAnswer", "generic"].includes(error)
-      ? t("errors.unsure")
-      : error === "amountInvalid"
-        ? t("pay.amountInvalid")
-        : t(`errors.${error}`, {
-            name: shortName,
-            available: state.available ?? 0,
-            total: money(total),
-            left: money(plan && !plan.ok ? plan.left : 0),
-            amount: money(state.over ?? 0),
-          });
+  // Said under the search box already.
+  const noCustomer = error === "customerRequired" && needsCustomer && !customer;
+  const errorText =
+    !error || noCustomer
+      ? null
+      : ["noAnswer", "generic"].includes(error)
+        ? t("errors.unsure")
+        : error === "amountInvalid"
+          ? t("pay.amountInvalid")
+          : t(`errors.${error}`, {
+              name: shortName,
+              available: state.available ?? 0,
+              total: money(total),
+              left: money(plan && !plan.ok ? plan.left : 0),
+              amount: money(state.over ?? 0),
+            });
   const overLimit = !pending && error === "overLimit";
   return (
     <div

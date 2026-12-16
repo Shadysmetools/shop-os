@@ -22,6 +22,11 @@ describe("cash", () => {
       received: 110000,
     });
   });
+  it("a barcode scanned into the box is not money: too much change", () => {
+    expect(cash.validate(1234567000, 15000)).toBe("changeTooBig");
+    expect(cash.validate(1015000, 15000)).toBeNull(); // 10,000 EGP change
+    expect(cash.validate(1015001, 15000)).toBe("changeTooBig");
+  });
   it("exact or less: no change", () => {
     expect(cash.record(60000, 100000)).toEqual({
       method: "cash",

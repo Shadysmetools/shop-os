@@ -727,7 +727,9 @@
       "notAllPaid": "{left} is still left to pay.",
       "paymentTooBig": "This is more than is left to pay. Check the amount, or reload the page.",
       "invalidPayment": "Something is wrong with the payment. Check the amounts.",
-      "unsurePayment": "We don't know if this payment was saved. Check your internet, then tap Try again. It won't be saved twice."
+      "unsurePayment": "We don't know if this payment was saved. Check your internet, then tap Try again. It won't be saved twice.",
+      "changeTooBig": "That's too much cash for this total. Check the amount.",
+      "paymentLocked": "This invoice can't take a payment any more. Reload the page."
     },
     "units": {
       "piece": "piece",

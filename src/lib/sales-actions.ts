@@ -138,7 +138,11 @@ export async function addPaymentAction(
     const result = await new SupabaseSalesRepository(
       await createClient(),
     ).addPayment(context.shopId, read.input);
-    if (!result.ok) return { formError: result.error };
+    if (!result.ok)
+      return {
+        // "locked" is about editing a quotation; here it was cancelled.
+        formError: result.error === "locked" ? "paymentLocked" : result.error,
+      };
   } catch (error) {
     console.error("addPaymentAction failed", error);
     return { formError: "generic" };

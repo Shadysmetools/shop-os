@@ -19,11 +19,14 @@ export interface PaymentMethod {
   record(amount: number, due: number): PaymentInput | null;
 }
 
+/** Nobody gets 10,000 EGP back: it was a barcode, scanned into the box. */
+const MAX_CHANGE = 1_000_000;
+
 export class CashPayment implements PaymentMethod {
   readonly givesChange = true;
-  validate(_received: number, due: number) {
-    // The others already pay it all.
-    return due === 0 ? "paymentTooBig" : null;
+  validate(received: number, due: number) {
+    if (due === 0) return "paymentTooBig"; // the others already pay it all
+    return received - due > MAX_CHANGE ? "changeTooBig" : null;
   }
   record(received: number, due: number): PaymentInput {
     return received > due

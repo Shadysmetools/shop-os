@@ -114,6 +114,7 @@ export function PaymentFields({
                 wrong && typed[method]?.trim() ? t("amountInvalid") : undefined
               }
               inputMode="decimal"
+              dir="ltr"
               autoComplete="off"
               maxLength={20}
               value={typed[method] ?? ""}

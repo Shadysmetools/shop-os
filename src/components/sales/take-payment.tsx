@@ -17,6 +17,7 @@ import {
   PaymentFields,
   readPay,
 } from "@/components/sales/payment-fields";
+import { isUnsure, type Unsure } from "@/components/sales/unsure";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format-money";
 import { moneyDecimals } from "@/lib/pricing";
@@ -24,6 +25,7 @@ import { addPaymentAction, type PaymentFormState } from "@/lib/sales-actions";
 import { planPayment } from "@/lib/sales/payment-methods";
 
 const save = orNoAnswer(addPaymentAction, { formError: "noAnswer" });
+type State = Unsure<PaymentFormState>;
 
 // The customer pays an invoice, or a part of it (T-SAL-4). One payment at a
 // time; cash and card together are two. The page gives it a new `key` after
@@ -45,8 +47,11 @@ export function TakePayment({
   const ready = useHydrated();
   const [pay, setPay] = useState(payCash);
   const [clientError, setClientError] = useState<string | null>(null);
-  const [state, action, pending] = useActionState<PaymentFormState, FormData>(
-    save,
+  const [state, action, pending] = useActionState<State, FormData>(
+    async (prev, data) => {
+      const answer: State = await save(prev, data);
+      return { ...answer, unsure: isUnsure(prev, answer) };
+    },
     {},
   );
   const canSend = useSendOnce(state);
@@ -69,10 +74,7 @@ export function TakePayment({
   const typed = readPay(pay, moneyDecimals(currency));
   const plan =
     typed && planPayment(typed, left, { hasCustomer: true, partial: true });
-  // The payment may be saved, and only the answer got lost: nothing may
-  // change until we know.
-  const unsure =
-    !pending && ["noAnswer", "generic"].includes(state.formError ?? "");
+  const unsure = !pending && state.unsure === true;
 
   function send() {
     if (!plan) return setClientError("amountInvalid");
@@ -111,7 +113,7 @@ export function TakePayment({
       </fieldset>
       {error && (
         <p role="alert" className="text-sm text-destructive">
-          {unsure
+          {["noAnswer", "generic"].includes(error)
             ? t("errors.unsurePayment")
             : error === "amountInvalid"
               ? t("pay.amountInvalid")

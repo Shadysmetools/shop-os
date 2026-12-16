@@ -153,7 +153,32 @@ test("a barcode scanned into the cash box sells nothing", async ({
   await expect(button(page, "Finish sale")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByText(/Enter an amount like/).first()).toBeVisible();
+  // A short one looks like an amount, but nobody gets that much change.
+  await page.getByLabel("Cash received").fill("12345670");
+  await expect(page.getByText(/Change:/)).toHaveCount(0);
+  await button(page, "Finish sale").click();
+  await expect(page.getByText(/too much cash/)).toBeVisible();
   expect(await paymentsOf(shop.shopId)).toEqual([]);
+});
+
+test("opened again, the payment is cash again: the last choice is forgotten", async ({
+  browser,
+}) => {
+  const shop = await makeShop();
+  const page = await logIn(browser, shop.karim);
+  await openPayment(page);
+  await button(page, "On account").click();
+  await pickMahmoud(page);
+  await button(page, "Back to the cart").click();
+  await page.keyboard.press("F9");
+  await expect(button(page, "Cash")).toHaveAttribute("aria-pressed", "true");
+  await expect(button(page, "Finish sale")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("article")).not.toContainText("Mahmoud");
+  expect(await paymentsOf(shop.shopId)).toMatchObject([
+    { method: "cash", amount: 100000 },
+  ]);
+  expect(await balanceOf(shop.mahmoud)).toBe(0);
 });
 
 test("split: 600 cash and 400 card are two payments, and the invoice is paid", async ({
@@ -192,8 +217,8 @@ test("on account: a customer is required, and owes it; over the limit a cashier 
   await expect(search).toBeFocused();
   await button(page, "Finish sale").click();
   await expect(
-    page.getByText("Choose the customer who will owe this").first(),
-  ).toBeVisible();
+    page.getByText("Choose the customer who will owe this"),
+  ).toHaveCount(1);
   // Typing a name is not a scan: the payment stays open.
   await search.pressSequentially("mahm");
   await page.getByRole("button", { name: /Ustaz Mahmoud/ }).click();
@@ -323,6 +348,26 @@ test("a payment's answer gets lost: trying again saves it once", async ({
   ).toBeVisible();
   await expect(payment.getByLabel("Cash received")).toBeDisabled();
   await page.unroute("**/app/sales/*");
+  // Refused before the database is asked: we still don't know.
+  const other = await makeShop();
+  const { user_id } = rowsOf(
+    await asAdmin(
+      "GET",
+      `shop_members?shop_id=eq.${shop.shopId}&role=eq.cashier&select=user_id`,
+    ),
+  )[0];
+  await asAdmin("POST", "shop_members", {
+    shop_id: other.shopId,
+    user_id,
+    role: "cashier",
+  });
+  const openShop = (value: string) =>
+    page.context().addCookies([{ name: "active_shop", value, url: origin }]);
+  await openShop(other.shopId);
+  await button(page, "Try again").click();
+  await expect(page.getByText(/This page is for another shop/)).toBeVisible();
+  await expect(payment.getByLabel("Cash received")).toBeDisabled();
+  await openShop(shop.shopId);
   await button(page, "Try again").click();
   await expect(payment).toContainText("Partly paid");
   expect(await paymentsOf(shop.shopId)).toHaveLength(1);
