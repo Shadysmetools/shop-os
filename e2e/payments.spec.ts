@@ -219,6 +219,7 @@ test("on account: a customer is required, and owes it; over the limit a cashier 
   await expect(
     page.getByText("Choose the customer who will owe this"),
   ).toHaveCount(1);
+  await expect(search).toBeFocused();
   // Typing a name is not a scan: the payment stays open.
   await search.pressSequentially("mahm");
   await page.getByRole("button", { name: /Ustaz Mahmoud/ }).click();

@@ -181,7 +181,12 @@ export function QuickSale({
     // A scan is still on its way: it belongs to this sale.
     if (scanning > 0 || problem) return;
     if (!plan) return setClientError("amountInvalid");
-    if (!plan.ok) return setClientError(plan.error);
+    if (!plan.ok) {
+      // To the search box: that is where it's said, for a screen reader too.
+      if (plan.error === "customerRequired")
+        root.current?.querySelector<HTMLElement>("#customerSearch")?.focus();
+      return setClientError(plan.error);
+    }
     if (!canSend()) return;
     const data = new FormData();
     data.set("shopId", shopId);
