@@ -19,9 +19,13 @@ export function ReceiptActions({
   const router = useRouter();
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "F2") return;
-      event.preventDefault();
-      router.push("/app/quick-sale");
+      if (event.key === "F2") {
+        event.preventDefault();
+        router.push("/app/quick-sale");
+      } else if (event.key.length === 1 && event.key !== " ") {
+        // A product is scanned here: the Enter at its end must not print.
+        (document.activeElement as HTMLElement | null)?.blur();
+      }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);

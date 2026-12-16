@@ -57,7 +57,14 @@ async function makeShop() {
     opening(phoneCase, 1),
     opening(rice, 5),
   ]);
-  return { shopId, name, tea, phoneCase, karim: user!.email! };
+  return {
+    shopId,
+    name,
+    tea,
+    phoneCase,
+    karim: user!.email!,
+    karimId: user!.id,
+  };
 }
 
 async function openQuickSale(
@@ -302,6 +309,86 @@ test("F9 right after a scan waits for it; two taps on Cash sell once", async ({
   });
   await expect(page).toHaveURL(/\/receipt$/);
   expect(await invoicesOf(shop.shopId)).toMatchObject([{ total: 16050 }]);
+});
+
+test("at the keyboard: nothing is paid or printed by accident", async ({
+  browser,
+}) => {
+  const shop = await makeShop();
+  const page = await openQuickSale(browser, shop.karim);
+  await scan(page, TEA);
+  await expect(qtyOf(page, "Tea")).toHaveValue("1");
+
+  // A quantity typed while the payment is open is a quantity, not a scan.
+  await button(page, "Pay").click();
+  await qtyOf(page, "Tea").click();
+  await page.keyboard.type("3");
+  await expect(qtyOf(page, "Tea")).toHaveValue("3");
+  await expect(scanBox(page)).toHaveValue("");
+  await expect(button(page, "Cash")).toHaveCount(0);
+
+  // Enter held down on Pay opens the payment, and doesn't take the cash.
+  await button(page, "Pay").focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(button(page, "Cash")).toBeFocused();
+  expect(await invoicesOf(shop.shopId)).toEqual([]);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/receipt$/);
+
+  // The next customer's product is scanned on the receipt: it isn't printed.
+  await page.evaluate(() => {
+    window.print = () => document.body.setAttribute("data-printed", "");
+  });
+  await expect(button(page, "Print receipt")).toBeFocused();
+  await scan(page, TEA);
+  await expect(page.locator("body[data-printed]")).toHaveCount(0);
+  await button(page, "Print receipt").click();
+  await expect(page.locator("body[data-printed]")).toHaveCount(1);
+
+  // Another cashier can't open it (D4).
+  const other = await makeShop();
+  await asAdmin("POST", "shop_members", {
+    shop_id: shop.shopId,
+    user_id: other.karimId,
+    role: "cashier",
+  });
+  await asAdmin(
+    "DELETE",
+    `shop_members?shop_id=eq.${other.shopId}&user_id=eq.${other.karimId}`,
+  );
+  const sara = await openQuickSale(browser, other.karim);
+  await sara.goto(page.url());
+  await expect(sara.getByRole("article")).toHaveCount(0);
+  await expect(sara.getByText("221.50")).toHaveCount(0);
+  await expect(sara.getByText("404")).toBeVisible();
+});
+
+test("switched shop in another tab: nothing is sold, and the cart isn't locked", async ({
+  browser,
+}) => {
+  const shop = await makeShop();
+  const second = await makeShop();
+  const page = await openQuickSale(browser, shop.karim);
+  await scan(page, TEA);
+  await expect(qtyOf(page, "Tea")).toHaveValue("1");
+  await asAdmin("POST", "shop_members", {
+    shop_id: second.shopId,
+    user_id: shop.karimId,
+    role: "cashier",
+  });
+  const openShop = (value: string) =>
+    page.context().addCookies([{ name: "active_shop", value, url: origin }]);
+  await openShop(second.shopId);
+  await button(page, "Pay").click();
+  await button(page, "Cash").click();
+  await expect(page.getByText(/This page is for another shop/)).toBeVisible();
+  await expect(qtyOf(page, "Tea")).toBeEnabled();
+  await openShop(shop.shopId);
+  await button(page, "Pay").click();
+  await button(page, "Cash").click();
+  await expect(page).toHaveURL(/\/receipt$/);
+  expect(await invoicesOf(second.shopId)).toEqual([]);
 });
 
 test("Arabic on a tablet and a phone: fits, and every button is big enough", async ({

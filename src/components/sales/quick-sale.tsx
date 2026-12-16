@@ -34,12 +34,13 @@ import { readQty } from "@/lib/sales/quotation-form";
 const sell = orNoAnswer(quickSaleAction, { formError: "noAnswer" });
 const findForSale = (text: string) => findProductsAction(text, true);
 
-// After these, the sale may have been saved and only the answer got lost (or
-// an earlier try was): the cart must not change until we know, or the retry
-// would be another sale.
-const unsure = ["noAnswer", "generic", "notAllowed", "shopChanged"];
-const isUnsureAnswer = (state: QuickSaleState) =>
-  unsure.includes(state.formError ?? "");
+// The sale may have been saved, and only the answer got lost: the cart must not
+// change until we know, or trying again would be another sale. After that, a
+// refusal that comes before the database is asked still doesn't tell us.
+type State = QuickSaleState & { unsure?: boolean };
+const isUnsure = (before: State, { formError = "" }: State) =>
+  ["noAnswer", "generic"].includes(formError) ||
+  (before.unsure === true && ["notAllowed", "shopChanged"].includes(formError));
 
 const focusScanBox = (root: HTMLElement | null) =>
   root?.querySelector<HTMLInputElement>("#productSearch")?.focus();
@@ -73,9 +74,10 @@ export function QuickSale({
   const [paying, setPaying] = useState(false); // the payment is open
   // What this page says itself; null: show the server's last answer.
   const [clientError, setClientError] = useState<string | null>(null);
-  const [state, action, pending] = useActionState<QuickSaleState, FormData>(
+  const [state, action, pending] = useActionState<State, FormData>(
     async (prev, data) => {
-      const answer = await sell(prev, data);
+      const answer: State = await sell(prev, data);
+      answer.unsure = isUnsure(prev, answer);
       if (answer.prices) change({ type: "prices", prices: answer.prices });
       if (answer.productId)
         change({
@@ -83,7 +85,7 @@ export function QuickSale({
           productId: answer.productId,
           available: answer.available ?? 0,
         });
-      if (!isUnsureAnswer(answer)) setPaying(false);
+      if (!answer.unsure) setPaying(false);
       return answer;
     },
     {},
@@ -97,12 +99,11 @@ export function QuickSale({
   const focusCart = () => focusFirstProblem(root.current);
   // Refused: only now is the cart open again, with the problem marked.
   useEffect(() => {
-    if (state.formError && !isUnsureAnswer(state))
-      focusFirstProblem(root.current);
+    if (state.formError && !state.unsure) focusFirstProblem(root.current);
   }, [state]);
 
-  const isUnsure = paying && !pending && isUnsureAnswer(state);
-  const frozen = pending || isUnsure;
+  const unsure = paying && !pending && state.unsure === true;
+  const frozen = pending || unsure;
   const money = (amount: number) => formatMoney(amount, currency, locale);
   const total = documentTotal(
     cart.lines.flatMap(({ qty, unit, unitPrice }) => {
@@ -161,6 +162,8 @@ export function QuickSale({
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      // Enter held down on Pay must not press Cash too.
+      if (event.key === "Enter" && event.repeat) event.preventDefault();
       if (event.key === "F9") {
         event.preventDefault();
         pay();
@@ -182,7 +185,8 @@ export function QuickSale({
         event.key !== " "
       ) {
         setPaying(false);
-        focusScan();
+        // Unless it's a quantity: somebody tapped that box.
+        if (!(event.target instanceof HTMLInputElement)) focusScan();
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -297,7 +301,7 @@ export function QuickSale({
         </p>
         {error && (
           <p role="alert" className="text-sm text-destructive">
-            {unsure.includes(error)
+            {["noAnswer", "generic"].includes(error)
               ? t("errors.unsure")
               : t(`errors.${error}`, {
                   name: shortName,
@@ -325,7 +329,7 @@ export function QuickSale({
                   ? t("quick.saving")
                   : scanning > 0
                     ? t("form.searching")
-                    : isUnsure
+                    : unsure
                       ? t("quick.again")
                       : t("quick.cash")}
               </Button>
