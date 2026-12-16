@@ -33,25 +33,45 @@ export default async function SalesPage({
   const { type, page } = salesListSchema.parse(await searchParams);
   const locale = (await getLocale()) === "en" ? "en" : "ar";
   const { shop } = membership;
-  const { items, total } = await new SupabaseSalesRepository(
-    await createClient(),
-  ).list(shop.id, { type, page, pageSize: SALES_PAGE_SIZE });
+  const repo = new SupabaseSalesRepository(await createClient());
+  const { items, total } = await repo.list(shop.id, {
+    type,
+    page,
+    pageSize: SALES_PAGE_SIZE,
+  });
 
   // An old link past the end: go to the last page.
   if (items.length === 0 && total > 0)
     redirect(listHref(type, Math.ceil(total / SALES_PAGE_SIZE)));
 
-  // Every sale starts with a quotation: none means nothing at all yet.
-  if (total === 0 && type === "quotation")
+  const quickSale = (
+    <Link href="/app/quick-sale" className={buttonVariants()}>
+      {t("quick.title")}
+    </Link>
+  );
+  // Every sale starts with a quotation, or is a quick sale (an invoice): none
+  // of both means nothing at all yet.
+  if (
+    total === 0 &&
+    type === "quotation" &&
+    (await repo.list(shop.id, { type: "invoice", page: 1, pageSize: 1 }))
+      .total === 0
+  )
     return (
       <Page>
         <PageHeader
           title={t("list.emptyTitle")}
           description={t("list.emptyBody")}
         />
-        <Link href="/app/sales/new" className={buttonVariants()}>
-          {t("list.addFirst")}
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          {quickSale}
+          <Link
+            href="/app/sales/new"
+            className={buttonVariants({ variant: "outline" })}
+          >
+            {t("list.addFirst")}
+          </Link>
+        </div>
       </Page>
     );
 
@@ -60,9 +80,15 @@ export default async function SalesPage({
       <PageHeader
         title={t("list.title")}
         actions={
-          <Link href="/app/sales/new" className={buttonVariants()}>
-            {t("list.add")}
-          </Link>
+          <>
+            <Link
+              href="/app/sales/new"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {t("list.add")}
+            </Link>
+            {quickSale}
+          </>
         }
       />
       <nav aria-label={t("list.tabsLabel")} className="flex flex-wrap gap-2">

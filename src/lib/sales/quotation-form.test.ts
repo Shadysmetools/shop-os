@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readQty, readQuotation } from "./quotation-form";
+import { readQty, readQuickSale, readQuotation } from "./quotation-form";
 import { MAX_SALES_LINES } from "./sales-repository";
 
 // T-SAL-1: the quotation form, used in the browser and in the Server Action.
@@ -27,6 +27,42 @@ describe("readQty", () => {
   it("no half pieces or boxes", () => {
     for (const unit of ["piece", "box"] as const)
       expect(readQty("1.5", unit)).toEqual({ ok: false, error: "wholeUnits" });
+  });
+});
+
+describe("readQuickSale (T-SAL-3)", () => {
+  const sale = {
+    id: crypto.randomUUID(),
+    lines: [{ productId: crypto.randomUUID(), qty: 2 }],
+    total: 2100,
+  };
+  const read = (changes: object) => {
+    const data = new FormData();
+    data.set("sale", JSON.stringify({ ...sale, ...changes }));
+    return readQuickSale(data);
+  };
+
+  it("reads the lines and the total, and nothing else (no price)", () => {
+    const lines = [{ ...sale.lines[0], unitPrice: 1 }];
+    expect(read({ lines, discount: 5 })).toEqual({ ok: true, input: sale });
+  });
+
+  it("says what is wrong", () => {
+    const error = (changes: object) => {
+      const result = read(changes);
+      return result.ok ? null : result.error;
+    };
+    expect(error({ lines: [] })).toBe("linesRequired");
+    expect(
+      error({ lines: Array(MAX_SALES_LINES + 1).fill(sale.lines[0]) }),
+    ).toBe("tooManyLines");
+    for (const total of [-1, 1.5, "2100", undefined])
+      expect(error({ total })).toBe("invalidLines");
+    expect(error({ lines: "x" })).toBe("invalidLines");
+    expect(readQuickSale(new FormData())).toEqual({
+      ok: false,
+      error: "invalidLines",
+    });
   });
 });
 

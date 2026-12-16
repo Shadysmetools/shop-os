@@ -34,7 +34,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
 
   return (
     <>
-      <header className="border-b bg-card">
+      <header className="border-b bg-card print:hidden">
         <Container className="flex items-center justify-between gap-4 py-3">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 md:flex-nowrap">
             {shop && (

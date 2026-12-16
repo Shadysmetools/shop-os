@@ -365,6 +365,10 @@ export function salesContract(name: string, setup: () => SalesContractSetup) {
       expect(await repo.cancel(shopId, id)).toEqual({ ok: true });
       expect(await onHand(tea)).toBe(10);
       expect(await reserved(tea)).toBe(0);
+      // Sent again after that: not sold again, its receipt says "Cancelled".
+      expect(await repo.quickSale(shopId, sale)).toEqual({ ok: true, id });
+      expect((await get(id)).status).toBe("cancelled");
+      expect(await onHand(tea)).toBe(10);
     });
 
     it("a quick sale can't take what an order holds; all or nothing", async () => {

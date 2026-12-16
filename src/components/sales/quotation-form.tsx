@@ -17,6 +17,7 @@ import { SaveBar } from "@/components/app/save-bar";
 import { useSendOnce } from "@/components/app/use-send-once";
 import { FormField } from "@/components/auth/form-field";
 import { useHydrated } from "@/components/auth/use-hydrated";
+import { NotAdded } from "@/components/sales/not-added";
 import { SearchPicker } from "@/components/sales/search-picker";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { displayPhone } from "@/lib/contacts/normalize-phone";
@@ -30,6 +31,7 @@ import {
   type FoundProduct,
   type QuotationFormState,
 } from "@/lib/sales-actions";
+import { addOne } from "@/lib/sales/cart";
 import { productName } from "@/lib/sales/product-name";
 import { readQty, readQuotation } from "@/lib/sales/quotation-form";
 import type { SalesDocument } from "@/lib/sales/sales-repository";
@@ -123,30 +125,13 @@ export function QuotationForm({
     const quoted = quotation?.lines.find((l) => l.productId === product.id);
     setClientError(null);
     setAdded(t("form.added", { name }));
-    setLines((now) => {
-      const there = now.find((line) => line.productId === product.id);
-      if (!there)
-        return [
-          ...now,
-          {
-            productId: product.id,
-            name,
-            unit: product.unit,
-            unitPrice: quoted?.unitPrice ?? product.salePrice,
-            qty: "1",
-          },
-        ];
-      // Picked or scanned again: one more.
-      const qty = readQty(there.qty, there.unit);
-      return now.map((line) =>
-        line === there
-          ? {
-              ...line,
-              qty: qty.ok ? String(Number((qty.qty + 1).toFixed(3))) : "1",
-            }
-          : line,
-      );
-    });
+    const line = {
+      productId: product.id,
+      name,
+      unit: product.unit,
+      unitPrice: quoted?.unitPrice ?? product.salePrice,
+    };
+    setLines((now) => addOne(now, line).lines);
   }
 
   function onSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -270,27 +255,13 @@ export function QuotationForm({
         <p role="status" className="sr-only">
           {added}
         </p>
-        {missed.length > 0 && (
-          <div
-            role="alert"
-            className="flex items-center justify-between gap-3 rounded-xl border border-destructive px-4 py-2 text-sm text-destructive"
-          >
-            <span className="min-w-0 wrap-anywhere">
-              {t("form.missed", { codes: missed.join(", ") })}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setMissed([]);
-                focusProducts();
-              }}
-            >
-              {t("form.missedOk")}
-            </Button>
-          </div>
-        )}
+        <NotAdded
+          missed={missed}
+          onSeen={() => {
+            setMissed([]);
+            focusProducts();
+          }}
+        />
 
         {lines.length === 0 ? (
           <p className="text-muted-foreground">{t("form.empty")}</p>

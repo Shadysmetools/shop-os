@@ -11,10 +11,15 @@ import { can } from "@/lib/permissions";
 import type { Product, Unit } from "@/lib/products/product-repository";
 import { ProductService } from "@/lib/products/product-service";
 import { SupabaseProductRepository } from "@/lib/products/supabase-product-repository";
-import { readQuotation } from "@/lib/sales/quotation-form";
-import type { NextResult, SalesResult } from "@/lib/sales/sales-repository";
+import { readQuickSale, readQuotation } from "@/lib/sales/quotation-form";
+import type {
+  NextResult,
+  QuickSaleResult,
+  SalesResult,
+} from "@/lib/sales/sales-repository";
 import { SupabaseSalesRepository } from "@/lib/sales/supabase-sales-repository";
 import { formIsForAnotherShop } from "@/lib/shop/active-shop";
+import { SupabaseStockRepository } from "@/lib/stock/supabase-stock-repository";
 import { createClient } from "@/lib/supabase/server";
 import { searchParam } from "@/lib/validation/products";
 
@@ -67,6 +72,51 @@ export type StepFormState = {
   available?: number;
   done?: true;
 };
+
+export type QuickSaleState = {
+  formError?: string;
+  productId?: string; // notEnoughStock
+  available?: number;
+  prices?: { productId: string; unitPrice: number }[]; // priceChanged
+};
+
+/** T-SAL-3: Pay on the quick sale screen. The whole cart comes in one go;
+ * then the receipt opens. Sending it again can't sell twice (same id). */
+export async function quickSaleAction(
+  _prev: QuickSaleState,
+  formData: FormData,
+): Promise<QuickSaleState> {
+  await requireUser();
+  const context = await salesContext();
+  if ("formError" in context) return context;
+  const { shopId } = context;
+  if (formIsForAnotherShop(formData, shopId))
+    return { formError: "shopChanged" };
+  const read = readQuickSale(formData);
+  if (!read.ok) return { formError: read.error };
+
+  let result: QuickSaleResult;
+  try {
+    result = await new SupabaseSalesRepository(await createClient()).quickSale(
+      shopId,
+      read.input,
+    );
+  } catch (error) {
+    console.error("quickSaleAction failed", error);
+    return { formError: "generic" };
+  }
+  if (!result.ok) {
+    const { error, ...details } = result;
+    return {
+      formError: error,
+      ...("productId" in details && details),
+      ...("prices" in details && details),
+    };
+  }
+  await stockChanged(shopId, result.id);
+  revalidatePath("/app/sales");
+  redirect(`/app/sales/${result.id}/receipt`);
+}
 
 const stepSchema = z.object({
   id: z.uuid(),
@@ -129,12 +179,12 @@ async function stockChanged(shopId: string, documentId: string) {
       ),
     );
   } catch (error) {
-    console.error("moveSaleAction: events failed", error);
+    console.error("sales: events failed", error);
   }
 }
 
 // ---------------------------------------------------------------------------
-// The two search boxes of the quotation form. Only reads.
+// The search boxes of the quotation form and the quick sale. Only reads.
 // ---------------------------------------------------------------------------
 const FOUND = 8;
 
@@ -148,6 +198,7 @@ export type FoundProduct = {
   nameEn: string | null;
   unit: Unit;
   salePrice: number;
+  available?: number; // only for the quick sale
 };
 
 export async function findCustomersAction(
@@ -175,36 +226,49 @@ export async function findCustomersAction(
   }
 }
 
+/** withStock: also how many can still be sold (T-SAL-3). */
 export async function findProductsAction(
   text: unknown,
+  withStock?: unknown,
 ): Promise<Found<FoundProduct>> {
   await requireUser();
   const context = await salesContext();
   if ("formError" in context) return { ok: false, error: context.formError! };
   const query = searchParam.parse(text);
-  // Only what the form shows.
-  const found = ({ id, nameAr, nameEn, unit, salePrice }: Product) => ({
-    id,
-    nameAr,
-    nameEn,
-    unit,
-    salePrice,
-  });
   try {
-    const repo = new SupabaseProductRepository(await createClient());
+    const supabase = await createClient();
+    const repo = new SupabaseProductRepository(supabase);
+    // Only what the form shows.
+    const found = async (products: Product[]): Promise<FoundProduct[]> => {
+      const levels =
+        withStock === true
+          ? await new SupabaseStockRepository(supabase).levels(
+              context.shopId,
+              products.map((p) => p.id),
+            )
+          : null;
+      return products.map(({ id, nameAr, nameEn, unit, salePrice }) => ({
+        id,
+        nameAr,
+        nameEn,
+        unit,
+        salePrice,
+        ...(levels && { available: levels.get(id)?.available ?? 0 }),
+      }));
+    };
     const scanned = await new ProductService(repo).findByBarcode(
       context.shopId,
       query,
     );
     // An archived product keeps its barcode, but isn't for sale.
     if (scanned?.isActive)
-      return { ok: true, items: [found(scanned)], exact: true };
+      return { ok: true, items: await found([scanned]), exact: true };
     const { items } = await repo.search(context.shopId, {
       query,
       page: 1,
       pageSize: FOUND,
     });
-    return { ok: true, items: items.map(found) };
+    return { ok: true, items: await found(items) };
   } catch (error) {
     console.error("findProductsAction failed", error);
     return { ok: false, error: "searchFailed" };
