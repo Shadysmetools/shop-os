@@ -398,8 +398,12 @@ export function QuickSale({
             money={money}
             onChange={(next) => {
               setClientError("");
+              setPaying(false); // the total changes
               change(next);
-              if (next.type === "remove") focusScan(); // its button is gone
+              if (next.type !== "remove") return;
+              focusScan(); // its button is gone
+              // Empty: the next customer doesn't get this one's discount.
+              if (cart.lines.length === 1) setSaleDiscount("");
             }}
             onDone={focusScan}
           />
@@ -416,6 +420,7 @@ export function QuickSale({
               errorId={saleRead.ok ? undefined : "saleDiscount-error"}
               onChange={(text) => {
                 setClientError("");
+                setPaying(false); // the total changes
                 setSaleDiscount(text);
               }}
               onDone={focusScan}

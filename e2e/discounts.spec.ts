@@ -245,6 +245,32 @@ test("quick sale: discounts on a line and on the sale, then the receipt", async 
   await expect(receipt).toContainText("EGP 810.00");
 });
 
+test("a changed discount closes the payment; an empty cart forgets it", async ({
+  browser,
+}) => {
+  const shop = await makeShop();
+  const page = await logIn(browser, shop.karim);
+  await page.goto("/app/quick-sale");
+  await scan(page);
+  await button(page, "Discount on the whole sale").click();
+  await saleDiscount(page).fill("15");
+  await button(page, "Pay").click();
+  await expect(button(page, "Finish sale")).toBeVisible();
+  // Backspace isn't typing: 15 → 1.
+  await saleDiscount(page).press("End");
+  await saleDiscount(page).press("Backspace");
+  await expect(saleDiscount(page)).toHaveValue("1");
+  await expect(button(page, "Finish sale")).toHaveCount(0);
+  await expect(button(page, "Pay")).toBeVisible();
+
+  // The next customer's sale starts without it.
+  await button(page, "Remove Phone case").click();
+  await scan(page);
+  await expect(button(page, "Discount on the whole sale")).toBeVisible();
+  const total = page.getByRole("region", { name: "Cart" }).getByRole("status");
+  await expect(total).toContainText("EGP 1,000.00");
+});
+
 test("quick sale over 20%: a cashier asks the owner, once; the owner just sells", async ({
   browser,
 }) => {
