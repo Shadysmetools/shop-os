@@ -11,6 +11,7 @@ import {
   Section,
 } from "@/components/app/page-layout";
 import { DecideDiscount } from "@/components/sales/decide-discount";
+import { DownloadPdf } from "@/components/sales/download-pdf";
 import { LineDiscount, SaleDiscount } from "@/components/sales/sale-discount";
 import { SalePayments } from "@/components/sales/sale-payments";
 import { SaleReturns } from "@/components/sales/sale-returns";
@@ -103,6 +104,9 @@ export default async function SalePage({
               >
                 {t("returns.open")}
               </Link>
+            )}
+            {sale.type === "invoice" && sale.status === "posted" && (
+              <DownloadPdf id={sale.id} />
             )}
             {quickSale && (
               <Link

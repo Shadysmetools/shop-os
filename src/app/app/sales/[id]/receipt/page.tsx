@@ -9,8 +9,8 @@ import { LineDiscount, SaleDiscount } from "@/components/sales/sale-discount";
 import { getMyMembership, requireUser } from "@/lib/auth";
 import { formatMoney } from "@/lib/format-money";
 import { formatDateTime, formatQty } from "@/lib/format-stock";
-import { leftToPay } from "@/lib/pricing";
 import { can } from "@/lib/permissions";
+import { paymentRows } from "@/lib/sales/payment-rows";
 import { productName } from "@/lib/sales/product-name";
 import { SupabaseSalesRepository } from "@/lib/sales/supabase-sales-repository";
 import { createClient } from "@/lib/supabase/server";
@@ -41,31 +41,6 @@ export default async function ReceiptPage({
   const locale = (await getLocale()) === "en" ? "en" : "ar";
   const money = (amount: number) => formatMoney(amount, shop.currency, locale);
   const posted = sale.status === "posted";
-  const left = leftToPay(sale);
-  type Row = [key: string, label: string, amount: number];
-  const rows = sale.payments.flatMap(
-    ({ id, direction, method, amount, received }): Row[] => [
-      direction === "in"
-        ? [id, t(`pay.methods.${method}`), received ?? amount]
-        : [
-            id,
-            t("pay.givenBack", { method: t(`pay.methods.${method}`) }),
-            -amount,
-          ],
-      ...(received
-        ? [[`${id}-change`, t("pay.changeLabel"), received - amount] as Row]
-        : []),
-    ],
-  );
-  // T-SAL-6: what came back, and what of it stayed on their account.
-  const returned = sale.returns.reduce((sum, r) => sum + r.amount, 0);
-  const kept = sale.returns
-    .filter((r) => !r.refundMethod)
-    .reduce((sum, r) => sum + r.refund, 0);
-  if (returned > 0)
-    rows.unshift(["returned", t("pay.returnedLabel"), -returned]);
-  if (kept > 0) rows.push(["kept", t("returns.kept"), kept]);
-  if (left > 0) rows.push(["left", t("pay.methods.account"), left]);
   return (
     <Page size="narrow">
       <article
@@ -126,7 +101,7 @@ export default async function ReceiptPage({
         {posted && (
           <>
             <dl className="space-y-1">
-              {rows.map(([key, label, amount]) => (
+              {paymentRows(sale, t).map(({ key, label, amount }) => (
                 <div
                   key={key}
                   className="flex items-baseline justify-between gap-3"

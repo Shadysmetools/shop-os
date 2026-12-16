@@ -1,0 +1,5 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the invoice PDF > in Arabic: the words are whole, with every number 1`] = `"محل أحمد للموبايالت واإلكسسوارات 15 شارع الهرم، الجزية +201001234567 فاتورة INV-0042 2026، 12:30 م/ 12/ 15 العميل أستاذ محمود عبد هللا المنتجالكميةالسعرخصماإلجمايل كابل شاحن رسيع2 قطعة.150.00 ج.م.300.00 ج.م Samsung Galaxy سماعة1 قطعة.1,000.00 ج.م50%.500.00 ج.م المنتجات.800.00 ج.م خصم عىل البيعة كلها )%10(ج.م. -80.00 اإلجمايل.720.00 ج.م كاش.600.00 ج.م الباقي للعميل.100.00 ج.م آجل.220.00 ج.م شكرا لزيارتكم"`;
+
+exports[`the invoice PDF > in English 1`] = `"محل أحمد للموبايالت واإلكسسوارات 15 شارع الهرم، الجزية +201001234567 Invoice INV-0042 Dec 15, 2026, 12:30 PM Customer أستاذ محمود عبد هللا Product Quantity Price Discount Total Fast charging cable 2 piece EGP 150.00 EGP 300.00 Samsung Galaxy سماعة 1 piece EGP 1,000.00 50% EGP 500.00 Products EGP 800.00 Discount on the whole sale (10%) -EGP 80.00 Total EGP 720.00 Cash EGP 600.00 Change EGP 100.00 On account EGP 220.00 Thank you for your visit"`;

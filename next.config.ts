@@ -14,6 +14,11 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "3mb",
     },
   },
+  // The invoice PDF reads its font files when it runs (T-SAL-7): without this
+  // they would be missing on Vercel.
+  outputFileTracingIncludes: {
+    "/app/sales/[id]/pdf": ["./src/lib/invoice-pdf/fonts/*.ttf"],
+  },
   turbopack: {
     rules: {
       "*.css": {

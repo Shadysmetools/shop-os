@@ -7,6 +7,8 @@ import { useEffect } from "react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 
+import { DownloadPdf } from "./download-pdf";
+
 // Under a receipt (T-SAL-3). Enter prints, F2 starts the next sale.
 export function ReceiptActions({
   id,
@@ -51,6 +53,7 @@ export function ReceiptActions({
           F2
         </kbd>
       </Link>
+      {canPrint && <DownloadPdf id={id} />}
       <Link
         href={`/app/sales/${id}`}
         className={buttonVariants({ variant: "ghost" })}
