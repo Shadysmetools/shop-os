@@ -1,15 +1,26 @@
-import { documentTotal, lineTotal, overCreditLimitBy } from "@/lib/pricing";
+import type { Role } from "@/lib/permissions";
+import {
+  biggestDiscount,
+  documentTotal,
+  lineTotal,
+  overCreditLimitBy,
+} from "@/lib/pricing";
+
+import { discountPolicy } from "./discount-policy";
 
 import {
   MAX_SALES_LINES,
   MAX_SALES_QTY,
   MAX_SALES_TOTAL,
   type InvoicePayment,
+  type LineInput,
   type NextResult,
   type PaymentInput,
+  type PendingApproval,
   type QuickSaleInput,
   type QuickSaleResult,
   type QuotationInput,
+  type SaleApproval,
   type SalesDocument,
   type SalesError,
   type SalesLine,
@@ -19,7 +30,11 @@ import {
 } from "./sales-repository";
 import { transition, type SalesStatus, type SalesType } from "./sales-status";
 
-type Stored = Omit<SalesDocument, "related"> & {
+type Approval = Omit<SaleApproval, "status"> & {
+  status: SaleApproval["status"] | "withdrawn";
+};
+type Stored = Omit<SalesDocument, "related" | "approval"> & {
+  approval: Approval | null; // its own
   shopId: string;
   sourceId: string | null;
 };
@@ -32,7 +47,12 @@ const firstStatus = {
 } as const;
 const prefix = { quotation: "Q", order: "SO", invoice: "INV" };
 
-const badLines = (lines: QuotationInput["lines"]) =>
+const badDiscount = (lines: LineInput[], discountPct: number) =>
+  [discountPct, ...lines.map((l) => l.discountPct ?? 0)].some(
+    (pct) => !(pct >= 0 && pct <= 100) || Number(pct.toFixed(2)) !== pct,
+  );
+
+const badLines = (lines: LineInput[]) =>
   lines.length === 0 ||
   lines.length > MAX_SALES_LINES ||
   new Set(lines.map((l) => l.productId)).size < lines.length ||
@@ -47,9 +67,12 @@ const badPayment = ({ method, amount, received }: PaymentInput) =>
 const sumOf = (payments: { amount: number }[]) =>
   payments.reduce((sum, p) => sum + p.amount, 0);
 
-// T-SAL-1: an in-memory SalesRepository for unit tests. Acts as an owner.
+// T-SAL-1: an in-memory SalesRepository for unit tests. Acts as an owner;
+// asCashier() is the same shop as a cashier (only for discounts, T-SAL-5).
 // Tests add contacts and products with newContact() and newProduct().
 export class FakeSalesRepository implements SalesRepository {
+  private role: Role = "owner";
+  private costs = new Map<string, number>();
   private documents = new Map<string, Stored>(); // in the order they were made
   private paidAtSale = new Map<string, PaymentInput[]>(); // of a quick sale
   private contacts = new Map<
@@ -71,6 +94,12 @@ export class FakeSalesRepository implements SalesRepository {
     this.products.set(id, { shopId, stock: 0, unit: "piece", ...product });
     return id;
   }
+  asCashier(): FakeSalesRepository {
+    return Object.assign(Object.create(this), { role: "cashier" });
+  }
+  setCost(id: string, cost: number) {
+    this.costs.set(id, cost);
+  }
   balance(id: string) {
     return this.contacts.get(id)!.balance;
   }
@@ -86,9 +115,11 @@ export class FakeSalesRepository implements SalesRepository {
 
   async saveQuotation(
     shopId: string,
-    { id, contactId, lines }: QuotationInput,
+    { id, contactId, lines, discountPct = 0 }: QuotationInput,
   ): Promise<SalesResult> {
     if (badLines(lines)) return { ok: false, error: "invalidLines" };
+    if (badDiscount(lines, discountPct))
+      return { ok: false, error: "invalidDiscount" };
     const old = this.documents.get(id);
     if (old && old.shopId !== shopId) return { ok: false, error: "notFound" };
     if (old && old.status !== "draft") return { ok: false, error: "locked" };
@@ -96,7 +127,7 @@ export class FakeSalesRepository implements SalesRepository {
     if (contact?.shopId !== shopId)
       return { ok: false, error: "contactNotFound" };
 
-    const priced = this.priced(shopId, lines, old?.lines);
+    const priced = this.priced(shopId, lines, discountPct, old?.lines);
     if ("error" in priced) return priced;
     const changes = { contactId, contactName: contact.name, ...priced };
     if (old) Object.assign(old, changes);
@@ -125,7 +156,79 @@ export class FakeSalesRepository implements SalesRepository {
       );
       if (short) return short;
     }
-    return this.next(shopId, quotationId, "converted", "order");
+    const result = this.next(shopId, quotationId, "converted", "order");
+    if (result.ok && this.logDiscount(result.id) === "needs_approval")
+      this.documents.get(result.id)!.status = "pending";
+    return result;
+  }
+
+  /** A big discount: the owner's own is approved at once. */
+  private logDiscount(id: string) {
+    const document = this.documents.get(id)!;
+    const discountPct = biggestDiscount(document.lines, document.discountPct);
+    // For anybody but the owner: is it a big one?
+    if (discountPolicy.check(discountPct, "cashier") === "ok") return "ok";
+    const answer = discountPolicy.check(discountPct, this.role);
+    document.approval =
+      answer === "ok"
+        ? { discountPct, ...this.decided("approved") }
+        : { status: "pending", discountPct, decidedAt: null, decidedBy: null };
+    return answer;
+  }
+  private decided(status: Approval["status"]) {
+    const decidedAt = new Date().toISOString();
+    return { status, decidedAt, decidedBy: "Owner" };
+  }
+
+  async decideDiscount(
+    shopId: string,
+    orderId: string,
+    approve: boolean,
+  ): Promise<NextResult> {
+    const order = this.find(shopId, orderId);
+    if (!order) return { ok: false, error: "notFound" };
+    if (this.role !== "owner") return { ok: false, error: "ownerOnly" };
+    if (order.status !== "pending") return { ok: false, error: "illegalMove" };
+    if (!approve) this.closeRequest(order, "rejected");
+    else {
+      const short = this.short(
+        order.lines,
+        (id) => this.onHand(id) - this.reserved(id),
+      );
+      if (short) return short;
+      order.status = "confirmed";
+      Object.assign(order.approval!, this.decided("approved"));
+    }
+    return { ok: true, id: orderId };
+  }
+  private closeRequest(order: Stored, status: Approval["status"]) {
+    order.status = "cancelled";
+    Object.assign(order.approval!, this.decided(status));
+    this.documents.get(order.sourceId!)!.status = "draft";
+  }
+
+  private waiting(shopId: string) {
+    return this.ofType(shopId, "order").filter((d) => d.status === "pending");
+  }
+  async countPendingApprovals(shopId: string) {
+    return this.waiting(shopId).length;
+  }
+  async pendingApprovals(shopId: string): Promise<PendingApproval[]> {
+    if (this.role !== "owner") return [];
+    const sum = (d: Stored, price: (line: SalesLine) => number) =>
+      documentTotal(d.lines.map((l) => ({ qty: l.qty, unitPrice: price(l) })));
+    const costOf = (l: SalesLine) => this.costs.get(l.productId) ?? 0;
+    return this.waiting(shopId).map((d) => ({
+      orderId: d.id,
+      number: d.number,
+      contactName: d.contactName,
+      sellerName: d.sellerName,
+      createdAt: d.createdAt,
+      discountPct: d.approval!.discountPct,
+      subtotal: sum(d, (l) => l.unitPrice),
+      total: d.total,
+      cost: d.lines.every(costOf) ? sum(d, costOf) : null,
+    }));
   }
 
   async invoice(
@@ -205,6 +308,7 @@ export class FakeSalesRepository implements SalesRepository {
     {
       id,
       lines,
+      discountPct = 0,
       total,
       contactId = null,
       payments = total > 0 ? [{ method: "cash", amount: total }] : [],
@@ -212,6 +316,8 @@ export class FakeSalesRepository implements SalesRepository {
     }: QuickSaleInput,
   ): Promise<QuickSaleResult> {
     if (badLines(lines)) return { ok: false, error: "invalidLines" };
+    if (badDiscount(lines, discountPct))
+      return { ok: false, error: "invalidDiscount" };
     if (
       payments.some(badPayment) ||
       new Set(payments.map((p) => p.method)).size < payments.length
@@ -224,14 +330,20 @@ export class FakeSalesRepository implements SalesRepository {
         old.type === "invoice" &&
         !old.sourceId &&
         old.contactId === contactId &&
+        old.discountPct === discountPct &&
         JSON.stringify(this.paidAtSale.get(id)) === JSON.stringify(payments) &&
         old.lines.length === lines.length &&
         lines.every((l) =>
-          old.lines.some((o) => o.productId === l.productId && o.qty === l.qty),
+          old.lines.some(
+            (o) =>
+              o.productId === l.productId &&
+              o.qty === l.qty &&
+              o.discountPct === (l.discountPct ?? 0),
+          ),
         );
       return same ? { ok: true, id } : { ok: false, error: "locked" };
     }
-    const priced = this.priced(shopId, lines);
+    const priced = this.priced(shopId, lines, discountPct);
     if ("error" in priced) return priced;
     if (priced.total !== total)
       return {
@@ -242,6 +354,9 @@ export class FakeSalesRepository implements SalesRepository {
           unitPrice,
         })),
       };
+    const biggest = biggestDiscount(lines, discountPct);
+    if (discountPolicy.check(biggest, this.role) === "needs_approval")
+      return { ok: false, error: "needsApproval" };
     const contact = contactId ? this.contacts.get(contactId) : undefined;
     if (contactId && contact?.shopId !== shopId)
       return { ok: false, error: "contactNotFound" };
@@ -269,6 +384,7 @@ export class FakeSalesRepository implements SalesRepository {
     this.owe(invoice, total);
     for (const payment of payments) this.pay(invoice, "in", payment);
     this.paidAtSale.set(id, payments);
+    this.logDiscount(id);
     return { ok: true, id };
   }
 
@@ -277,6 +393,10 @@ export class FakeSalesRepository implements SalesRepository {
     if (!document) return { ok: false, error: "notFound" };
     const moved = transition(document, "cancelled");
     if (!moved.ok) return moved;
+    if (document.status === "pending") {
+      this.closeRequest(document, "withdrawn");
+      return { ok: true };
+    }
     document.status = "cancelled";
     if (document.type === "invoice") {
       this.move(document.lines, 1);
@@ -300,7 +420,25 @@ export class FakeSalesRepository implements SalesRepository {
     const related = [...this.documents.values()]
       .filter((d) => d.id === document.sourceId || d.sourceId === id)
       .map(({ id, type, number, status }) => ({ id, type, number, status }));
-    return structuredClone({ ...document, related });
+    return structuredClone({
+      ...document,
+      related,
+      approval: this.approvalOf(document),
+    });
+  }
+
+  /** The same choice as the database function sale_approval. */
+  private approvalOf(document: Stored): SaleApproval | null {
+    const { id, type, status, sourceId } = document;
+    const from = [...this.documents.values()].filter(
+      (d) =>
+        d.id === id ||
+        (type === "invoice" && d.id === sourceId) ||
+        (type === "quotation" && status === "draft" && d.sourceId === id),
+    );
+    const approval = from.map((d) => d.approval).findLast((a) => a !== null);
+    if (!approval || approval.status === "withdrawn") return null;
+    return { ...approval, status: approval.status };
   }
 
   async list(
@@ -322,11 +460,14 @@ export class FakeSalesRepository implements SalesRepository {
   /** The lines with their prices: the product's, or the one quoted before. */
   private priced(
     shopId: string,
-    lines: QuotationInput["lines"],
+    lines: LineInput[],
+    discountPct: number,
     quoted: SalesLine[] = [],
-  ): { lines: SalesLine[]; total: number } | { ok: false; error: SalesError } {
+  ):
+    | { lines: SalesLine[]; discountPct: number; total: number }
+    | { ok: false; error: SalesError } {
     const saved: SalesLine[] = [];
-    for (const { productId, qty } of lines) {
+    for (const { productId, qty, discountPct = 0 } of lines) {
       const product = this.products.get(productId);
       if (product?.shopId !== shopId)
         return { ok: false, error: "productNotFound" };
@@ -342,12 +483,13 @@ export class FakeSalesRepository implements SalesRepository {
         unit: product.unit,
         qty,
         unitPrice,
-        lineTotal: lineTotal(qty, unitPrice),
+        discountPct,
+        lineTotal: lineTotal(qty, unitPrice, discountPct),
       });
     }
-    const total = documentTotal(saved);
+    const total = documentTotal(saved, discountPct);
     if (total > MAX_SALES_TOTAL) return { ok: false, error: "totalTooBig" };
-    return { lines: saved, total };
+    return { lines: saved, discountPct, total };
   }
 
   /** The first line there isn't enough of. */
@@ -391,7 +533,10 @@ export class FakeSalesRepository implements SalesRepository {
   private add(
     shopId: string,
     type: SalesType,
-    from: Pick<Stored, "contactId" | "contactName" | "lines" | "total">,
+    from: Pick<
+      Stored,
+      "contactId" | "contactName" | "lines" | "discountPct" | "total"
+    >,
     sourceId: string | null,
     id: string = crypto.randomUUID(),
   ) {
@@ -405,6 +550,8 @@ export class FakeSalesRepository implements SalesRepository {
       contactId: from.contactId,
       contactName: from.contactName,
       lines: structuredClone(from.lines),
+      discountPct: from.discountPct,
+      approval: null,
       total: from.total,
       payments: [],
       createdAt: new Date().toISOString(),

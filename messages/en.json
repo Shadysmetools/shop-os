@@ -633,6 +633,7 @@
     "statuses": {
       "draft": "Draft",
       "converted": "Became an order",
+      "pending": "Waiting for approval",
       "confirmed": "Confirmed",
       "invoiced": "Invoiced",
       "posted": "Posted",
@@ -729,7 +730,10 @@
       "invalidPayment": "Something is wrong with the payment. Check the amounts.",
       "unsurePayment": "We don't know if this payment was saved. Check your internet, then tap Try again. It won't be saved twice.",
       "changeTooBig": "That's too much cash for this total. Check the amount.",
-      "paymentLocked": "This invoice can't take a payment any more. Reload the page."
+      "paymentLocked": "This invoice can't take a payment any more. Reload the page.",
+      "invalidDiscount": "Enter a discount from 0 to 100, with at most 2 decimals",
+      "needsApproval": "A discount over 20% needs the owner's approval.",
+      "ownerOnly": "Only the owner can approve or reject a discount."
     },
     "units": {
       "piece": "piece",

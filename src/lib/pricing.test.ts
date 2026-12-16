@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   amountPaid,
+  biggestDiscount,
   documentTotal,
   isBelowCost,
   lineTotal,
@@ -149,5 +150,38 @@ describe("lineTotal and documentTotal", () => {
       ]),
     ).toBe(2);
     expect(documentTotal([])).toBe(0);
+  });
+
+  // T-SAL-5
+  it.each([
+    [1, 100000, 25, 75000],
+    [3, 3333, 10, 8999], // 8999.1
+    [1, 33, 20, 26], // 26.4
+    [1, 50, 1, 50], // 49.5 goes up
+    [2, 1050, 100, 0],
+    [1.5, 4000, 19.99, 4801], // 4800.6
+    [999999999, 1000, 0.01, 999899999000],
+  ])("%d × %d with %d%% off = %d", (qty, price, pct, total) => {
+    expect(lineTotal(qty, price, pct)).toBe(total);
+  });
+
+  it("a discount on the whole sale comes off the rounded lines", () => {
+    const lines = [
+      { qty: 1, unitPrice: 1000, discountPct: 10 },
+      { qty: 1, unitPrice: 1005 },
+    ];
+    expect(documentTotal(lines)).toBe(1905);
+    expect(documentTotal(lines, 10)).toBe(1715); // 1714.5 goes up
+    expect(documentTotal(lines, 100)).toBe(0);
+  });
+});
+
+describe("biggestDiscount", () => {
+  it("the line that loses the most, with the whole-sale discount in it", () => {
+    expect(biggestDiscount([])).toBe(0);
+    expect(biggestDiscount([{}, { discountPct: 25 }])).toBe(25);
+    expect(biggestDiscount([{ discountPct: 10 }, {}], 10)).toBe(19);
+    expect(biggestDiscount([{}], 20)).toBe(20); // exactly, no float error
+    expect(biggestDiscount([{ discountPct: 100 }], 50)).toBe(100);
   });
 });

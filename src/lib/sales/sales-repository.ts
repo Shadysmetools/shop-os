@@ -19,7 +19,8 @@ export type SalesLine = {
   unit: Product["unit"];
   qty: number;
   unitPrice: number; // piastres
-  lineTotal: number; // piastres
+  discountPct: number; // 0 to 100, at most 2 decimals (T-SAL-5)
+  lineTotal: number; // piastres, less the discount
 };
 
 export type SalesLink = {
@@ -63,12 +64,43 @@ export type SalesPayment = {
   createdAt: string;
 };
 
+/** T-SAL-5: a discount over 20%, and what the owner said. */
+export type SaleApproval = {
+  status: "pending" | "approved" | "rejected";
+  discountPct: number; // the biggest one in the sale
+  decidedAt: string | null;
+  decidedBy: string | null; // a cashier gets the first name
+};
+/** One line of the owner's list. */
+export type PendingApproval = {
+  orderId: string;
+  number: string;
+  contactName: string | null;
+  sellerName: string | null;
+  createdAt: string;
+  discountPct: number;
+  subtotal: number; // piastres, before any discount
+  total: number;
+  cost: number | null; // null: a product has no cost price
+};
+
 export type SalesDocument = SalesSummary & {
   contactId: string | null;
+  discountPct: number; // on the whole sale, after the lines' own
+  // Its own; an invoice has its order's; a draft quotation the "no" that sent
+  // it back.
+  approval: SaleApproval | null;
   payments: SalesPayment[]; // oldest first; only an invoice has any
   lines: SalesLine[];
   // The document it came from, and the ones made from it.
   related: SalesLink[];
+};
+
+/** discountPct left out = 0. */
+export type LineInput = {
+  productId: string;
+  qty: number;
+  discountPct?: number;
 };
 
 export type QuotationInput = {
@@ -76,13 +108,15 @@ export type QuotationInput = {
   // answer, a retry) saves one.
   id: string;
   contactId: string;
-  lines: { productId: string; qty: number }[];
+  lines: LineInput[];
+  discountPct?: number; // on the whole sale
 };
 
 /** T-SAL-3: a sale at the counter. */
 export type QuickSaleInput = {
   id: string; // made by the app, like a quotation's
-  lines: { productId: string; qty: number }[];
+  lines: LineInput[];
+  discountPct?: number; // on the whole sale
   total: number; // piastres: what the customer was told
   contactId?: string | null;
   /** What was paid now, one per method. The rest goes on the customer's
@@ -107,6 +141,9 @@ export type SalesError =
   | "invalidLines" // none, too many, the same product twice, a bad quantity
   | "wholeUnits" // half a piece
   | "totalTooBig"
+  | "invalidDiscount" // not 0 to 100, or more than 2 decimals
+  | "needsApproval" // a quick sale over 20% that isn't the owner's
+  | "ownerOnly" // somebody else deciding about a discount
   | "managerOnly" // a cashier cancelling an invoice
   | "customerRequired" // something is left to pay, and nobody to owe it
   | "invalidPayment"
@@ -146,8 +183,20 @@ export interface SalesRepository {
   saveQuotation(shopId: string, input: QuotationInput): Promise<SalesResult>;
   /** Quotation → order, which holds its products (T-SAL-2): available goes
    * down, on hand doesn't. Refused if less is available. Returns the order's
-   * id. */
+   * id. With a discount over 20% (D1) that isn't the owner's own, the order
+   * is "pending": it holds nothing until the owner decides. */
   confirm(shopId: string, quotationId: string): Promise<NextResult>;
+  /** T-SAL-5, only the owner. Yes: the order is confirmed and holds its
+   * products, if there are enough. No: it's cancelled, and its quotation is a
+   * draft again. Returns the order's id. */
+  decideDiscount(
+    shopId: string,
+    orderId: string,
+    approve: boolean,
+  ): Promise<NextResult>;
+  /** The orders that wait for the owner, oldest first. Empty for others. */
+  pendingApprovals(shopId: string): Promise<PendingApproval[]>;
+  countPendingApprovals(shopId: string): Promise<number>;
   /** Order → invoice: the stock goes out, and the order holds nothing any
    * more. The customer owes its total until it's paid. Returns the invoice's
    * id. */
@@ -163,8 +212,8 @@ export interface SalesRepository {
    * Never takes what a confirmed order holds. Sending the same sale again
    * (same id) saves it once; "locked" if that id is another sale. */
   quickSale(shopId: string, sale: QuickSaleInput): Promise<QuickSaleResult>;
-  /** Cancel a draft quotation, a confirmed order (its products are free
-   * again), or (owner, manager) an invoice: its stock comes back, its
+  /** Cancel a draft quotation, a pending order (its quotation is a draft
+   * again), a confirmed order (its products are free again), or (owner, manager) an invoice: its stock comes back, its
    * order holds it and can be invoiced again, and what was paid is given
    * back (payments "out"; the customer owes nothing for it any more). */
   cancel(shopId: string, id: string): Promise<SalesResult>;

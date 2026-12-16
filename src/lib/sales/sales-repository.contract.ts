@@ -13,10 +13,12 @@ export type NewProduct = {
 
 export type SalesContractSetup = {
   repo: SalesRepository; // acts as the owner of one shop
+  cashier: SalesRepository; // the same shop, as a cashier (T-SAL-5)
   shopId: string; // that shop
   newContact(name?: string): Promise<string>;
   newProduct(product: NewProduct): Promise<string>;
   setPrice(productId: string, price: number): Promise<void>;
+  setCost(productId: string, cost: number): Promise<void>;
   onHand(productId: string): Promise<number>;
   /** Held for confirmed orders (T-SAL-2). */
   reserved(productId: string): Promise<number>;
@@ -314,6 +316,273 @@ export function salesContract(name: string, setup: () => SalesContractSetup) {
       const again = await next("invoice", order);
       expect(again).not.toBe(invoice);
       expect(await onHand(productId)).toBe(3);
+    });
+
+    // T-SAL-5: discounts. Over 20% only the owner decides (D1).
+    /** A cashier's quotation for 2 × 1,000 with this discount on the line. */
+    async function discounted(discountPct: number, stock = 10) {
+      const { cashier, shopId, newContact, newProduct } = setup();
+      const productId = await newProduct({ price: 1000, stock });
+      const id = crypto.randomUUID();
+      const contactId = await newContact();
+      const lines = [{ productId, qty: 2, discountPct }];
+      expect(
+        await cashier.saveQuotation(shopId, { id, contactId, lines }),
+      ).toEqual({ ok: true });
+      return { id, contactId, productId, lines };
+    }
+    async function pendingOrder(stock = 10) {
+      const { cashier, shopId } = setup();
+      const quotation = await discounted(25, stock);
+      const result = await cashier.confirm(shopId, quotation.id);
+      if (!result.ok) throw new Error(result.error);
+      return { ...quotation, order: result.id };
+    }
+
+    it("discounts on a line and on the whole sale go into every document", async () => {
+      const { repo, shopId, newProduct, newContact } = setup();
+      const tea = await newProduct({ price: 1005, stock: 10 });
+      const rice = await newProduct({ price: 4000, stock: 5, unit: "kg" });
+      const id = crypto.randomUUID();
+      const input = {
+        id,
+        contactId: await newContact(),
+        lines: [
+          { productId: tea, qty: 3, discountPct: 10 },
+          { productId: rice, qty: 1.5 },
+        ],
+        discountPct: 5.5,
+      };
+      await repo.saveQuotation(shopId, input);
+      const q = await get(id);
+      expect(q.discountPct).toBe(5.5);
+      expect(q.lines).toMatchObject([
+        { discountPct: 10, unitPrice: 1005, lineTotal: 2714 }, // 2713.5
+        { discountPct: 0, lineTotal: 6000 },
+      ]);
+      expect(q.total).toBe(8235); // 8234.73
+      const invoice = await get(
+        await next("invoice", await next("confirm", id)),
+      );
+      expect(invoice).toMatchObject({ discountPct: 5.5, total: 8235 });
+      expect(invoice.lines).toEqual(q.lines);
+      expect(invoice.approval).toBeNull();
+
+      // Taken off again.
+      const other = crypto.randomUUID();
+      await repo.saveQuotation(shopId, { ...input, id: other });
+      await repo.saveQuotation(shopId, {
+        id: other,
+        contactId: input.contactId,
+        lines: [{ productId: tea, qty: 3 }],
+      });
+      expect(await get(other)).toMatchObject({ discountPct: 0, total: 3015 });
+    });
+
+    it("refuses a discount that isn't 0 to 100, or has 3 decimals", async () => {
+      const { repo, shopId, newProduct, newContact } = setup();
+      const productId = await newProduct({ price: 1000, stock: 5 });
+      const contactId = await newContact();
+      const bad = { ok: false, error: "invalidDiscount" };
+      for (const discountPct of [-1, 100.01, 5.123]) {
+        const id = crypto.randomUUID();
+        const line = [{ productId, qty: 1, discountPct }];
+        const whole = { lines: [{ productId, qty: 1 }], discountPct };
+        expect(
+          await repo.saveQuotation(shopId, { id, contactId, lines: line }),
+        ).toEqual(bad);
+        expect(
+          await repo.saveQuotation(shopId, { id, contactId, ...whole }),
+        ).toEqual(bad);
+        expect(
+          await repo.quickSale(shopId, { id, lines: line, total: 0 }),
+        ).toEqual(bad);
+        expect(
+          await repo.quickSale(shopId, { id, total: 0, ...whole }),
+        ).toEqual(bad);
+        expect(await repo.get(shopId, id)).toBeNull();
+      }
+    });
+
+    it("exactly 20%: no approval; 20.01%: the order waits for the owner", async () => {
+      const { cashier, repo, shopId, reserved } = setup();
+      const fine = await cashier.confirm(shopId, (await discounted(20)).id);
+      if (!fine.ok) throw new Error(fine.error);
+      expect(await get(fine.id)).toMatchObject({
+        status: "confirmed",
+        approval: null,
+      });
+
+      const { id, productId } = await discounted(20.01);
+      const before = await repo.countPendingApprovals(shopId);
+      const asked = await cashier.confirm(shopId, id);
+      if (!asked.ok) throw new Error(asked.error);
+      expect(await get(asked.id)).toMatchObject({
+        status: "pending",
+        approval: { status: "pending", discountPct: 20.01, decidedAt: null },
+      });
+      expect(await repo.countPendingApprovals(shopId)).toBe(before + 1);
+      // It holds nothing, and can't be invoiced, not by the owner either.
+      expect(await reserved(productId)).toBe(0);
+      for (const who of [cashier, repo])
+        expect(await who.invoice(shopId, asked.id)).toEqual({
+          ok: false,
+          error: "illegalMove",
+        });
+    });
+
+    it("the owner approves: the order holds its stock and can be invoiced", async () => {
+      const { cashier, repo, shopId, reserved } = setup();
+      const { order, productId } = await pendingOrder();
+      expect(await cashier.decideDiscount(shopId, order, true)).toEqual({
+        ok: false,
+        error: "ownerOnly",
+      });
+      expect(await repo.decideDiscount(shopId, order, true)).toEqual({
+        ok: true,
+        id: order,
+      });
+      expect(await reserved(productId)).toBe(2);
+      const approved = await get(order);
+      expect(approved).toMatchObject({
+        status: "confirmed",
+        approval: { status: "approved", discountPct: 25 },
+      });
+      expect(approved.approval!.decidedAt).not.toBeNull();
+      expect(approved.approval!.decidedBy).toBeTruthy();
+      // Decided is decided.
+      for (const approve of [true, false])
+        expect(await repo.decideDiscount(shopId, order, approve)).toEqual({
+          ok: false,
+          error: "illegalMove",
+        });
+      const invoice = await cashier.invoice(shopId, order);
+      if (!invoice.ok) throw new Error(invoice.error);
+      expect(await get(invoice.id)).toMatchObject({
+        total: 1500,
+        approval: { status: "approved" },
+      });
+    });
+
+    it("the owner says no: the quotation is a draft again, and can be tried again", async () => {
+      const { cashier, repo, shopId, reserved } = setup();
+      const { id, order, contactId, productId } = await pendingOrder();
+      expect((await repo.decideDiscount(shopId, order, false)).ok).toBe(true);
+      expect((await get(order)).status).toBe("cancelled");
+      expect(await reserved(productId)).toBe(0);
+      const draft = await get(id);
+      expect(draft).toMatchObject({
+        status: "draft",
+        approval: { status: "rejected", discountPct: 25 },
+      });
+      const lines = [{ productId, qty: 2, discountPct: 15 }];
+      await cashier.saveQuotation(shopId, { id, contactId, lines });
+      const again = await cashier.confirm(shopId, id);
+      if (!again.ok) throw new Error(again.error);
+      expect(await get(again.id)).toMatchObject({
+        status: "confirmed",
+        total: 1700,
+        approval: null, // the "no" was about the other order
+      });
+    });
+
+    it("a cashier takes the request back: the quotation is a draft again", async () => {
+      const { cashier, repo, shopId } = setup();
+      const before = await repo.countPendingApprovals(shopId);
+      const { id, order } = await pendingOrder();
+      expect(await cashier.cancel(shopId, order)).toEqual({ ok: true });
+      expect((await get(order)).status).toBe("cancelled");
+      expect(await get(id)).toMatchObject({ status: "draft", approval: null });
+      expect(await repo.countPendingApprovals(shopId)).toBe(before);
+      expect((await repo.decideDiscount(shopId, order, true)).ok).toBe(false);
+    });
+
+    it("approving checks the stock: too little, and it still waits", async () => {
+      const { repo, shopId, breakStock } = setup();
+      const { order, productId } = await pendingOrder(2);
+      await breakStock(productId, 1);
+      expect(await repo.decideDiscount(shopId, order, true)).toEqual({
+        ok: false,
+        error: "notEnoughStock",
+        productId,
+        available: 1,
+      });
+      expect((await get(order)).status).toBe("pending");
+      expect((await repo.decideDiscount(shopId, order, false)).ok).toBe(true);
+    });
+
+    it("the owner's own big discount is approved at once, and logged", async () => {
+      const { repo, shopId, newProduct } = setup();
+      const order = await next("confirm", (await discounted(25)).id);
+      const approved = { status: "approved", discountPct: 25 };
+      expect(await get(order)).toMatchObject({
+        status: "confirmed",
+        approval: approved,
+      });
+      const productId = await newProduct({ price: 1000, stock: 5 });
+      const id = crypto.randomUUID();
+      const lines = [{ productId, qty: 1, discountPct: 25 }];
+      expect(await repo.quickSale(shopId, { id, lines, total: 750 })).toEqual({
+        ok: true,
+        id,
+      });
+      expect(await get(id)).toMatchObject({ approval: approved });
+    });
+
+    it("a quick sale over 20% is not for a cashier; at 20% it is", async () => {
+      const { cashier, repo, shopId, newProduct, onHand } = setup();
+      const productId = await newProduct({ price: 1000, stock: 5 });
+      const sale = (
+        id: string,
+        line: number,
+        whole: number,
+        total: number,
+      ) => ({
+        id,
+        lines: [{ productId, qty: 1, discountPct: line }],
+        discountPct: whole,
+        total,
+      });
+      const id = crypto.randomUUID();
+      expect(await cashier.quickSale(shopId, sale(id, 10, 12, 792))).toEqual({
+        ok: false,
+        error: "needsApproval",
+      });
+      expect(await repo.get(shopId, id)).toBeNull();
+      expect(await onHand(productId)).toBe(5);
+      const fine = sale(id, 0, 20, 800);
+      expect(await cashier.quickSale(shopId, fine)).toEqual({ ok: true, id });
+      expect(await get(id)).toMatchObject({ total: 800, discountPct: 20 });
+      // Sent again: saved once. With another discount it's another sale.
+      expect(await cashier.quickSale(shopId, fine)).toEqual({ ok: true, id });
+      expect(await cashier.quickSale(shopId, sale(id, 20, 0, 800))).toEqual({
+        ok: false,
+        error: "locked",
+      });
+      // The total the customer was told must include the discount.
+      expect(
+        await cashier.quickSale(shopId, sale(crypto.randomUUID(), 10, 0, 1000)),
+      ).toMatchObject({ error: "priceChanged" });
+    });
+
+    it("the owner's list: who waits, the discount, and what it earns", async () => {
+      const { cashier, repo, shopId, setCost } = setup();
+      const { order, productId } = await pendingOrder();
+      const mine = async () =>
+        (await repo.pendingApprovals(shopId)).find((a) => a.orderId === order);
+      expect(await mine()).toMatchObject({
+        number: expect.stringMatching(/^SO-/),
+        contactName: "Customer",
+        discountPct: 25,
+        subtotal: 2000,
+        total: 1500,
+        cost: null, // a product without a cost price: we can't say
+      });
+      await setCost(productId, 600);
+      expect(await mine()).toMatchObject({ cost: 1200 });
+      expect(await cashier.pendingApprovals(shopId)).toEqual([]);
+      await repo.decideDiscount(shopId, order, true);
+      expect(await mine()).toBeUndefined();
     });
 
     // T-SAL-3: the quick sale.

@@ -2,10 +2,13 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 
 import type {
   InvoicePayment,
+  LineInput,
   NextResult,
+  PendingApproval,
   QuickSaleInput,
   QuickSaleResult,
   QuotationInput,
+  SaleApproval,
   SalesDocument,
   SalesError,
   SalesLine,
@@ -32,6 +35,9 @@ const errors: Record<string, SalesError> = {
   sale_whole_units_only: "wholeUnits",
   sale_total_too_big: "totalTooBig",
   sale_manager_only: "managerOnly",
+  sale_discount_invalid: "invalidDiscount",
+  sale_needs_approval: "needsApproval",
+  sale_owner_only: "ownerOnly",
   sale_customer_required: "customerRequired",
   sale_payment_invalid: "invalidPayment",
   sale_payment_too_big: "paymentTooBig",
@@ -58,8 +64,12 @@ function made(id: unknown, error: PostgrestError | null): NextResult {
   return { ok: false, error: "notEnoughStock", ...short };
 }
 
-const toRows = (lines: QuotationInput["lines"]) =>
-  lines.map(({ productId, qty }) => ({ product_id: productId, qty }));
+const toRows = (lines: LineInput[]) =>
+  lines.map(({ productId, qty, discountPct = 0 }) => ({
+    product_id: productId,
+    qty,
+    discount_pct: discountPct,
+  }));
 
 const linkColumns = "id, type, number, status";
 const summaryColumns = `${linkColumns}, contact_name, total, created_at, created_by_name`;
@@ -72,6 +82,7 @@ type SummaryRow = SalesLink & {
 type DocumentRow = SummaryRow & {
   contact_id: string | null;
   source_id: string | null;
+  discount_pct: number;
   sales_lines: {
     product_id: string;
     name_ar: string | null;
@@ -79,6 +90,7 @@ type DocumentRow = SummaryRow & {
     unit: SalesLine["unit"];
     qty: number;
     unit_price: number;
+    discount_pct: number;
     line_total: number;
   }[];
   payments: (Omit<SalesPayment, "createdAt"> & { created_at: string })[];
@@ -100,13 +112,14 @@ export class SupabaseSalesRepository implements SalesRepository {
 
   async saveQuotation(
     shopId: string,
-    { id, contactId, lines }: QuotationInput,
+    { id, contactId, lines, discountPct = 0 }: QuotationInput,
   ): Promise<SalesResult> {
     const { error } = await this.supabase.rpc("save_quotation", {
       p_shop_id: shopId,
       p_id: id,
       p_contact_id: contactId,
       p_lines: toRows(lines),
+      p_discount_pct: discountPct,
     });
     return error ? refused(error) : { ok: true };
   }
@@ -117,6 +130,83 @@ export class SupabaseSalesRepository implements SalesRepository {
       p_id: quotationId,
     });
     return made(data, error);
+  }
+
+  async decideDiscount(
+    shopId: string,
+    orderId: string,
+    approve: boolean,
+  ): Promise<NextResult> {
+    const { data, error } = await this.supabase.rpc("decide_discount", {
+      p_shop_id: shopId,
+      p_order_id: orderId,
+      p_approve: approve,
+    });
+    return made(data, error);
+  }
+
+  async pendingApprovals(shopId: string): Promise<PendingApproval[]> {
+    const { data, error } = await this.supabase.rpc("pending_approvals", {
+      p_shop_id: shopId,
+    });
+    if (error) throw error;
+    const rows = data as {
+      order_id: string;
+      number: string;
+      contact_name: string | null;
+      seller_name: string | null;
+      created_at: string;
+      discount_pct: number;
+      subtotal: number;
+      total: number;
+      cost: number | null;
+    }[];
+    return rows.map((row) => ({
+      orderId: row.order_id,
+      number: row.number,
+      contactName: row.contact_name,
+      sellerName: row.seller_name,
+      createdAt: row.created_at,
+      discountPct: row.discount_pct,
+      subtotal: row.subtotal,
+      total: row.total,
+      cost: row.cost,
+    }));
+  }
+
+  async countPendingApprovals(shopId: string): Promise<number> {
+    const { count, error } = await this.supabase
+      .from("sales_documents")
+      .select("id", { count: "exact", head: true })
+      .eq("shop_id", shopId)
+      .eq("status", "pending");
+    if (error) throw error;
+    return count ?? 0;
+  }
+
+  private async approval(
+    shopId: string,
+    id: string,
+  ): Promise<SaleApproval | null> {
+    const { data, error } = await this.supabase.rpc("sale_approval", {
+      p_shop_id: shopId,
+      p_document_id: id,
+    });
+    if (error) throw error;
+    const [row] = data as {
+      status: SaleApproval["status"];
+      discount_pct: number;
+      decided_at: string | null;
+      decided_by_name: string | null;
+    }[];
+    return row
+      ? {
+          status: row.status,
+          discountPct: row.discount_pct,
+          decidedAt: row.decided_at,
+          decidedBy: row.decided_by_name,
+        }
+      : null;
   }
 
   async invoice(
@@ -159,6 +249,7 @@ export class SupabaseSalesRepository implements SalesRepository {
       p_contact_id: sale.contactId ?? null,
       p_payments: sale.payments ?? null,
       p_over_limit_ok: sale.overLimitOk ?? false,
+      p_discount_pct: sale.discountPct ?? 0,
     });
     if (error?.message === "sale_price_changed")
       return {
@@ -181,7 +272,7 @@ export class SupabaseSalesRepository implements SalesRepository {
     const { data, error } = await this.supabase
       .from("sales_documents")
       .select(
-        `${summaryColumns}, contact_id, source_id, sales_lines(product_id, name_ar, name_en, unit, qty, unit_price, line_total), payments(id, direction, method, amount, received, created_at)`,
+        `${summaryColumns}, contact_id, source_id, discount_pct, sales_lines(product_id, name_ar, name_en, unit, qty, unit_price, discount_pct, line_total), payments(id, direction, method, amount, received, created_at)`,
       )
       .eq("shop_id", shopId)
       .eq("id", id)
@@ -193,17 +284,22 @@ export class SupabaseSalesRepository implements SalesRepository {
     const row = data as unknown as DocumentRow;
 
     const madeFrom = `source_id.eq.${row.id}`;
-    const related = await this.supabase
-      .from("sales_documents")
-      .select(linkColumns)
-      .eq("shop_id", shopId)
-      .or(row.source_id ? `${madeFrom},id.eq.${row.source_id}` : madeFrom)
-      .order("created_at");
+    const [related, approval] = await Promise.all([
+      this.supabase
+        .from("sales_documents")
+        .select(linkColumns)
+        .eq("shop_id", shopId)
+        .or(row.source_id ? `${madeFrom},id.eq.${row.source_id}` : madeFrom)
+        .order("created_at"),
+      this.approval(shopId, id),
+    ]);
     if (related.error) throw related.error;
 
     return {
       ...toSummary(row),
       contactId: row.contact_id,
+      discountPct: row.discount_pct,
+      approval,
       lines: row.sales_lines.map((line) => ({
         productId: line.product_id,
         nameAr: line.name_ar,
@@ -211,6 +307,7 @@ export class SupabaseSalesRepository implements SalesRepository {
         unit: line.unit,
         qty: line.qty,
         unitPrice: line.unit_price,
+        discountPct: line.discount_pct,
         lineTotal: line.line_total,
       })),
       payments: row.payments.map(({ created_at, ...payment }) => ({

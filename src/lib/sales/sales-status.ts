@@ -2,9 +2,10 @@
 // ADR 0004 "State machine"). Anything not in this map is refused.
 //
 //   quotation  draft ──confirm──▶ converted     (makes an order)
-//   order      confirmed ──invoice──▶ invoiced  (makes an invoice)
+//   order      pending ──the owner approves──▶ confirmed  (discount over 20%)
+//              confirmed ──invoice──▶ invoiced  (makes an invoice)
 //   invoice    posted
-//   cancel     draft, confirmed and posted ──▶ cancelled
+//   cancel     draft, pending, confirmed and posted ──▶ cancelled
 //
 // The database has the same list (private.sales_move_allowed) and refuses
 // the rest, whoever asks. Change both together: a database test compares them.
@@ -12,10 +13,12 @@
 const moves = {
   quotation: {
     draft: ["converted", "cancelled"],
-    converted: [],
+    // The owner said no to its order's discount, or it was taken back.
+    converted: ["draft"],
     cancelled: [],
   },
   order: {
+    pending: ["confirmed", "cancelled"],
     confirmed: ["invoiced", "cancelled"],
     // Its invoice was cancelled: it can be invoiced again.
     invoiced: ["confirmed"],
