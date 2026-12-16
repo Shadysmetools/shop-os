@@ -313,6 +313,140 @@ export function salesContract(name: string, setup: () => SalesContractSetup) {
       expect(await onHand(productId)).toBe(3);
     });
 
+    // T-SAL-3: the quick sale.
+    it("a quick sale is a posted invoice at once, with no customer", async () => {
+      const { repo, shopId, newProduct, onHand, reserved } = setup();
+      const tea = await newProduct({ price: 1050, stock: 10 });
+      const rice = await newProduct({ price: 4000, stock: 5, unit: "kg" });
+      const id = crypto.randomUUID();
+      const sale = {
+        id,
+        lines: [
+          { productId: rice, qty: 1.5 },
+          { productId: tea, qty: 3 },
+        ],
+        total: 6000 + 3150,
+      };
+      expect(await repo.quickSale(shopId, sale)).toEqual({ ok: true, id });
+      const invoice = await get(id);
+      expect(invoice).toMatchObject({
+        type: "invoice",
+        status: "posted",
+        number: expect.stringMatching(/^INV-\d{4,}$/),
+        contactId: null,
+        contactName: null,
+        total: 9150,
+        related: [],
+      });
+      expect(invoice.lines).toMatchObject([
+        { productId: rice, qty: 1.5, unitPrice: 4000, lineTotal: 6000 },
+        { productId: tea, qty: 3, unitPrice: 1050, lineTotal: 3150 },
+      ]);
+      expect(await onHand(tea)).toBe(7);
+      expect(await onHand(rice)).toBe(3.5);
+      expect(await reserved(tea)).toBe(0);
+
+      // No answer came, so it's sent again: still one sale. Also when a price
+      // changed meanwhile: the customer already paid the old one.
+      await setup().setPrice(tea, 2000);
+      expect(await repo.quickSale(shopId, sale)).toEqual({ ok: true, id });
+      expect(await get(id)).toEqual(invoice);
+      expect(await onHand(tea)).toBe(7);
+      // The same id can't become another sale.
+      expect(
+        await repo.quickSale(shopId, {
+          id,
+          lines: [{ productId: tea, qty: 1 }],
+          total: 2000,
+        }),
+      ).toEqual({ ok: false, error: "locked" });
+
+      // Cancelled: the stock is back, and there is no order to open again.
+      expect(await repo.cancel(shopId, id)).toEqual({ ok: true });
+      expect(await onHand(tea)).toBe(10);
+      expect(await reserved(tea)).toBe(0);
+    });
+
+    it("a quick sale can't take what an order holds; all or nothing", async () => {
+      const { repo, shopId, newProduct, onHand } = setup();
+      const plenty = await newProduct({ price: 100, stock: 9 });
+      const productId = await newProduct({ price: 100, stock: 5 });
+      await next("confirm", await quote([{ productId, qty: 4 }]));
+      const id = crypto.randomUUID();
+      const sell = (qty: number) =>
+        repo.quickSale(shopId, {
+          id,
+          lines: [
+            { productId: plenty, qty: 1 },
+            { productId, qty },
+          ],
+          total: 100 + qty * 100,
+        });
+      expect(await sell(2)).toEqual({
+        ok: false,
+        error: "notEnoughStock",
+        productId,
+        available: 1,
+      });
+      expect(await repo.get(shopId, id)).toBeNull();
+      expect(await onHand(plenty)).toBe(9);
+      // Nothing was saved, so the same id still works.
+      expect(await sell(1)).toEqual({ ok: true, id });
+      expect(await onHand(productId)).toBe(4);
+    });
+
+    it("a price changed since it was scanned: no sale, and the new prices", async () => {
+      const { repo, shopId, newProduct, setPrice, onHand } = setup();
+      const tea = await newProduct({ price: 1000, stock: 5 });
+      const rice = await newProduct({ price: 300, stock: 5 });
+      await setPrice(tea, 1200);
+      const id = crypto.randomUUID();
+      const sell = (total: number) =>
+        repo.quickSale(shopId, {
+          id,
+          lines: [
+            { productId: tea, qty: 2 },
+            { productId: rice, qty: 1 },
+          ],
+          total,
+        });
+      expect(await sell(2300)).toEqual({
+        ok: false,
+        error: "priceChanged",
+        prices: [
+          { productId: tea, unitPrice: 1200 },
+          { productId: rice, unitPrice: 300 },
+        ],
+      });
+      expect(await onHand(tea)).toBe(5);
+      expect(await sell(2700)).toEqual({ ok: true, id });
+    });
+
+    it("a quick sale refuses lines that make no sense", async () => {
+      const { repo, shopId, newProduct, other } = setup();
+      const tea = await newProduct({ price: 100, stock: 5 });
+      const sell = (lines: { productId: string; qty: number }[], total = 100) =>
+        repo.quickSale(shopId, { id: crypto.randomUUID(), lines, total });
+      const refused = (error: string) => ({ ok: false, error });
+      const line = { productId: tea, qty: 1 };
+      expect(await sell([])).toEqual(refused("invalidLines"));
+      expect(await sell([line, line])).toEqual(refused("invalidLines"));
+      for (const qty of [0, -1, 0.0001, 1_000_000_000])
+        expect(await sell([{ productId: tea, qty }])).toEqual(
+          refused("invalidLines"),
+        );
+      expect(await sell([{ productId: tea, qty: 1.5 }])).toEqual(
+        refused("wholeUnits"),
+      );
+      expect(await sell([{ productId: other.productId, qty: 1 }])).toEqual(
+        refused("productNotFound"),
+      );
+      const gold = await newProduct({ price: 100_000_000_000, stock: 20 });
+      expect(await sell([{ productId: gold, qty: 11 }])).toEqual(
+        refused("totalTooBig"),
+      );
+    });
+
     it("cancels a draft quotation and a confirmed order", async () => {
       const { repo, shopId, newProduct } = setup();
       const productId = await newProduct({ price: 100, stock: 5 });
