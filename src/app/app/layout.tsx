@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { getMyMembership, getMyMemberships, requireUser } from "@/lib/auth";
 import { logOutAction } from "@/lib/auth-actions";
 import { can } from "@/lib/permissions";
+import { pendingApprovalsCount } from "@/lib/sales/pending-count";
 import { SupabaseStockAlertRepository } from "@/lib/stock/supabase-stock-alert-repository";
 import { signedLogoUrl } from "@/lib/shop/logo-url";
 import { createClient } from "@/lib/supabase/server";
@@ -27,10 +28,12 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
   const membership = await getMyMembership();
   const shop = membership?.shop;
   const t = await getTranslations("App");
-  const lowStockCount =
+  const [lowStockCount, approvalsCount] = await Promise.all([
     shop && can(membership.role, "products.manage")
-      ? await countLowStock(shop.id)
-      : 0;
+      ? countLowStock(shop.id)
+      : 0,
+    pendingApprovalsCount(),
+  ]);
 
   return (
     <>
@@ -89,8 +92,16 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
           instead of empty pages (NoOpenShop). */}
       {membership && (
         <>
-          <AppNav role={membership.role} lowStockCount={lowStockCount} />
-          <TabBar role={membership.role} lowStockCount={lowStockCount} />
+          <AppNav
+            role={membership.role}
+            lowStockCount={lowStockCount}
+            approvalsCount={approvalsCount}
+          />
+          <TabBar
+            role={membership.role}
+            lowStockCount={lowStockCount}
+            approvalsCount={approvalsCount}
+          />
         </>
       )}
       {/* On a phone, room at the bottom so the tab bar never covers the

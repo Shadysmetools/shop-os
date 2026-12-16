@@ -238,6 +238,7 @@ test("desktop keeps the top menu and the header buttons; no tab bar", async ({
     "Products",
     "Low stock",
     "Sales",
+    "Approvals",
     "Contacts",
     "Staff",
     "Settings",

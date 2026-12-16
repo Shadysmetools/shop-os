@@ -37,6 +37,7 @@ export default async function EditQuotationPage({
       <QuotationForm
         quotation={quotation}
         shopId={membership.shop.id}
+        role={membership.role}
         currency={membership.shop.currency}
         locale={(await getLocale()) === "en" ? "en" : "ar"}
       />

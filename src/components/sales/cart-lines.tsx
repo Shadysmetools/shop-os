@@ -3,11 +3,13 @@
 import { useTranslations } from "next-intl";
 
 import { useHydrated } from "@/components/auth/use-hydrated";
+import { DiscountBox } from "@/components/sales/discount-box";
+import { LineDiscount } from "@/components/sales/sale-discount";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { lineTotal } from "@/lib/pricing";
 import { lineProblem, type CartChange, type CartLine } from "@/lib/sales/cart";
-import { readQty } from "@/lib/sales/quotation-form";
+import { readDiscount, readQty } from "@/lib/sales/quotation-form";
 
 // The lines of the quick sale's cart (T-SAL-3): name, − quantity +, total.
 // Every button is at least 44px, for a finger on a tablet.
@@ -31,7 +33,10 @@ export function CartLines({
       {lines.map((line) => {
         const { productId, name, unit, unitPrice, available } = line;
         const read = readQty(line.qty, unit);
+        const discount = readDiscount(line.discount ?? "");
+        const pct = discount.ok ? discount.pct : 0;
         const problem = lineProblem(line);
+        const wrongQty = problem && problem !== "invalidDiscount";
         const errorId = `qty-${productId}-error`;
         const set = (qty: string) => onChange({ type: "qty", productId, qty });
         return (
@@ -46,6 +51,7 @@ export function CartLines({
                     price: money(unitPrice),
                     unit: t(`units.${unit}`),
                   })}
+                  <LineDiscount pct={pct} />
                 </p>
               </div>
               <Button
@@ -73,8 +79,8 @@ export function CartLines({
                 <Input
                   id={`qty-${productId}`}
                   aria-label={t("form.qtyOf", { name })}
-                  aria-invalid={problem ? true : undefined}
-                  aria-describedby={problem ? errorId : undefined}
+                  aria-invalid={wrongQty ? true : undefined}
+                  aria-describedby={wrongQty ? errorId : undefined}
                   dir="ltr"
                   inputMode="decimal"
                   autoComplete="off"
@@ -100,9 +106,20 @@ export function CartLines({
                 </Button>
               </div>
               <bdi className="font-semibold tabular-nums">
-                {read.ok ? money(lineTotal(read.qty, unitPrice)) : "-"}
+                {read.ok ? money(lineTotal(read.qty, unitPrice, pct)) : "-"}
               </bdi>
             </div>
+            <DiscountBox
+              id={`discount-${productId}`}
+              text={t("discount.add")}
+              label={t("discount.of", { name })}
+              value={line.discount ?? ""}
+              errorId={problem === "invalidDiscount" ? errorId : undefined}
+              onChange={(discount) =>
+                onChange({ type: "discount", productId, discount })
+              }
+              onDone={onDone}
+            />
             {problem && (
               <p id={errorId} className="text-sm text-destructive">
                 {t(`errors.${problem}`, {

@@ -93,7 +93,9 @@
       "lowStockCount": "Low stock: {count, plural, one {# product} other {# products}}",
       "contacts": "Contacts",
       "sales": "Sales",
-      "quickSale": "Quick sale"
+      "quickSale": "Quick sale",
+      "approvals": "Approvals",
+      "approvalsCount": "Approvals: {count} waiting"
     },
     "notAllowed": {
       "title": "Not allowed",
@@ -684,18 +686,23 @@
       "cancel": {
         "quotation": "Cancel quotation",
         "order": "Cancel order",
-        "invoice": "Cancel invoice"
+        "invoice": "Cancel invoice",
+        "waiting": "Take the request back"
       },
       "cancelTitle": {
         "quotation": "Cancel this quotation?",
         "order": "Cancel this order? Its products are free to sell again.",
         "invoice": "Cancel this invoice? Its products go back to your stock, and you can make a new invoice from the order.",
-        "quickSale": "Cancel this sale? Its products go back to your stock."
+        "quickSale": "Cancel this sale? Its products go back to your stock.",
+        "waiting": "Take this request back? The quotation is open to change again."
       },
       "cancelYes": "Yes, cancel it",
       "keep": "No, keep it",
       "anyway": "Create it anyway",
-      "giveBack": "Give the customer {amount} back."
+      "giveBack": "Give the customer {amount} back.",
+      "ask": "Ask the owner",
+      "askHint": "The discount is over 20%, so the owner must approve it before there's an invoice.",
+      "takeBackYes": "Yes, take it back"
     },
     "errors": {
       "contactRequired": "Choose a customer",
@@ -703,7 +710,7 @@
       "tooManyLines": "200 products at most in one sale",
       "qtyInvalid": "Enter a quantity more than 0, like 3 or 2.5",
       "wholeUnits": "This product is sold in whole units. Use a whole number.",
-      "fixLines": "Fix the quantities marked in red",
+      "fixLines": "Fix what is marked in red",
       "invalidLines": "Something is wrong with the products. Check the quantities.",
       "totalTooBig": "This total is too big. Check the quantities.",
       "contactNotFound": "This customer isn't active in your shop any more. Choose another one.",
@@ -733,7 +740,8 @@
       "paymentLocked": "This invoice can't take a payment any more. Reload the page.",
       "invalidDiscount": "Enter a discount from 0 to 100, with at most 2 decimals",
       "needsApproval": "A discount over 20% needs the owner's approval.",
-      "ownerOnly": "Only the owner can approve or reject a discount."
+      "ownerOnly": "Only the owner can approve or reject a discount.",
+      "notEnoughNow": "There isn't enough stock for this order any more. Open it to see the products."
     },
     "units": {
       "piece": "piece",
@@ -791,6 +799,33 @@
         "partly": "Partly paid",
         "unpaid": "Not paid"
       }
+    },
+    "discount": {
+      "add": "Discount",
+      "percent": "Discount %",
+      "of": "Discount on {name}",
+      "whole": "Discount on the whole sale",
+      "wholePercent": "Discount on the whole sale, %",
+      "before": "Before the discount",
+      "off": "Discount on the whole sale ({percent})"
+    },
+    "approval": {
+      "title": "Approvals",
+      "about": "Discounts over 20% that wait for you.",
+      "empty": "Nothing is waiting for you.",
+      "discount": "Biggest discount",
+      "margin": "Margin, before and after",
+      "noCost": "A product has no cost price",
+      "loss": "You lose {amount} on this sale.",
+      "approve": "Approve",
+      "reject": "Reject",
+      "ask": "Ask the owner",
+      "send": "Send to the owner",
+      "owner": "The owner",
+      "pending": "The {percent} discount is waiting for the owner. Until then there's no invoice, and the products aren't kept for the customer.",
+      "approved": "{name} approved the {percent} discount, {date}.",
+      "rejected": "{name} said no to the {percent} discount, {date}.",
+      "tryAgain": "{name} said no to the {percent} discount. Change it, then confirm again."
     }
   }
 }

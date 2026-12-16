@@ -98,3 +98,23 @@ it("what is wrong with a typed quantity", () => {
   expect(problem("1.5")).toBe("wholeUnits");
   expect(problem("")).toBe("qtyInvalid");
 });
+
+describe("a discount on a line (T-SAL-5)", () => {
+  const discounted = (discount: string) =>
+    cartReducer(add(emptyCart, "tea", 9), {
+      type: "discount",
+      productId: "tea",
+      discount,
+    });
+
+  it("stays when the product is scanned again", () => {
+    const [line] = add(discounted("10"), "tea", 9).lines;
+    expect(line).toMatchObject({ qty: "2", discount: "10" });
+  });
+
+  it("is checked like the quantity", () => {
+    expect(lineProblem(discounted("٢٥").lines[0])).toBeNull();
+    expect(lineProblem(discounted("").lines[0])).toBeNull();
+    expect(lineProblem(discounted("101").lines[0])).toBe("invalidDiscount");
+  });
+});

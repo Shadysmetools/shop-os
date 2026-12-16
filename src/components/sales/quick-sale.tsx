@@ -27,27 +27,33 @@ import {
   readPay,
   type Pay,
 } from "@/components/sales/payment-fields";
+import { DiscountBox } from "@/components/sales/discount-box";
+import { SaleDiscount } from "@/components/sales/sale-discount";
 import { isUnsure, type Unsure } from "@/components/sales/unsure";
 import { SearchPicker } from "@/components/sales/search-picker";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format-money";
 import { formatQty } from "@/lib/format-stock";
-import { documentTotal, moneyDecimals } from "@/lib/pricing";
+import type { Role } from "@/lib/permissions";
+import { biggestDiscount, documentTotal, moneyDecimals } from "@/lib/pricing";
 import {
+  askOwnerAction,
   findProductsAction,
   quickSaleAction,
   type QuickSaleState,
 } from "@/lib/sales-actions";
 import { cartReducer, emptyCart, lineProblem } from "@/lib/sales/cart";
+import { discountPolicy } from "@/lib/sales/discount-policy";
 import {
   paymentStrategies,
   planPayment,
   type PayMethod,
 } from "@/lib/sales/payment-methods";
 import { productName } from "@/lib/sales/product-name";
-import { readQty } from "@/lib/sales/quotation-form";
+import { readDiscount, readQty } from "@/lib/sales/quotation-form";
 
 const sell = orNoAnswer(quickSaleAction, { formError: "noAnswer" });
+const askOwner = orNoAnswer(askOwnerAction, { formError: "noAnswer" });
 const findForSale = (text: string) => findProductsAction(text, true);
 
 type State = Unsure<QuickSaleState>;
@@ -57,6 +63,7 @@ const isPayProblem = (error = "") =>
   [
     "overLimit",
     "customerRequired",
+    "contactRequired",
     "contactNotFound",
     "invalidPayment",
     "paymentTooBig",
@@ -76,14 +83,17 @@ function focusFirstProblem(root: HTMLElement | null) {
 // browser sends products, quantities and the total the customer was told; the
 // prices come from the database. From the keyboard: F2 goes to the scan box,
 // F9 to the payment, Enter takes cash. Other ways to pay (T-SAL-4) are the
-// strategies in payment-methods.ts.
+// strategies in payment-methods.ts. A discount over 20% (T-SAL-5) that isn't
+// the owner's can't be paid here: it goes to the owner as an order.
 export function QuickSale({
   shopId,
+  role,
   currency,
   locale,
   canGoOverLimit,
 }: {
   shopId: string;
+  role: Role; // shows Pay or Ask the owner; the database checks the role
   currency: string;
   locale: "ar" | "en";
   canGoOverLimit: boolean; // shows the button; the database checks the role
@@ -97,12 +107,14 @@ export function QuickSale({
   const [paying, setPaying] = useState(false); // the payment is open
   const [pay, setPay] = useState<Pay>(payCash);
   const [customer, setCustomer] = useState<Customer | null>(null);
+  const [saleDiscount, setSaleDiscount] = useState(""); // in %, as typed
   const payButton = useRef<HTMLButtonElement>(null);
   // What this page says itself; null: show the server's last answer.
   const [clientError, setClientError] = useState<string | null>(null);
   const [state, action, pending] = useActionState<State, FormData>(
     async (prev, data) => {
-      const answer: State = await sell(prev, data);
+      const send = data.has("ask") ? askOwner : sell;
+      const answer: State = await send(prev, data);
       answer.unsure = isUnsure(prev, answer);
       if (answer.prices) change({ type: "prices", prices: answer.prices });
       if (answer.productId)
@@ -119,6 +131,7 @@ export function QuickSale({
   const canSend = useSendOnce(state);
   // The invoice's id, made once: trying again can't sell twice.
   const id = useRef<string>(undefined);
+  const quotationId = useRef<string>(undefined); // the same, for the owner
 
   const root = useRef<HTMLDivElement>(null);
   const focusScan = () => focusScanBox(root.current);
@@ -132,16 +145,26 @@ export function QuickSale({
   const unsure = paying && !pending && state.unsure === true;
   const frozen = pending || unsure;
   const money = (amount: number) => formatMoney(amount, currency, locale);
-  const total = documentTotal(
-    cart.lines.flatMap(({ qty, unit, unitPrice }) => {
+  const lines = cart.lines.flatMap(
+    ({ productId, qty, unit, unitPrice, discount = "" }) => {
       const read = readQty(qty, unit);
-      return read.ok ? [{ qty: read.qty, unitPrice }] : [];
-    }),
+      const off = readDiscount(discount);
+      const discountPct = off.ok ? off.pct : 0;
+      return read.ok
+        ? [{ productId, qty: read.qty, unitPrice, discountPct }]
+        : [];
+    },
   );
+  const saleRead = readDiscount(saleDiscount);
+  const salePct = saleRead.ok ? saleRead.pct : 0;
+  const total = documentTotal(lines, salePct);
+  const asks =
+    discountPolicy.check(biggestDiscount(lines, salePct), role) ===
+    "needs_approval";
   const problem =
     cart.lines.length === 0
       ? "linesRequired"
-      : cart.lines.some(lineProblem)
+      : cart.lines.some(lineProblem) || !saleRead.ok
         ? "fixLines"
         : null;
 
@@ -180,27 +203,40 @@ export function QuickSale({
   function finish(overLimitOk = false) {
     // A scan is still on its way: it belongs to this sale.
     if (scanning > 0 || problem) return;
-    if (!plan) return setClientError("amountInvalid");
-    if (!plan.ok) {
-      // To the search box: that is where it's said, for a screen reader too.
-      if (plan.error === "customerRequired")
-        root.current?.querySelector<HTMLElement>("#customerSearch")?.focus();
-      return setClientError(plan.error);
+    // To the search box: that is where it's said, for a screen reader too.
+    const focusCustomer = () =>
+      root.current?.querySelector<HTMLElement>("#customerSearch")?.focus();
+    if (asks) {
+      if (!customer) {
+        focusCustomer();
+        return setClientError("contactRequired");
+      }
+    } else {
+      if (!plan) return setClientError("amountInvalid");
+      if (!plan.ok) {
+        if (plan.error === "customerRequired") focusCustomer();
+        return setClientError(plan.error);
+      }
     }
     if (!canSend()) return;
+    const newId = asks ? quotationId : id;
+    const paid = !asks && plan?.ok ? plan : null;
     const data = new FormData();
     data.set("shopId", shopId);
+    if (asks) data.set("ask", "yes");
     data.set(
       "sale",
       JSON.stringify({
-        id: (id.current ??= crypto.randomUUID()),
-        lines: cart.lines.map(({ productId, qty, unit }) => {
-          const read = readQty(qty, unit);
-          return { productId, qty: read.ok ? read.qty : 0 };
-        }),
+        id: (newId.current ??= crypto.randomUUID()),
+        lines: lines.map(({ productId, qty, discountPct }) => ({
+          productId,
+          qty,
+          discountPct,
+        })),
+        discountPct: salePct,
         total,
-        payments: plan.payments,
-        contactId: plan.onAccount > 0 ? customer?.id : null,
+        payments: paid?.payments,
+        contactId: asks || (paid && paid.onAccount > 0) ? customer?.id : null,
         overLimitOk,
       }),
     );
@@ -252,7 +288,11 @@ export function QuickSale({
   const shortName =
     cart.lines.find((l) => l.productId === state.productId)?.name ?? "";
   // Said under the search box already.
-  const noCustomer = error === "customerRequired" && needsCustomer && !customer;
+  const noCustomer =
+    !customer &&
+    (asks
+      ? error === "contactRequired"
+      : error === "customerRequired" && needsCustomer);
   const errorText =
     !error || noCustomer
       ? null
@@ -358,12 +398,44 @@ export function QuickSale({
             money={money}
             onChange={(next) => {
               setClientError("");
+              setPaying(false); // the total changes
               change(next);
-              if (next.type === "remove") focusScan(); // its button is gone
+              if (next.type !== "remove") return;
+              focusScan(); // its button is gone
+              // Empty: the next customer doesn't get this one's discount.
+              if (cart.lines.length === 1) setSaleDiscount("");
             }}
             onDone={focusScan}
           />
         </fieldset>
+        {cart.lines.length > 0 && (
+          <fieldset
+            disabled={frozen}
+            className="flex min-w-0 flex-col gap-2 border-t pt-4"
+          >
+            <DiscountBox
+              id="saleDiscount"
+              text={t("discount.whole")}
+              value={saleDiscount}
+              errorId={saleRead.ok ? undefined : "saleDiscount-error"}
+              onChange={(text) => {
+                setClientError("");
+                setPaying(false); // the total changes
+                setSaleDiscount(text);
+              }}
+              onDone={focusScan}
+            />
+            {!saleRead.ok && (
+              <p id="saleDiscount-error" className="text-sm text-destructive">
+                {t(`errors.${saleRead.error}`)}
+              </p>
+            )}
+            <SaleDiscount lines={lines} discountPct={salePct} money={money} />
+          </fieldset>
+        )}
+        <p aria-live="polite" className="text-sm font-medium empty:hidden">
+          {asks && t("errors.needsApproval")}
+        </p>
         <p
           role="status"
           className="flex flex-wrap items-baseline justify-between gap-x-3 border-t pt-4 font-bold"
@@ -371,7 +443,24 @@ export function QuickSale({
           <span className="text-lg">{t("form.total")}</span>
           <bdi className="text-4xl tabular-nums">{money(total)}</bdi>
         </p>
-        {paying && (
+        {paying && asks && (
+          <fieldset disabled={frozen} className="min-w-0">
+            <CustomerPicker
+              customer={customer}
+              error={
+                error === "contactRequired"
+                  ? t("errors.contactRequired")
+                  : undefined
+              }
+              onPick={(picked) => {
+                setCustomer(picked);
+                setClientError("");
+                if (picked) payButton.current?.focus();
+              }}
+            />
+          </fieldset>
+        )}
+        {paying && !asks && (
           <fieldset disabled={frozen} className="min-w-0">
             <PaymentFields
               methods={Object.keys(paymentStrategies) as PayMethod[]}
@@ -423,7 +512,11 @@ export function QuickSale({
           {paying ? (
             <div
               role="group"
-              aria-label={t("quick.payTitle", { total: money(total) })}
+              aria-label={
+                asks
+                  ? t("approval.ask")
+                  : t("quick.payTitle", { total: money(total) })
+              }
               className="flex flex-1 flex-wrap gap-2"
             >
               {/* Not disabled while saving: it would lose the focus. One tap
@@ -441,7 +534,7 @@ export function QuickSale({
                     ? t("form.searching")
                     : unsure
                       ? t("quick.again")
-                      : t("pay.finish")}
+                      : t(asks ? "approval.send" : "pay.finish")}
               </Button>
               {!frozen && (
                 <Button variant="outline" className="h-14" onClick={backToCart}>
@@ -456,7 +549,7 @@ export function QuickSale({
               disabled={!ready}
               onClick={openPayment}
             >
-              {t("quick.pay")}
+              {t(asks ? "approval.ask" : "quick.pay")}
             </Button>
           )}
         </SaveBar>

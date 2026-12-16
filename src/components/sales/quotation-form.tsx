@@ -8,6 +8,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type KeyboardEvent,
   type SubmitEvent,
 } from "react";
 
@@ -22,10 +23,12 @@ import {
   type Customer,
 } from "@/components/sales/customer-picker";
 import { NotAdded } from "@/components/sales/not-added";
+import { LineDiscount, SaleDiscount } from "@/components/sales/sale-discount";
 import { SearchPicker } from "@/components/sales/search-picker";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format-money";
-import { documentTotal, lineTotal } from "@/lib/pricing";
+import type { Role } from "@/lib/permissions";
+import { biggestDiscount, documentTotal, lineTotal } from "@/lib/pricing";
 import type { Unit } from "@/lib/products/product-repository";
 import {
   findProductsAction,
@@ -34,8 +37,13 @@ import {
   type QuotationFormState,
 } from "@/lib/sales-actions";
 import { addOne } from "@/lib/sales/cart";
+import { discountPolicy } from "@/lib/sales/discount-policy";
 import { productName } from "@/lib/sales/product-name";
-import { readQty, readQuotation } from "@/lib/sales/quotation-form";
+import {
+  readDiscount,
+  readQty,
+  readQuotation,
+} from "@/lib/sales/quotation-form";
 import type { SalesDocument } from "@/lib/sales/sales-repository";
 
 type Line = {
@@ -44,6 +52,7 @@ type Line = {
   unit: Unit;
   unitPrice: number;
   qty: string; // as typed
+  discount: string; // in %, as typed (T-SAL-5)
 };
 
 // After a lost answer, saving again is safe: same id, so one quotation.
@@ -56,11 +65,13 @@ const save = orNoAnswer(saveQuotationAction, { formError: "noAnswer" });
 export function QuotationForm({
   quotation,
   shopId,
+  role,
   currency,
   locale,
 }: {
   quotation?: SalesDocument; // the draft being edited
   shopId: string;
+  role: Role; // to say beforehand that the owner must approve a discount
   currency: string;
   locale: "ar" | "en";
 }) {
@@ -92,7 +103,11 @@ export function QuotationForm({
         unit: line.unit,
         unitPrice: line.unitPrice,
         qty: String(line.qty),
+        discount: line.discountPct ? String(line.discountPct) : "",
       })) ?? [],
+  );
+  const [saleDiscount, setSaleDiscount] = useState(
+    quotation?.discountPct ? String(quotation.discountPct) : "",
   );
   const [added, setAdded] = useState(""); // for screen readers
   const [tried, setTried] = useState(false); // show what's missing
@@ -100,12 +115,20 @@ export function QuotationForm({
 
   const money = (amount: number) => formatMoney(amount, currency, locale);
   const read = lines.map((line) => readQty(line.qty, line.unit));
-  const total = documentTotal(
-    lines.flatMap(({ unitPrice }, i) => {
-      const result = read[i];
-      return result.ok ? [{ qty: result.qty, unitPrice }] : [];
-    }),
-  );
+  const lineDiscounts = lines.map((line) => readDiscount(line.discount));
+  const pctOf = (result: ReturnType<typeof readDiscount>) =>
+    result.ok ? result.pct : 0;
+  const priced = lines.flatMap(({ unitPrice }, i) => {
+    const result = read[i];
+    const discountPct = pctOf(lineDiscounts[i]);
+    return result.ok ? [{ qty: result.qty, unitPrice, discountPct }] : [];
+  });
+  const saleRead = readDiscount(saleDiscount);
+  const salePct = pctOf(saleRead);
+  const total = documentTotal(priced, salePct);
+  const asks =
+    discountPolicy.check(biggestDiscount(priced, salePct), role) ===
+    "needs_approval";
 
   // After a refused save, go to the first thing to fix.
   const form = useRef<HTMLFormElement>(null);
@@ -132,8 +155,22 @@ export function QuotationForm({
       unit: product.unit,
       unitPrice: quoted?.unitPrice ?? product.salePrice,
     };
-    setLines((now) => addOne(now, line).lines);
+    setLines((now) => {
+      const there = now.find((l) => l.productId === product.id);
+      return addOne(now, { ...line, discount: there?.discount ?? "" }).lines;
+    });
   }
+
+  function editLine(productId: string, changes: Partial<Line>) {
+    setLines((now) =>
+      now.map((l) => (l.productId === productId ? { ...l, ...changes } : l)),
+    );
+    if (clientError === "fixLines") setClientError(null);
+  }
+  // A barcode scanned into a box must not save.
+  const noEnter = (event: KeyboardEvent) => {
+    if (event.key === "Enter") event.preventDefault();
+  };
 
   function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -145,14 +182,17 @@ export function QuotationForm({
     const sent = [];
     for (const [i, { productId }] of lines.entries()) {
       const result = read[i];
-      if (!result.ok) return refuse("fixLines");
-      sent.push({ productId, qty: result.qty });
+      const discount = lineDiscounts[i];
+      if (!result.ok || !discount.ok) return refuse("fixLines");
+      sent.push({ productId, qty: result.qty, discountPct: discount.pct });
     }
+    if (!saleRead.ok) return refuse("fixLines");
     const data = new FormData();
     data.set("shopId", shopId);
     data.set("id", quotation?.id ?? (newId.current ??= crypto.randomUUID()));
     data.set("contactId", customer?.id ?? "");
     data.set("lines", JSON.stringify(sent));
+    data.set("discountPct", String(salePct));
     const checked = readQuotation(data);
     if (!checked.ok) return refuse(checked.error);
     if (!canSend()) return;
@@ -237,6 +277,7 @@ export function QuotationForm({
           <ul aria-label={t("form.lines")} className="flex flex-col gap-3">
             {lines.map((line, i) => {
               const result = read[i];
+              const discount = lineDiscounts[i];
               return (
                 <li
                   key={line.productId}
@@ -252,6 +293,7 @@ export function QuotationForm({
                           price: money(line.unitPrice),
                           unit: t(`units.${line.unit}`),
                         })}
+                        <LineDiscount pct={pctOf(discount)} />
                       </p>
                     </div>
                     <Button
@@ -271,8 +313,8 @@ export function QuotationForm({
                       {t("form.remove")}
                     </Button>
                   </div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="w-36">
+                  <div className="flex flex-wrap items-start gap-3">
+                    <div className="w-28 sm:w-36">
                       <FormField
                         name={`qty-${line.productId}`}
                         label={t("form.qty")}
@@ -283,21 +325,10 @@ export function QuotationForm({
                         maxLength={20}
                         value={line.qty}
                         readOnly={!ready}
-                        onChange={(event) => {
-                          const qty = event.target.value;
-                          setLines((now) =>
-                            now.map((l) =>
-                              l.productId === line.productId
-                                ? { ...l, qty }
-                                : l,
-                            ),
-                          );
-                          if (clientError === "fixLines") setClientError(null);
-                        }}
-                        // A barcode scanned into this box must not save.
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") event.preventDefault();
-                        }}
+                        onChange={(event) =>
+                          editLine(line.productId, { qty: event.target.value })
+                        }
+                        onKeyDown={noEnter}
                         error={
                           result.ok || (line.qty === "" && !tried)
                             ? undefined
@@ -305,10 +336,40 @@ export function QuotationForm({
                         }
                       />
                     </div>
-                    <p className="pt-8 font-semibold tabular-nums">
+                    <div className="w-28 sm:w-36">
+                      <FormField
+                        name={`discount-${line.productId}`}
+                        label={t("discount.percent")}
+                        aria-label={t("discount.of", { name: line.name })}
+                        dir="ltr"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        maxLength={20}
+                        value={line.discount}
+                        readOnly={!ready}
+                        onChange={(event) =>
+                          editLine(line.productId, {
+                            discount: event.target.value,
+                          })
+                        }
+                        onKeyDown={noEnter}
+                        error={
+                          discount.ok
+                            ? undefined
+                            : t(`errors.${discount.error}`)
+                        }
+                      />
+                    </div>
+                    <p className="ms-auto self-end pb-2.5 font-semibold tabular-nums">
                       <bdi>
                         {result.ok
-                          ? money(lineTotal(result.qty, line.unitPrice))
+                          ? money(
+                              lineTotal(
+                                result.qty,
+                                line.unitPrice,
+                                pctOf(discount),
+                              ),
+                            )
                           : "-"}
                       </bdi>
                     </p>
@@ -318,6 +379,29 @@ export function QuotationForm({
             })}
           </ul>
         )}
+        {lines.length > 0 && (
+          <FormField
+            name="saleDiscount"
+            label={t("discount.wholePercent")}
+            dir="ltr"
+            inputMode="decimal"
+            autoComplete="off"
+            maxLength={20}
+            className="w-28 sm:w-36"
+            value={saleDiscount}
+            readOnly={!ready}
+            onChange={(event) => {
+              setSaleDiscount(event.target.value);
+              if (clientError === "fixLines") setClientError(null);
+            }}
+            onKeyDown={noEnter}
+            error={saleRead.ok ? undefined : t(`errors.${saleRead.error}`)}
+          />
+        )}
+        <p aria-live="polite" className="text-sm font-medium empty:hidden">
+          {asks && t("errors.needsApproval")}
+        </p>
+        <SaleDiscount lines={priced} discountPct={salePct} money={money} />
         <p className="flex items-baseline justify-between gap-3 text-lg font-bold">
           <span>{t("form.total")}</span>
           <bdi className="tabular-nums">{money(total)}</bdi>

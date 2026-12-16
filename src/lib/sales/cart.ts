@@ -1,6 +1,6 @@
 import type { Unit } from "@/lib/products/product-repository";
 
-import { readQty } from "./quotation-form";
+import { readDiscount, readQty } from "./quotation-form";
 
 // T-SAL-3: the cart of the quick sale, as plain functions. It lives in the
 // browser until Pay. The database checks the prices and the stock again; here
@@ -40,6 +40,7 @@ export type CartLine = Line & {
   name: string;
   unitPrice: number; // piastres
   available: number; // when it was last scanned
+  discount?: string; // in %, as typed (T-SAL-5)
 };
 export type Cart = {
   lines: CartLine[];
@@ -52,6 +53,7 @@ export const emptyCart: Cart = { lines: [], short: [] };
 export type CartChange =
   | { type: "add"; product: Omit<CartLine, "qty"> }
   | { type: "qty"; productId: string; qty: string }
+  | { type: "discount"; productId: string; discount: string }
   | { type: "remove"; productId: string }
   | { type: "seen" }
   // What the server answered.
@@ -76,6 +78,8 @@ export function cartReducer(cart: Cart, change: CartChange): Cart {
     }
     case "qty":
       return edit(change.productId, { qty: change.qty });
+    case "discount":
+      return edit(change.productId, { discount: change.discount });
     case "available":
       return edit(change.productId, { available: change.available });
     case "remove":
@@ -98,9 +102,11 @@ export function cartReducer(cart: Cart, change: CartChange): Cart {
   }
 }
 
-/** What is wrong with this line's quantity: a key under Sales.errors. */
+/** What is wrong with this line: a key under Sales.errors. */
 export function lineProblem(line: CartLine): string | null {
   const read = readQty(line.qty, line.unit);
   if (!read.ok) return read.error;
-  return read.qty > line.available ? "notEnoughStock" : null;
+  if (read.qty > line.available) return "notEnoughStock";
+  const discount = readDiscount(line.discount ?? "");
+  return discount.ok ? null : discount.error;
 }

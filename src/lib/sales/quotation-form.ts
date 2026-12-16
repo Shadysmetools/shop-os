@@ -35,15 +35,37 @@ export function readQty(
   return { ok: true, qty };
 }
 
+/** T-SAL-5: a discount in % as typed: "25", "12.5", "٢٥٪". Empty is none. */
+export function readDiscount(
+  text: string,
+): { ok: true; pct: number } | { ok: false; error: string } {
+  const pct = parseQuantity(text.trim().replace(/(?<=\S)\s*[%٪]$/, ""));
+  if (pct === null || pct > 100 || Number(pct.toFixed(2)) !== pct)
+    return { ok: false, error: "invalidDiscount" };
+  return { ok: true, pct };
+}
+
+// The database checks the 2 decimals, and who may give it.
+const discountSchema = z
+  .number({ error: "invalidDiscount" })
+  .min(0, { error: "invalidDiscount" })
+  .max(100, { error: "invalidDiscount" })
+  .optional();
 const linesSchema = z
-  .array(z.object({ productId: z.uuid(), qty: z.number() }), {
-    error: "invalidLines",
-  })
+  .array(
+    z.object({
+      productId: z.uuid(),
+      qty: z.number(),
+      discountPct: discountSchema,
+    }),
+    { error: "invalidLines" },
+  )
   .min(1, { error: "linesRequired" })
   .max(MAX_SALES_LINES, { error: "tooManyLines" });
 const quotationSchema = z.object({
   contactId: z.uuid({ error: "contactRequired" }),
   lines: linesSchema,
+  discountPct: discountSchema,
   id: z.uuid({ error: "notFound" }),
 });
 // T-SAL-4. Cash may be more than it pays (change); the database checks it.
@@ -59,6 +81,7 @@ const paymentSchema = z.object({
 const quickSaleSchema = z.object({
   id: z.uuid({ error: "notFound" }),
   lines: linesSchema,
+  discountPct: discountSchema,
   total: z.int().min(0),
   contactId: z.uuid({ error: "contactNotFound" }).nullish(),
   payments: z
@@ -78,6 +101,7 @@ const formErrors = [
   "notFound",
   "contactNotFound",
   "invalidPayment",
+  "invalidDiscount",
 ];
 
 type Read<T> = { ok: true; input: T } | { ok: false; error: string };
@@ -130,5 +154,8 @@ export function readQuotation(formData: FormData): Read<QuotationInput> {
     id: formData.get("id"),
     contactId: formData.get("contactId"),
     lines,
+    discountPct: formData.has("discountPct")
+      ? Number(formData.get("discountPct"))
+      : undefined,
   });
 }

@@ -4,7 +4,6 @@ import { useTranslations } from "next-intl";
 import {
   startTransition,
   useActionState,
-  useEffect,
   useRef,
   useState,
   type ReactNode,
@@ -13,6 +12,7 @@ import {
 import { orNoAnswer } from "@/components/app/or-no-answer";
 import { useSendOnce } from "@/components/app/use-send-once";
 import { useHydrated } from "@/components/auth/use-hydrated";
+import { useTitleFocus } from "@/components/sales/use-title-focus";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format-money";
 import { moveSaleAction, type StepFormState } from "@/lib/sales-actions";
@@ -30,6 +30,7 @@ export function SaleSteps({
   next,
   canCancel,
   quickSale = false,
+  waits = false,
   paid,
   over,
   names,
@@ -38,9 +39,11 @@ export function SaleSteps({
   shopId: string;
   id: string;
   type: SalesType;
-  next: "confirm" | "invoice" | null;
+  // ask: confirm, with a discount that the owner has to approve (T-SAL-5)
+  next: "confirm" | "ask" | "invoice" | null;
   canCancel: boolean;
   quickSale?: boolean; // an invoice without an order (T-SAL-3)
+  waits?: boolean; // an order that waits for the owner (T-SAL-5)
   paid?: string; // given back when the invoice is cancelled (T-SAL-4)
   // Over the credit limit (CON-6): canGoOn shows the button; the database
   // checks the role.
@@ -58,17 +61,7 @@ export function SaleSteps({
   const [asking, setAsking] = useState(false);
   const cancelButton = useRef<HTMLButtonElement>(null);
 
-  // After a cancel these buttons are gone, and the focus with them: move it to
-  // the title, which says the new status.
-  useEffect(
-    () => () => {
-      if (document.activeElement !== document.body) return;
-      const title = document.querySelector<HTMLElement>("main h1");
-      title?.setAttribute("tabindex", "-1");
-      title?.focus({ preventScroll: true });
-    },
-    [],
-  );
+  useTitleFocus(); // after a cancel these buttons are gone
 
   function send(step: "confirm" | "invoice" | "cancel", overLimitOk = false) {
     if (!canSend()) return;
@@ -83,7 +76,9 @@ export function SaleSteps({
 
   const off = pending || !ready;
   const question = [
-    t(`steps.cancelTitle.${quickSale ? "quickSale" : type}`),
+    t(
+      `steps.cancelTitle.${quickSale ? "quickSale" : waits ? "waiting" : type}`,
+    ),
     paid && t("steps.giveBack", { amount: paid }),
   ]
     .filter(Boolean)
@@ -110,7 +105,7 @@ export function SaleSteps({
               disabled={off}
               onClick={() => send("cancel")}
             >
-              {t("steps.cancelYes")}
+              {t(waits ? "steps.takeBackYes" : "steps.cancelYes")}
             </Button>
             {/* The focus starts on the safe choice, and goes back. */}
             <Button
@@ -129,7 +124,11 @@ export function SaleSteps({
       ) : (
         <div className="flex flex-wrap gap-2">
           {next && (
-            <Button type="button" disabled={off} onClick={() => send(next)}>
+            <Button
+              type="button"
+              disabled={off}
+              onClick={() => send(next === "ask" ? "confirm" : next)}
+            >
               {t(`steps.${next}`)}
             </Button>
           )}
@@ -142,7 +141,7 @@ export function SaleSteps({
               disabled={off}
               onClick={() => setAsking(true)}
             >
-              {t(`steps.cancel.${type}`)}
+              {t(`steps.cancel.${waits ? "waiting" : type}`)}
             </Button>
           )}
         </div>
