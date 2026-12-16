@@ -10,16 +10,24 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { InvoiceLinks } from "./invoice-links";
 
 // The logo is on the receipt (T-SAL-7), and Enter right after a sale is faster
-// than a picture. Wait for it, but never more than 2 seconds.
+// than a picture. Wait for it, but never more than 2 seconds. A second Enter
+// meanwhile doesn't print a second receipt.
+let printing = false;
 async function print() {
-  const pictures = [
-    ...document.querySelectorAll<HTMLImageElement>("main img, article img"),
-  ];
+  if (printing) return;
+  printing = true;
+  const logos = document.querySelectorAll<HTMLImageElement>("article img");
+  const loaded = [...logos].map((logo) =>
+    logo.decode().catch(() => {
+      logo.hidden = true; // not a broken picture on paper
+    }),
+  );
   await Promise.race([
-    Promise.allSettled(pictures.map((picture) => picture.decode())),
+    Promise.all(loaded),
     new Promise((resolve) => setTimeout(resolve, 2000)),
   ]);
   window.print();
+  printing = false;
 }
 
 // Under a receipt (T-SAL-3). Enter prints, F2 starts the next sale.

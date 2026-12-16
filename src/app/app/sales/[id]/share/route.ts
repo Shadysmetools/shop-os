@@ -16,10 +16,7 @@ export async function GET(
   try {
     to = await shareInvoice(id);
   } catch (error) {
-    console.error(
-      "shareInvoice failed",
-      error instanceof Error && error.message,
-    );
+    console.error("shareInvoice failed", error);
     to = `/app/sales/${encodeURIComponent(id)}?share=failed`;
   }
   if (!to) return new Response("Not found", { status: 404 });

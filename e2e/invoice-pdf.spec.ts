@@ -314,3 +314,39 @@ test("the receipt fits 80 mm paper, with the logo and nothing cut", async ({
     expect((await getDocumentProxy(new Uint8Array(printed))).numPages).toBe(1);
   }
 });
+
+test("the logo is slow, then broken: two Enters print one receipt, without it", async ({
+  browser,
+}) => {
+  const shop = await makeShop();
+  // The shop says it has a logo, but the file can't be opened.
+  await asStorageUser(
+    shop.ownerUser,
+    "POST",
+    `shop-logos/${shop.shopId}/logo`,
+    { bytes: png, type: "image/png" },
+  );
+  await asAdmin("PATCH", `shops?id=eq.${shop.shopId}`, {
+    logo_url: `${shop.shopId}/logo`,
+  });
+  const page = await logIn(browser, shop.karim);
+  await page.addInitScript(() => {
+    window.print = () => {
+      document.body.dataset.printed = `${document.body.dataset.printed ?? ""}x`;
+    };
+  });
+  await page.route("**/storage/v1/object/sign/**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.abort();
+  });
+  await sell(page);
+  await expect(
+    page.getByRole("button", { name: "Print receipt" }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("body[data-printed]")).toHaveCount(1);
+  await page.waitForTimeout(500);
+  await expect(page.locator("body")).toHaveAttribute("data-printed", "x");
+  await expect(page.getByRole("article").getByRole("img")).toHaveCount(0);
+});
