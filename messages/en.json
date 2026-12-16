@@ -871,6 +871,11 @@
       "save": "Save return",
       "back": "Back to the invoice",
       "kept": "The shop owes them"
+    },
+    "pdf": {
+      "product": "Product",
+      "price": "Price",
+      "download": "Download PDF"
     }
   }
 }
