@@ -1,6 +1,7 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 
 import type {
+  InvoicePayment,
   NextResult,
   QuickSaleInput,
   QuickSaleResult,
@@ -9,6 +10,7 @@ import type {
   SalesError,
   SalesLine,
   SalesLink,
+  SalesPayment,
   SalesRepository,
   SalesResult,
   SalesSummary,
@@ -30,6 +32,9 @@ const errors: Record<string, SalesError> = {
   sale_whole_units_only: "wholeUnits",
   sale_total_too_big: "totalTooBig",
   sale_manager_only: "managerOnly",
+  sale_customer_required: "customerRequired",
+  sale_payment_invalid: "invalidPayment",
+  sale_payment_too_big: "paymentTooBig",
 };
 
 /** An expected problem is returned; anything else is thrown. */
@@ -42,6 +47,8 @@ function refused(error: PostgrestError): { ok: false; error: SalesError } {
 /** The answer of a step that makes a document. */
 function made(id: unknown, error: PostgrestError | null): NextResult {
   if (!error) return { ok: true, id: id as string };
+  if (error.message === "sale_over_limit")
+    return { ok: false, error: "overLimit", ...JSON.parse(error.details) };
   if (error.message !== "sale_not_enough_stock") return refused(error);
   // The database says which product, and how many there are.
   const short = JSON.parse(error.details) as {
@@ -74,6 +81,7 @@ type DocumentRow = SummaryRow & {
     unit_price: number;
     line_total: number;
   }[];
+  payments: (Omit<SalesPayment, "createdAt"> & { created_at: string })[];
 };
 
 const toSummary = (row: SummaryRow): SalesSummary => ({
@@ -111,23 +119,46 @@ export class SupabaseSalesRepository implements SalesRepository {
     return made(data, error);
   }
 
-  async invoice(shopId: string, orderId: string): Promise<NextResult> {
+  async invoice(
+    shopId: string,
+    orderId: string,
+    { overLimitOk = false } = {},
+  ): Promise<NextResult> {
     const { data, error } = await this.supabase.rpc("create_sales_invoice", {
       p_shop_id: shopId,
       p_order_id: orderId,
+      p_over_limit_ok: overLimitOk,
     });
     return made(data, error);
   }
 
+  async addPayment(
+    shopId: string,
+    { id, invoiceId, method, amount, received }: InvoicePayment,
+  ): Promise<SalesResult> {
+    const { error } = await this.supabase.rpc("add_invoice_payment", {
+      p_shop_id: shopId,
+      p_id: id,
+      p_invoice_id: invoiceId,
+      p_method: method,
+      p_amount: amount,
+      p_received: received ?? null,
+    });
+    return error ? refused(error) : { ok: true };
+  }
+
   async quickSale(
     shopId: string,
-    { id, lines, total }: QuickSaleInput,
+    sale: QuickSaleInput,
   ): Promise<QuickSaleResult> {
     const { data, error } = await this.supabase.rpc("quick_sale", {
       p_shop_id: shopId,
-      p_id: id,
-      p_lines: toRows(lines),
-      p_total: total,
+      p_id: sale.id,
+      p_lines: toRows(sale.lines),
+      p_total: sale.total,
+      p_contact_id: sale.contactId ?? null,
+      p_payments: sale.payments ?? null,
+      p_over_limit_ok: sale.overLimitOk ?? false,
     });
     if (error?.message === "sale_price_changed")
       return {
@@ -150,11 +181,12 @@ export class SupabaseSalesRepository implements SalesRepository {
     const { data, error } = await this.supabase
       .from("sales_documents")
       .select(
-        `${summaryColumns}, contact_id, source_id, sales_lines(product_id, name_ar, name_en, unit, qty, unit_price, line_total)`,
+        `${summaryColumns}, contact_id, source_id, sales_lines(product_id, name_ar, name_en, unit, qty, unit_price, line_total), payments(id, direction, method, amount, received, created_at)`,
       )
       .eq("shop_id", shopId)
       .eq("id", id)
       .order("position", { referencedTable: "sales_lines" })
+      .order("seq", { referencedTable: "payments" })
       .maybeSingle();
     if (error) throw error;
     if (!data) return null;
@@ -180,6 +212,10 @@ export class SupabaseSalesRepository implements SalesRepository {
         qty: line.qty,
         unitPrice: line.unit_price,
         lineTotal: line.line_total,
+      })),
+      payments: row.payments.map(({ created_at, ...payment }) => ({
+        ...payment,
+        createdAt: created_at,
       })),
       related: related.data as SalesLink[],
     };

@@ -78,7 +78,7 @@ This is the milestone that makes Shop OS worth paying for. A cashier sells in se
 | `sales_lines` | `id`, `shop_id`, `document_id`, `product_id`, the product's names and unit (copies), `qty`, `unit_price`, `discount_pct`, `unit_cost` (snapshot), `line_total` | Cost snapshot makes profit reports correct later. |
 | `stock_reservations` | `id`, `shop_id`, `order_id`, `product_id`, `qty`, `released_at` | Feeds `reserved` in `stock_levels`. An order holds its products exactly while it's `confirmed`: invoicing or cancelling sets `released_at`, and cancelling the invoice holds them again in new rows. |
 | `approvals` | `id`, `shop_id`, `document_id`, `reason` (`discount_over_20`), `requested_by`, `status` (`pending`/`approved`/`rejected`), `decided_by`, `decided_at` | |
-| `payments` | from SO-M3, plus `document_id` | |
+| `payments` | from SO-M3, plus `document_id`, `received` (cash handed over; the change is `received - amount`) | Insert only. An invoice for a customer adds +total to `contact_ledger`, each payment -amount. So "on account" is not a payment, it is what's left to pay. |
 | `doc_counters` | `shop_id`, `doc_type`, `last_number` | For gap-free numbers per shop: `Q-0001`, `SO-0001`, `INV-0001`. |
 
 ### Statuses
@@ -108,7 +108,9 @@ stateDiagram-v2
 ```
 
 - Confirming holds the stock (D3): refused if less than that is available. Held stock can still be lost or broken, so on hand can go below reserved; available is then below 0 until stock arrives or an order is cancelled.
-- A quick sale (T-SAL-3) makes a posted invoice at once, with no quotation, order or customer (`source_id` is null). It can't take what an order holds. Until T-SAL-4 records payments, it is always cash, paid in full.
+- A quick sale (T-SAL-3) makes a posted invoice at once, with no quotation, order or customer (`source_id` is null). It can't take what an order holds. It can have a customer, who is required when something is left to pay (T-SAL-4).
+- Cancelling an invoice gives back what was paid, the same way it was paid (payments with direction `out`), and takes the invoice off the customer's balance (T-SAL-4).
+- Invoicing an order puts its total on the customer's balance, so the credit limit (CON-6) is checked there too, and in a quick sale for the part on account.
 - Only a draft quotation can be edited. A posted invoice is never edited: cancel it (its stock comes back with opposite movements) and make a new one from the same order.
 - The lines copy the product's name and price when it's added, so a later price change doesn't touch a quotation.
 - An order or invoice belongs to the seller who made the quotation, also when the owner confirmed it (D4). The stock movement says who really did it.

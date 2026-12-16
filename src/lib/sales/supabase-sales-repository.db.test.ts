@@ -88,6 +88,19 @@ const breakStock = async (productId: string, qty: number) => {
   });
 };
 
+const ledgerOf = async (contactId: string) =>
+  rowsOf(
+    await asAdmin(
+      "GET",
+      `contact_ledger?contact_id=eq.${contactId}&select=amount,entry_type,ref_type,ref_id,created_by&order=seq`,
+    ),
+  );
+const balance = async (contactId: string) =>
+  (await ledgerOf(contactId)).reduce((sum, l) => sum + Number(l.amount), 0);
+const setCreditLimit = async (id: string, limit: number) => {
+  await asAdmin("PATCH", `contacts?id=eq.${id}`, { credit_limit: limit });
+};
+
 const repoFor = (user: TestUser) =>
   new SupabaseSalesRepository(
     createClient(
@@ -172,6 +185,8 @@ salesContract("supabase", () => ({
   },
   onHand,
   reserved,
+  balance,
+  setCreditLimit,
   breakStock,
   other: { contactId: monasContact, productId: monasProduct },
 }));
@@ -861,5 +876,174 @@ describe("sales: at the same moment", () => {
       ),
     );
     expect(counter.last_number).toBe(numbers.at(-1));
+  });
+});
+
+// T-SAL-4: payments, and what the customer owes.
+describe("payments: who may do what", () => {
+  const onAccount = async (user: TestUser, contactId: string, price = 1000) => {
+    const id = crypto.randomUUID();
+    const productId = await newProduct(shopA, { price, stock: 9 });
+    const sell = (options: { overLimitOk?: boolean } = {}) =>
+      repoFor(user).quickSale(shopA, {
+        id,
+        contactId,
+        lines: [{ productId, qty: 1 }],
+        total: price,
+        payments: [],
+        ...options,
+      });
+    return { id, productId, sell };
+  };
+  const cash = (invoiceId: string, amount: number) => ({
+    id: crypto.randomUUID(),
+    invoiceId,
+    method: "cash" as const,
+    amount,
+  });
+
+  it("over the limit a cashier can't go on, whatever the browser sends", async () => {
+    const contactId = await newContact(shopA);
+    await setCreditLimit(contactId, 400);
+    const { sell, productId } = await onAccount(karim, contactId);
+    const over = { ok: false, error: "overLimit", over: 600 };
+    expect(await sell()).toEqual(over);
+    expect(await sell({ overLimitOk: true })).toEqual(over);
+    expect(await onHand(productId)).toBe(9);
+    expect(await ledgerOf(contactId)).toEqual([]);
+
+    const manager = await onAccount(hoda, contactId);
+    expect(await manager.sell()).toEqual(over);
+    expect(await manager.sell({ overLimitOk: true })).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it("the balance says what happened, and who did it", async () => {
+    const contactId = await newContact(shopA);
+    const { id, sell } = await onAccount(karim, contactId);
+    await sell();
+    const payment = cash(id, 400);
+    await repoFor(ahmed).addPayment(shopA, payment);
+    await repoFor(hoda).cancel(shopA, id);
+    expect(await ledgerOf(contactId)).toMatchObject([
+      { amount: 1000, entry_type: "invoice", ref_id: id, created_by: karim.id },
+      {
+        amount: -400,
+        entry_type: "payment",
+        ref_type: "payment",
+        ref_id: payment.id,
+        created_by: ahmed.id,
+      },
+      { amount: -1000, entry_type: "invoice", created_by: hoda.id },
+      { amount: 400, entry_type: "payment", created_by: hoda.id },
+    ]);
+  });
+
+  it("only who sees the sale sees its payments, or takes one (D4)", async () => {
+    const { id, sell } = await onAccount(karim, await newContact(shopA));
+    await sell();
+    expect(await repoFor(karim).addPayment(shopA, cash(id, 100))).toEqual({
+      ok: true,
+    });
+    const seen = async (user: TestUser) =>
+      rowsOf(
+        await asUser(
+          user,
+          "GET",
+          `payments?document_id=eq.${id}&select=amount`,
+        ),
+      ).length;
+    expect(await seen(karim)).toBe(1);
+    expect(await seen(hoda)).toBe(1);
+    for (const user of [sara, mona]) {
+      expect(await seen(user)).toBe(0);
+      expect(await repoFor(user).addPayment(shopA, cash(id, 100))).toEqual({
+        ok: false,
+        error: "notFound",
+      });
+    }
+    expect(await repoFor(mona).addPayment(shopB, cash(id, 100))).toEqual({
+      ok: false,
+      error: "notFound",
+    });
+    const anon = await asUser(null, "POST", "rpc/add_invoice_payment", {
+      p_shop_id: shopA,
+      p_id: crypto.randomUUID(),
+      p_invoice_id: id,
+      p_method: "cash",
+      p_amount: 100,
+    });
+    expect(anon.status).toBe(401);
+  });
+
+  it("nobody writes a payment directly, or reads the full name on it", async () => {
+    const { id, sell } = await onAccount(ahmed, await newContact(shopA));
+    await sell();
+    await repoFor(ahmed).addPayment(shopA, cash(id, 100));
+    const path = `payments?document_id=eq.${id}`;
+    for (const [method, url, body] of [
+      ["POST", "payments", { shop_id: shopA, document_id: id }],
+      ["PATCH", path, { amount: 1 }],
+      ["DELETE", path, undefined],
+      ["GET", "payments?select=created_by_name", undefined],
+    ] as const)
+      expect(
+        (await asUser(ahmed, method, url, body, "return=minimal")).status,
+        method,
+      ).toBe(403);
+  });
+
+  it("at the same moment: never paid twice, never over the limit twice", async () => {
+    const contactId = await newContact(shopA);
+    const { id, sell } = await onAccount(karim, contactId);
+    await sell();
+    const paid = await Promise.all(
+      [karim, ahmed, hoda].map((u) =>
+        repoFor(u).addPayment(shopA, cash(id, 1000)),
+      ),
+    );
+    expect(paid.filter((r) => r.ok)).toHaveLength(1);
+    expect(await balance(contactId)).toBe(0);
+
+    await setCreditLimit(contactId, 1000);
+    const sales = await Promise.all(
+      [karim, sara, hoda].map((u) => onAccount(u, contactId)),
+    );
+    const sold = await Promise.all(sales.map((s) => s.sell()));
+    expect(sold.filter((r) => r.ok)).toHaveLength(1);
+    expect(await balance(contactId)).toBe(1000);
+  });
+
+  it("one payment sent four times at once is saved once", async () => {
+    const contactId = await newContact(shopA);
+    const { id, sell } = await onAccount(karim, contactId);
+    await sell();
+    const payment = cash(id, 300);
+    for (const r of await Promise.all(
+      [1, 2, 3, 4].map(() => repoFor(karim).addPayment(shopA, payment)),
+    ))
+      expect(r).toEqual({ ok: true });
+    expect(await balance(contactId)).toBe(700);
+  });
+
+  it("paid while it's being cancelled: nothing is left over", async () => {
+    for (let i = 0; i < 5; i++) {
+      const contactId = await newContact(shopA);
+      const { id, sell } = await onAccount(ahmed, contactId);
+      await sell();
+      await Promise.all([
+        repoFor(ahmed).addPayment(shopA, cash(id, 1000)),
+        repoFor(hoda).cancel(shopA, id),
+      ]);
+      expect(await balance(contactId)).toBe(0);
+      const { payments } = (await repoFor(ahmed).get(shopA, id))!;
+      expect(
+        payments.reduce(
+          (sum, p) => sum + (p.direction === "in" ? p.amount : -p.amount),
+          0,
+        ),
+      ).toBe(0);
+    }
   });
 });
