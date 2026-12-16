@@ -194,6 +194,15 @@ test("the whole sales flow: quotation, approval, order, invoice, payment, return
       payments: [],
       documents: { "Q-0001": "converted", "SO-0001": "confirmed" },
     });
+    // 10 on the shelf, but nobody can buy 7 of them now.
+    const sold = await asUser(shop.karim, "POST", "rpc/quick_sale", {
+      p_shop_id: shop.shopId,
+      p_id: crypto.randomUUID(),
+      p_lines: [{ product_id: shop.product, qty: 7 }],
+      p_total: 700000,
+    });
+    expect(sold.status).toBe(400);
+    expect(sold.body).toMatchObject({ message: "sale_not_enough_stock" });
   });
 
   const invoiced = {
