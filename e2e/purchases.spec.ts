@@ -304,3 +304,108 @@ test("Create PO from low stock: one draft per supplier, twice the min stock, the
   await expect(hoda.getByLabel("Quantity of Hair oil")).toHaveValue("4");
   await expect(hoda.getByLabel("Cost of Hair oil")).toHaveValue("");
 });
+
+test("receive goods: 6 of 10, then the rest; more than ordered asks and needs a note; low stock closes", async ({
+  browser,
+}) => {
+  const shop = await makeShop();
+  const hoda = await logIn(browser, shop.hoda);
+  const one = async (path: string) => rowsOf(await asAdmin("GET", path))[0];
+  const cream = (
+    await one(
+      `products?select=id&shop_id=eq.${shop.shopId}&name_en=eq.Face%20cream`,
+    )
+  ).id as string;
+  const nile = (
+    await one(`contacts?select=id&shop_id=eq.${shop.shopId}&type=eq.supplier`)
+  ).id as string;
+  // Face cream is low: nothing in stock, min 3.
+  await asAdmin("PATCH", `products?id=eq.${cream}`, { min_stock: 3 });
+  await asUser(shop.hoda, "POST", "rpc/sync_stock_alert", {
+    p_product_id: cream,
+  });
+  async function sentOrder(qty: number) {
+    const id = crypto.randomUUID();
+    for (const [fn, args] of [
+      [
+        "save_purchase_order",
+        {
+          p_shop_id: shop.shopId,
+          p_id: id,
+          p_supplier_id: nile,
+          p_expected_date: null,
+          p_lines: [{ product_id: cream, qty, unit_cost: 2500 }],
+        },
+      ],
+      ["mark_purchase_order_sent", { p_shop_id: shop.shopId, p_id: id }],
+    ] as const) {
+      const res = await asUser(shop.hoda, "POST", `rpc/${fn}`, args);
+      expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+    }
+    return `/app/purchases/${id}`;
+  }
+  const onHand = async () =>
+    Number(
+      (
+        await asUser(shop.hoda, "POST", "rpc/stock_on_hand", {
+          p_product_id: cream,
+        })
+      ).body,
+    );
+  const receiving = hoda.getByLabel("Receiving now of Face cream");
+
+  // 6 of 10: on hand +6, partly received, the alert closes.
+  const order = await sentOrder(10);
+  await hoda.goto(order);
+  await expect(hoda.getByText("Nothing has arrived yet.")).toBeVisible();
+  await hoda.getByRole("link", { name: "Receive goods" }).click();
+  await expect(receiving).toHaveValue("10");
+  await expect(hoda.getByLabel("Cost of Face cream")).toHaveValue("25.00");
+  await receiving.fill("6");
+  await button(hoda, "Save delivery").click();
+  await expect(title(hoda)).toHaveText(/PO-0001\s*Partly received/);
+  await expect(hoda.getByText("Received 6 / 10")).toBeVisible();
+  const history = hoda.getByRole("list", { name: "Receiving history" });
+  await expect(history).toContainText("6 pieces × EGP 25.00");
+  await expect(history).toContainText("By Hoda Samy");
+  expect(await onHand()).toBe(6);
+  await hoda.goto("/app/low-stock");
+  await expect(hoda.getByRole("link", { name: "Face cream" })).toHaveCount(0);
+
+  // The rest: received, nothing more to receive.
+  await hoda.goto(order);
+  await hoda.getByRole("link", { name: "Receive goods" }).click();
+  await expect(receiving).toHaveValue("4");
+  await button(hoda, "Save delivery").click();
+  await expect(title(hoda)).toHaveText(/PO-0001\s*Received/);
+  await expect(hoda.getByRole("link", { name: "Receive goods" })).toHaveCount(
+    0,
+  );
+  expect(await onHand()).toBe(10);
+
+  // More than ordered: a question, then a note.
+  const second = await sentOrder(5);
+  await hoda.goto(`${second}/receive`);
+  await receiving.fill("7");
+  await button(hoda, "Save delivery").click();
+  await expect(hoda.getByRole("alertdialog")).toContainText(
+    "You can receive at most 5 pieces of Face cream",
+  );
+  await button(hoda, "Yes, receive it").click();
+  await expect(hoda.getByRole("main").getByRole("alert")).toHaveText(
+    "More than ordered arrived: write why in the note.",
+  );
+  expect(await onHand()).toBe(10);
+  await hoda.getByLabel("Note").fill("Two free boxes");
+  await button(hoda, "Save delivery").click();
+  await expect(title(hoda)).toHaveText(/PO-0002\s*Received/);
+  await expect(
+    hoda.getByRole("list", { name: "Receiving history" }),
+  ).toContainText("Two free boxes");
+  expect(await onHand()).toBe(17);
+
+  // A cashier can't receive.
+  const karim = await logIn(browser, shop.karim);
+  await karim.goto(`${second}/receive`);
+  await expect(title(karim)).toHaveText("Not allowed");
+});

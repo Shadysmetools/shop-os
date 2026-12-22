@@ -19,7 +19,11 @@ import { formatMoney } from "@/lib/format-money";
 import { formatDate, formatDateTime, formatQty } from "@/lib/format-stock";
 import { canSharePurchaseOrder } from "@/lib/invoice-pdf/purchase-order-share";
 import { can } from "@/lib/permissions";
-import { canEdit, transition } from "@/lib/purchasing/purchase-status";
+import {
+  canEdit,
+  canReceive,
+  transition,
+} from "@/lib/purchasing/purchase-status";
 import { SupabasePurchaseRepository } from "@/lib/purchasing/supabase-purchase-repository";
 import { productName } from "@/lib/sales/product-name";
 import { createClient } from "@/lib/supabase/server";
@@ -142,6 +146,14 @@ export default async function PurchaseOrderPage({
                     <bdi>{tUnits(line.unit)}</bdi> ×{" "}
                     <bdi>{money(line.unitCost)}</bdi>
                   </p>
+                  {order.status !== "draft" && (
+                    <p className="text-sm font-medium tabular-nums">
+                      {t("detail.received", {
+                        received: formatQty(line.qtyReceived, locale, false),
+                        ordered: formatQty(line.qty, locale, false),
+                      })}
+                    </p>
+                  )}
                 </div>
                 <bdi className="shrink-0 font-medium tabular-nums">
                   {money(line.lineTotal)}
@@ -156,7 +168,54 @@ export default async function PurchaseOrderPage({
         </div>
       </Section>
 
-      {(canSend || canCancel || canEdit(order)) && (
+      {order.status !== "draft" && (
+        <Section title={t("detail.history")} titleId="history">
+          {order.receipts.length === 0 ? (
+            <p className="text-muted-foreground">{t("detail.historyEmpty")}</p>
+          ) : (
+            <ol aria-labelledby="history" className="flex flex-col gap-3">
+              {order.receipts.map((receipt) => (
+                <li key={receipt.id} className={cn(cardClass, "space-y-2")}>
+                  <p className="font-medium">
+                    {formatDateTime(receipt.receivedAt, locale)}
+                    {receipt.receivedByName && (
+                      <span className="ms-2 text-sm font-normal text-muted-foreground">
+                        {t("detail.receivedBy", {
+                          name: receipt.receivedByName,
+                        })}
+                      </span>
+                    )}
+                  </p>
+                  <ul className="text-sm">
+                    {receipt.lines.map((line) => (
+                      <li
+                        key={line.productId}
+                        className="flex justify-between gap-3"
+                      >
+                        <bdi className="min-w-0 wrap-anywhere">
+                          {productName(line, locale)}
+                        </bdi>
+                        <span dir="ltr" className="shrink-0 tabular-nums">
+                          {formatQty(line.qty, locale, false)}{" "}
+                          <bdi>{tUnits(line.unit)}</bdi> ×{" "}
+                          <bdi>{money(line.unitCost)}</bdi>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  {receipt.note && (
+                    <p className="text-sm text-muted-foreground">
+                      <bdi>{receipt.note}</bdi>
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+        </Section>
+      )}
+
+      {(canSend || canCancel || canEdit(order) || canReceive(order)) && (
         <PurchaseOrderSteps
           // A new status: forget the last answer.
           key={order.status}
@@ -165,6 +224,14 @@ export default async function PurchaseOrderPage({
           canSend={canSend}
           canCancel={canCancel}
         >
+          {canReceive(order) && (
+            <Link
+              href={`/app/purchases/${order.id}/receive`}
+              className={buttonVariants()}
+            >
+              {t("receive.button")}
+            </Link>
+          )}
           {canEdit(order) && (
             <Link
               href={`/app/purchases/${order.id}/edit`}

@@ -958,7 +958,11 @@
       "date": "Made",
       "lines": "Products",
       "total": "Total",
-      "edit": "Edit"
+      "edit": "Edit",
+      "received": "Received {received} / {ordered}",
+      "history": "Receiving history",
+      "historyEmpty": "Nothing has arrived yet.",
+      "receivedBy": "By {name}"
     },
     "steps": {
       "send": "Mark sent",
@@ -987,7 +991,11 @@
       "costInvalid": "Type a cost, like 25.50.",
       "totalTooBig": "The total is too big.",
       "invalidDate": "Pick a date.",
-      "searchFailed": "The search didn't work. Try again."
+      "searchFailed": "The search didn't work. Try again.",
+      "notReceivable": "This order can't receive goods: it wasn't sent, was cancelled, or everything already arrived.",
+      "noteRequired": "More than ordered arrived: write why in the note.",
+      "nothingReceived": "Type what arrived in at least one line.",
+      "noteTooLong": "The note can be 200 letters at most."
     },
     "pdf": {
       "product": "Product",
@@ -997,6 +1005,21 @@
       "shareFailed": "The WhatsApp link didn't work. Try again.",
       "message": "Purchase order {number} from {shop}. Total {total}.",
       "sendHint": "Sent it on WhatsApp? Tap Mark sent."
+    },
+    "receive": {
+      "title": "Receive goods for {number}",
+      "intro": "What really arrived on this delivery. Each line starts with what is still to come; change what differs. Stock goes up when you save.",
+      "progress": "Received {received} of {ordered} {unit}",
+      "now": "Receiving now ({unit})",
+      "nowOf": "Receiving now of {name}",
+      "note": "Note",
+      "noteHint": "Needed when more than ordered arrived. Say why.",
+      "save": "Save delivery",
+      "overQuestion": "You can receive at most {left} of {name}. Receive more anyway?",
+      "overNote": "Write in the note why more came (for example: a free box).",
+      "overYes": "Yes, receive it",
+      "overNo": "No, change it",
+      "button": "Receive goods"
     }
   }
 }

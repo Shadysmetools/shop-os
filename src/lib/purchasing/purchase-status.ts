@@ -40,3 +40,8 @@ export function canEdit(order: {
     order.lines.every((line) => line.qtyReceived === 0)
   );
 }
+
+/** T-PUR-2: goods can arrive while it is sent or partly received. */
+export function canReceive(order: { status: PurchaseStatus }): boolean {
+  return order.status === "sent" || order.status === "partially_received";
+}
