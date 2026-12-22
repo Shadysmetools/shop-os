@@ -10,7 +10,7 @@ import {
   type TestUser,
 } from "@/test/local-supabase";
 
-import type { PurchaseOrderInput } from "./purchase-repository";
+import type { PurchaseOrderInput, ReceiptInput } from "./purchase-repository";
 import { purchaseStatuses, transition } from "./purchase-status";
 import { SupabasePurchaseRepository } from "./supabase-purchase-repository";
 
@@ -233,7 +233,7 @@ describe("a purchase order", () => {
     });
   });
 
-  it("can't receive more than ordered, or change a line under a delivery", async () => {
+  it("can't change a line under a delivery", async () => {
     const id = await draft();
     const line = `purchase_lines?po_id=eq.${id}&product_id=eq.${cream}`;
     const patch = async (path: string, change: object) =>
@@ -241,7 +241,6 @@ describe("a purchase order", () => {
     // Nothing arrives on a draft: it wasn't sent.
     expect(await patch(line, { qty_received: 1 })).toBe(400);
     await repoFor(ahmed).markSent(shopA, id);
-    expect(await patch(line, { qty_received: 13 })).toBe(400);
     expect(await patch(line, { qty_received: 5 })).toBeLessThan(300);
     // What arrived can't be taken back: that would unlock the order.
     expect(await patch(line, { qty_received: 0 })).toBe(400);
@@ -432,5 +431,312 @@ describe("what a purchase order refuses", () => {
       expect([401, 403], `${method} ${path}`).toContain(res.status);
     }
     expect((await repoFor(ahmed).get(shopA, id))?.status).toBe("draft");
+  });
+});
+
+// T-PUR-2: goods receipts. What really arrived, one record per delivery,
+// changes stock ("purchase" movements) and the order's status.
+const onHand = async (product: string) =>
+  Number(
+    (
+      await asUser(ahmed, "POST", "rpc/stock_on_hand", {
+        p_product_id: product,
+      })
+    ).body,
+  );
+const receipt = (
+  poId: string,
+  over: Partial<ReceiptInput> = {},
+): ReceiptInput => ({
+  id: crypto.randomUUID(),
+  poId,
+  lines: [{ productId: cream, qty: 6, unitCost: 2500 }],
+  note: null,
+  ...over,
+});
+async function sent() {
+  const id = await draft(); // 12 cream at 25.00, 0.5 l oil at 10.01
+  expect(await repoFor(ahmed).markSent(shopA, id)).toEqual({ ok: true });
+  return id;
+}
+
+describe("receiving goods", () => {
+  it("part of it: on hand goes up by what came, the order is partly received", async () => {
+    const id = await sent();
+    const before = await onHand(cream);
+    const input = receipt(id);
+    expect(await repoFor(ahmed).receive(shopA, input)).toEqual({ ok: true });
+
+    expect(await onHand(cream)).toBe(before + 6);
+    const moves = rowsOf(
+      await asAdmin(
+        "GET",
+        `stock_movements?ref_id=eq.${input.id}&select=product_id,qty,type,ref_type`,
+      ),
+    );
+    expect(moves).toEqual([
+      { product_id: cream, qty: 6, type: "purchase", ref_type: "purchase" },
+    ]);
+    const po = await repoFor(ahmed).get(shopA, id);
+    expect(po?.status).toBe("partially_received");
+    expect(po?.lines.map((l) => [l.productId, l.qtyReceived])).toEqual([
+      [cream, 6],
+      [oil, 0],
+    ]);
+    expect(po?.receipts).toEqual([
+      {
+        id: input.id,
+        receivedAt: expect.any(String),
+        receivedByName: "Ahmed Samy",
+        note: null,
+        lines: [
+          {
+            productId: cream,
+            nameAr: null,
+            nameEn: "Cream",
+            unit: "piece",
+            qty: 6,
+            unitCost: 2500,
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("the rest: the order is received, and its lines stay locked", async () => {
+    const id = await sent();
+    const repo = repoFor(hoda); // a manager receives too
+    await repo.receive(shopA, receipt(id));
+    expect(
+      await repo.receive(
+        shopA,
+        receipt(id, {
+          lines: [
+            { productId: cream, qty: 6, unitCost: 2500 },
+            { productId: oil, qty: 0.5, unitCost: 1001 },
+          ],
+        }),
+      ),
+    ).toEqual({ ok: true });
+    const po = await repo.get(shopA, id);
+    expect(po?.status).toBe("received");
+    expect(po?.receipts).toHaveLength(2);
+    expect(po?.receipts[1].receivedByName).toBe("Hoda Adel");
+    expect(await repo.save(shopA, order({ id }))).toEqual({
+      ok: false,
+      error: "locked",
+    });
+    // Nothing is left to come.
+    expect(await repo.receive(shopA, receipt(id))).toEqual({
+      ok: false,
+      error: "notReceivable",
+    });
+  });
+
+  it("sent twice with the same id is one delivery", async () => {
+    const id = await sent();
+    const input = receipt(id);
+    const before = await onHand(cream);
+    for (let i = 0; i < 2; i++)
+      expect(await repoFor(ahmed).receive(shopA, input)).toEqual({ ok: true });
+    expect(await onHand(cream)).toBe(before + 6);
+    expect((await repoFor(ahmed).get(shopA, id))?.receipts).toHaveLength(1);
+  });
+
+  it("more than ordered only with a note saying why", async () => {
+    const id = await sent();
+    const repo = repoFor(ahmed);
+    const extra = { lines: [{ productId: cream, qty: 13, unitCost: 2500 }] };
+    for (const note of [null, "   "])
+      expect(
+        await repo.receive(shopA, receipt(id, { ...extra, note })),
+      ).toEqual({
+        ok: false,
+        error: "noteRequired",
+      });
+    expect(
+      await repo.receive(
+        shopA,
+        receipt(id, { ...extra, note: "One free box" }),
+      ),
+    ).toEqual({ ok: true });
+    const po = await repo.get(shopA, id);
+    expect(po?.lines[0].qtyReceived).toBe(13);
+    expect(po?.receipts[0].note).toBe("One free box");
+    expect(po?.status).toBe("partially_received"); // the oil is still to come
+  });
+
+  it("counts what already arrived: 6, then 7 of 12 needs a note too", async () => {
+    const id = await sent();
+    const repo = repoFor(ahmed);
+    await repo.receive(shopA, receipt(id)); // 6 of 12
+    const before = await onHand(cream);
+    // The rest of the cream (6) is fine with the oil; 7 is one too many.
+    const lines = [
+      { productId: oil, qty: 0.5, unitCost: 1001 },
+      { productId: cream, qty: 7, unitCost: 2500 },
+    ];
+    expect(await repo.receive(shopA, receipt(id, { lines }))).toEqual({
+      ok: false,
+      error: "noteRequired",
+    });
+    // Refused: nothing of it counted, the oil neither.
+    expect(await onHand(cream)).toBe(before);
+    const po = await repo.get(shopA, id);
+    expect(po?.status).toBe("partially_received");
+    expect(po?.lines.map((l) => l.qtyReceived)).toEqual([6, 0]);
+    expect(po?.receipts).toHaveLength(1);
+    lines[1].qty = 6;
+    expect(await repo.receive(shopA, receipt(id, { lines }))).toEqual({
+      ok: true,
+    });
+    expect((await repo.get(shopA, id))?.status).toBe("received");
+  });
+
+  it("keeps the cost the supplier charged on the receipt, not the order's", async () => {
+    const id = await sent();
+    const lines = [{ productId: cream, qty: 2, unitCost: 3000 }];
+    await repoFor(ahmed).receive(shopA, receipt(id, { lines }));
+    const po = await repoFor(ahmed).get(shopA, id);
+    expect(po?.receipts[0].lines[0].unitCost).toBe(3000);
+    expect(po?.lines[0].unitCost).toBe(2500);
+  });
+});
+
+describe("what receiving refuses", () => {
+  it("an order that wasn't sent, or was cancelled", async () => {
+    const repo = repoFor(ahmed);
+    const notSent = await draft();
+    const cancelled = await sent();
+    await repo.cancel(shopA, cancelled);
+    for (const id of [notSent, cancelled])
+      expect(await repo.receive(shopA, receipt(id))).toEqual({
+        ok: false,
+        error: "notReceivable",
+      });
+  });
+
+  it("lines that make no sense", async () => {
+    const id = await sent();
+    const repo = repoFor(ahmed);
+    const cases: [ReceiptInput["lines"], string][] = [
+      [[], "invalidLines"],
+      [[{ productId: cream, qty: 0, unitCost: 1 }], "invalidLines"],
+      [[{ productId: cream, qty: -1, unitCost: 1 }], "invalidLines"],
+      [[{ productId: cream, qty: 1, unitCost: -1 }], "invalidLines"],
+      [
+        [
+          { productId: cream, qty: 1, unitCost: 1 },
+          { productId: cream, qty: 1, unitCost: 1 },
+        ],
+        "invalidLines",
+      ],
+      [[{ productId: cream, qty: 1.5, unitCost: 1 }], "wholeUnits"],
+      [[{ productId: monasProduct, qty: 1, unitCost: 1 }], "productNotFound"],
+    ];
+    const before = await onHand(cream);
+    for (const [lines, error] of cases)
+      expect(
+        await repo.receive(shopA, receipt(id, { lines })),
+        JSON.stringify(lines),
+      ).toEqual({
+        ok: false,
+        error,
+      });
+    expect(await onHand(cream)).toBe(before);
+    expect((await repo.get(shopA, id))?.status).toBe("sent");
+  });
+
+  it("a note longer than 200 letters", async () => {
+    const id = await sent();
+    expect(
+      await repoFor(ahmed).receive(
+        shopA,
+        receipt(id, { note: "x".repeat(201) }),
+      ),
+    ).toEqual({ ok: false, error: "invalidLines" });
+  });
+
+  it("a cashier, or another shop's owner: not found, and they can't read receipts", async () => {
+    const id = await sent();
+    const input = receipt(id);
+    for (const user of [karim, mona])
+      expect(await repoFor(user).receive(shopA, input)).toEqual({
+        ok: false,
+        error: "notFound",
+      });
+    await repoFor(ahmed).receive(shopA, input);
+    for (const user of [karim, mona]) {
+      for (const table of ["goods_receipts", "goods_receipt_lines"])
+        expect(
+          rowsOf(
+            await asUser(user, "GET", `${table}?select=id&shop_id=eq.${shopA}`),
+          ),
+        ).toEqual([]);
+    }
+  });
+
+  it("writing to the receipt tables directly, even as the owner", async () => {
+    const id = await sent();
+    const input = receipt(id);
+    await repoFor(ahmed).receive(shopA, input);
+    const line = rowsOf(
+      await asAdmin(
+        "GET",
+        `purchase_lines?po_id=eq.${id}&product_id=eq.${cream}&select=id`,
+      ),
+    )[0].id;
+    // Complete rows, so only the missing rights refuse them.
+    const fresh = crypto.randomUUID();
+    expect(
+      (
+        await asUser(ahmed, "POST", "goods_receipts", {
+          id: fresh,
+          shop_id: shopA,
+          po_id: id,
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await asUser(ahmed, "POST", "goods_receipt_lines", {
+          shop_id: shopA,
+          receipt_id: input.id,
+          po_line_id: line,
+          product_id: cream,
+          qty: 1,
+          unit_cost: 1,
+        })
+      ).status,
+    ).toBe(403);
+    for (const table of ["goods_receipts", "goods_receipt_lines"]) {
+      const key = table === "goods_receipts" ? "id" : "receipt_id";
+      const where = `${table}?${key}=eq.${input.id}`;
+      expect(
+        rowsOf(
+          await asUser(ahmed, "PATCH", `${where}&select=*`, { note: "x" }),
+        ),
+      ).toEqual([]);
+      expect(
+        rowsOf(await asUser(ahmed, "DELETE", `${where}&select=*`)),
+      ).toEqual([]);
+    }
+  });
+
+  it("a receipt is never changed or deleted, not even by the service role", async () => {
+    const id = await sent();
+    const input = receipt(id);
+    await repoFor(ahmed).receive(shopA, input);
+    const receiptRow = `goods_receipts?id=eq.${input.id}`;
+    const lineRow = `goods_receipt_lines?receipt_id=eq.${input.id}`;
+    expect(
+      (await asAdmin("PATCH", receiptRow, { note: "changed" })).status,
+    ).toBe(400);
+    expect((await asAdmin("PATCH", lineRow, { qty: 1 })).status).toBe(400);
+    expect((await asAdmin("DELETE", lineRow)).status).toBe(400);
+    expect((await asAdmin("DELETE", receiptRow)).status).toBe(400);
+    expect(
+      (await repoFor(ahmed).get(shopA, id))?.receipts[0].lines[0].qty,
+    ).toBe(6);
   });
 });

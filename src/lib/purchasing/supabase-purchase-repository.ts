@@ -9,6 +9,7 @@ import type {
   PurchaseOrderSummary,
   PurchaseRepository,
   PurchaseResult,
+  ReceiptInput,
 } from "./purchase-repository";
 import type { PurchaseStatus } from "./purchase-status";
 
@@ -27,6 +28,8 @@ const errors: Record<string, PurchaseError> = {
   purchase_whole_units_only: "wholeUnits",
   purchase_total_too_big: "totalTooBig",
   purchase_date_invalid: "invalidDate",
+  purchase_not_receivable: "notReceivable",
+  purchase_note_required: "noteRequired",
 };
 
 /** An expected problem is returned; anything else is thrown. */
@@ -52,7 +55,19 @@ type SummaryRow = {
   created_by_name: string | null;
   supplier: { name: string; phone: string | null };
 };
+type ReceiptRow = {
+  id: string;
+  note: string | null;
+  created_at: string;
+  created_by_name: string | null;
+  goods_receipt_lines: {
+    product_id: string;
+    qty: number;
+    unit_cost: number;
+  }[];
+};
 type OrderRow = SummaryRow & {
+  goods_receipts: ReceiptRow[];
   purchase_lines: {
     product_id: string;
     name_ar: string | null;
@@ -132,28 +147,70 @@ export class SupabasePurchaseRepository implements PurchaseRepository {
     const { data, error } = await this.supabase
       .from("purchase_orders")
       .select(
-        `${summaryColumns}, purchase_lines(product_id, name_ar, name_en, unit, qty_ordered, qty_received, unit_cost, line_total)`,
+        `${summaryColumns}, purchase_lines(product_id, name_ar, name_en, unit, qty_ordered, qty_received, unit_cost, line_total), goods_receipts(id, note, created_at, created_by_name, goods_receipt_lines(product_id, qty, unit_cost))`,
       )
       .eq("shop_id", shopId)
       .eq("id", id)
       .order("position", { referencedTable: "purchase_lines" })
+      .order("created_at", { referencedTable: "goods_receipts" })
       .maybeSingle();
     if (error) throw error;
     if (!data) return null;
     const row = data as unknown as OrderRow;
+    const lines = row.purchase_lines.map((line) => ({
+      productId: line.product_id,
+      nameAr: line.name_ar,
+      nameEn: line.name_en,
+      unit: line.unit,
+      qty: Number(line.qty_ordered),
+      qtyReceived: Number(line.qty_received),
+      unitCost: line.unit_cost,
+      lineTotal: line.line_total,
+    }));
+    // A receipt's lines in the order's line order, named like the order.
+    const position = new Map(lines.map((line, i) => [line.productId, i]));
+    const receipts = row.goods_receipts.map((receipt) => ({
+      id: receipt.id,
+      receivedAt: receipt.created_at,
+      receivedByName: receipt.created_by_name,
+      note: receipt.note,
+      lines: receipt.goods_receipt_lines
+        .map((line) => {
+          const ordered = lines[position.get(line.product_id) ?? -1];
+          return {
+            productId: line.product_id,
+            nameAr: ordered?.nameAr ?? null,
+            nameEn: ordered?.nameEn ?? null,
+            unit: ordered?.unit ?? "piece",
+            qty: Number(line.qty),
+            unitCost: line.unit_cost,
+          };
+        })
+        .sort(
+          (a, b) =>
+            (position.get(a.productId) ?? 0) - (position.get(b.productId) ?? 0),
+        ),
+    }));
     return {
       ...toSummary(row),
       supplierPhone: row.supplier.phone,
-      lines: row.purchase_lines.map((line) => ({
-        productId: line.product_id,
-        nameAr: line.name_ar,
-        nameEn: line.name_en,
-        unit: line.unit,
-        qty: Number(line.qty_ordered),
-        qtyReceived: Number(line.qty_received),
-        unitCost: line.unit_cost,
-        lineTotal: line.line_total,
-      })),
+      lines,
+      receipts,
     };
+  }
+
+  async receive(shopId: string, input: ReceiptInput) {
+    const { error } = await this.supabase.rpc("receive_purchase_order", {
+      p_shop_id: shopId,
+      p_id: input.id,
+      p_po_id: input.poId,
+      p_lines: input.lines.map((line) => ({
+        product_id: line.productId,
+        qty: line.qty,
+        unit_cost: line.unitCost,
+      })),
+      p_note: input.note,
+    });
+    return answer(error);
   }
 }
