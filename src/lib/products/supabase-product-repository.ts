@@ -32,6 +32,7 @@ type Row = {
   barcode: string | null;
   category_id: string | null;
   unit: Unit;
+  default_supplier_id: string | null;
   // The cost table row: null for a cashier (RLS hides it). PostgREST may
   // answer an object or a one-item list, so both are handled.
   product_costs: { cost_price: number }[] | { cost_price: number } | null;
@@ -42,7 +43,7 @@ type Row = {
 };
 
 const columns =
-  "id, shop_id, name_ar, name_en, sku, barcode, category_id, unit, sale_price, min_stock, is_active, created_at, product_costs(cost_price)";
+  "id, shop_id, name_ar, name_en, sku, barcode, category_id, unit, default_supplier_id, sale_price, min_stock, is_active, created_at, product_costs(cost_price)";
 
 function costOf(row: Row): number | null {
   const cost = Array.isArray(row.product_costs)
@@ -61,6 +62,7 @@ function toProduct(row: Row): Product {
     barcode: row.barcode,
     categoryId: row.category_id,
     unit: row.unit,
+    defaultSupplierId: row.default_supplier_id,
     costPrice: costOf(row),
     salePrice: Number(row.sale_price),
     minStock: Number(row.min_stock),
@@ -78,6 +80,7 @@ function toRow(fields: ProductChanges & { isActive?: boolean }) {
     sku: "sku",
     barcode: "barcode",
     categoryId: "category_id",
+    defaultSupplierId: "default_supplier_id",
     unit: "unit",
     salePrice: "sale_price",
     minStock: "min_stock",
@@ -104,6 +107,14 @@ function toError(error: PostgrestError): ProductError {
     text.includes("products_shop_id_category_id_fkey")
   )
     return "categoryNotFound";
+  // T-PUR-1: not a supplier of this shop (the foreign key), or a customer
+  // or an archived one (the trigger).
+  if (
+    error.message === "supplier_not_found" ||
+    (error.code === "23503" &&
+      text.includes("products_shop_id_default_supplier_id_fkey"))
+  )
+    return "supplierNotFound";
   // The opening quantity, refused by adjust_stock inside create_product.
   if (
     error.message === "stock_qty_invalid" ||

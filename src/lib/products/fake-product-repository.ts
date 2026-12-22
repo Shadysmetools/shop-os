@@ -105,6 +105,7 @@ export class FakeProductRepository implements ProductRepository {
 
     const product: Product = {
       ...input,
+      defaultSupplierId: input.defaultSupplierId ?? null,
       id: crypto.randomUUID(),
       shopId,
       isActive: true,

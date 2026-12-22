@@ -1,0 +1,22 @@
+import type { Contact } from "@/lib/contacts/contact-repository";
+
+export type SupplierChoice = { id: string; name: string };
+
+/**
+ * T-PUR-1: the suppliers a product can have as its default, by name: the
+ * active ones that sell to us ("supplier" or "both"), plus the one it has
+ * now even if it was archived since, so the form doesn't drop it.
+ */
+export function supplierChoices(
+  contacts: Contact[],
+  currentId: string | null = null,
+): SupplierChoice[] {
+  return contacts
+    .filter(
+      (c) =>
+        (c.type === "supplier" || c.type === "both") &&
+        (c.isActive || c.id === currentId),
+    )
+    .map((c) => ({ id: c.id, name: c.name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}

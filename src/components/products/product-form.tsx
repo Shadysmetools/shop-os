@@ -29,6 +29,7 @@ import {
   type ProductFormState,
 } from "@/lib/product-actions";
 import type { Category } from "@/lib/products/category-repository";
+import type { SupplierChoice } from "@/lib/purchasing/supplier-choices";
 import { readProductForm } from "@/lib/products/product-form";
 import { units, type Product } from "@/lib/products/product-repository";
 import { fieldErrors } from "@/lib/validation/auth";
@@ -53,6 +54,7 @@ const edit = orNoAnswer(saveProductAction, { formError: "noAnswer" });
 export function ProductForm({
   product,
   categories,
+  suppliers,
   decimals,
   shopId,
   initialBarcode,
@@ -60,6 +62,7 @@ export function ProductForm({
   product?: Product; // missing = a new product
   initialBarcode?: string; // a new product from an unknown scan (T-INV-7)
   categories: Category[];
+  suppliers: SupplierChoice[]; // for the default supplier (T-PUR-1)
   decimals: number; // of the shop's currency: 2 for EGP
   shopId: string;
 }) {
@@ -261,6 +264,43 @@ export function ProductForm({
               {errors.categoryId && (
                 <p id="categoryId-error" className="text-sm text-destructive">
                   {err("categoryId")}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="defaultSupplierId">{t("form.supplier")}</Label>
+              <select
+                id="defaultSupplierId"
+                name="defaultSupplierId"
+                defaultValue={product?.defaultSupplierId ?? ""}
+                aria-invalid={errors.defaultSupplierId ? true : undefined}
+                aria-describedby={
+                  errors.defaultSupplierId
+                    ? "defaultSupplierId-error"
+                    : "defaultSupplierId-hint"
+                }
+                className={selectClass}
+              >
+                <option value="">{t("form.noSupplier")}</option>
+                {suppliers.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+              {errors.defaultSupplierId ? (
+                <p
+                  id="defaultSupplierId-error"
+                  className="text-sm text-destructive"
+                >
+                  {err("defaultSupplierId")}
+                </p>
+              ) : (
+                <p
+                  id="defaultSupplierId-hint"
+                  className="text-sm text-muted-foreground"
+                >
+                  {t("form.supplierHint")}
                 </p>
               )}
             </div>

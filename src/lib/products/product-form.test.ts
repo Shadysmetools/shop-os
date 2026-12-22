@@ -206,6 +206,29 @@ describe("saveProduct when editing (review follow-ups)", () => {
     });
   });
 
+  it("keeps the default supplier, clears it, refuses one not from the list (T-PUR-1)", async () => {
+    const supplier = crypto.randomUUID();
+    const added = await saveProduct(
+      service,
+      shop,
+      form({ defaultSupplierId: supplier }),
+      2,
+    );
+    if (!added.ok) throw new Error(JSON.stringify(added.errors));
+    expect(added.product.defaultSupplierId).toBe(supplier);
+    const cleared = await saveProduct(
+      service,
+      shop,
+      form({ defaultSupplierId: "" }),
+      2,
+      added.product.id,
+    );
+    expect(cleared.ok && cleared.product.defaultSupplierId).toBeNull();
+    expect(
+      await saveProduct(service, shop, form({ defaultSupplierId: "x" }), 2),
+    ).toEqual({ ok: false, errors: { defaultSupplierId: "supplierInvalid" } });
+  });
+
   it("an id that isn't a product (or is another shop's) is notFound", async () => {
     const other = await saveProduct(service, "shop-b", form({}), 2);
     if (!other.ok) throw new Error("setup");

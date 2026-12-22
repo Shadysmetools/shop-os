@@ -29,6 +29,7 @@ const fieldOf: Record<ProductError, string> = {
   skuTaken: "sku",
   barcodeTaken: "barcode",
   categoryNotFound: "categoryId",
+  supplierNotFound: "defaultSupplierId",
   notFound: "form",
   openingInvalid: "openingStock",
   openingWholeUnits: "openingStock",

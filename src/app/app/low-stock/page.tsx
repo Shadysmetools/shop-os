@@ -16,7 +16,8 @@ import {
 import { getMyMembership, requireUser } from "@/lib/auth";
 import { formatDateTime, formatQty } from "@/lib/format-stock";
 import { can } from "@/lib/permissions";
-import { SupabaseStockAlertRepository } from "@/lib/stock/supabase-stock-alert-repository";
+import { loadLowStock } from "@/lib/purchasing/load-low-stock";
+import { lowStockOrders } from "@/lib/purchasing/low-stock-orders";
 import { createClient } from "@/lib/supabase/server";
 
 // T-INV-4 (PRD 02 "Low stock"): products at or under their min stock, oldest
@@ -31,9 +32,14 @@ export default async function LowStockPage() {
   const t = await getTranslations("LowStock");
   const tUnits = await getTranslations("Products.form.units");
   const locale = (await getLocale()) as "ar" | "en";
-  const alerts = await new SupabaseStockAlertRepository(
+  const { alerts, items } = await loadLowStock(
     await createClient(),
-  ).listOpen(membership.shop.id);
+    membership.shop.id,
+    locale,
+  );
+  // T-PUR-1: who sells each one to us, and one order per supplier.
+  const supplierOf = new Map(items.map((i) => [i.productId, i.supplier]));
+  const orders = lowStockOrders(items);
 
   if (alerts.length === 0) {
     return (
@@ -53,12 +59,35 @@ export default async function LowStockPage() {
   return (
     <Page>
       <PageHeader title={t("title")} description={t("intro")} />
+      <Card className="flex flex-col gap-3">
+        <h2 className="font-medium">{t("order.title")}</h2>
+        <p className="text-sm text-muted-foreground">{t("order.hint")}</p>
+        <div className="flex flex-wrap gap-2">
+          {orders.map(({ supplier, lines }) => (
+            <Link
+              key={supplier?.id ?? "none"}
+              href={`/app/purchases/new?low=${supplier?.id ?? "none"}`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {supplier
+                ? t("order.from", {
+                    supplier: supplier.name,
+                    count: lines.length,
+                  })
+                : t("order.noSupplier", { count: lines.length })}
+            </Link>
+          ))}
+        </div>
+      </Card>
       <Table aria-label={t("title")}>
         <TableHeader>
           <TableRow>
             <TableHead>{t("product")}</TableHead>
             <TableHead className="text-end">{t("onHand")}</TableHead>
             <TableHead className="text-end">{t("minStock")}</TableHead>
+            <TableHead className="hidden md:table-cell">
+              {t("supplier")}
+            </TableHead>
             <TableHead className="hidden sm:table-cell">{t("since")}</TableHead>
           </TableRow>
         </TableHeader>
@@ -85,6 +114,9 @@ export default async function LowStockPage() {
               </TableCell>
               <TableCell className="text-end">
                 {formatQty(a.minStock, locale, false)}
+              </TableCell>
+              <TableCell className="hidden whitespace-normal md:table-cell">
+                {supplierOf.get(a.productId)?.name ?? "-"}
               </TableCell>
               <TableCell className="hidden sm:table-cell">
                 {formatDateTime(a.since.toISOString(), locale)}

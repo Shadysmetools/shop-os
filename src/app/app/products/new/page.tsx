@@ -9,6 +9,8 @@ import { can } from "@/lib/permissions";
 import { moneyDecimals } from "@/lib/pricing";
 import { looksLikeBarcode } from "@/lib/products/product-service";
 import { SupabaseCategoryRepository } from "@/lib/products/supabase-category-repository";
+import { SupabaseContactRepository } from "@/lib/contacts/supabase-contact-repository";
+import { supplierChoices } from "@/lib/purchasing/supplier-choices";
 import { createClient } from "@/lib/supabase/server";
 
 // Add a product (T-INV-2). Owners and managers only (PRD 01 Roles).
@@ -23,9 +25,11 @@ export default async function NewProductPage({
     return <NotAllowed />;
 
   const t = await getTranslations("Products.form");
-  const categories = await new SupabaseCategoryRepository(
-    await createClient(),
-  ).list(membership.shop.id);
+  const supabase = await createClient();
+  const [categories, contacts] = await Promise.all([
+    new SupabaseCategoryRepository(supabase).list(membership.shop.id),
+    new SupabaseContactRepository(supabase).list(membership.shop.id),
+  ]);
 
   const { barcode } = await searchParams;
   const initialBarcode =
@@ -38,6 +42,7 @@ export default async function NewProductPage({
       <PageHeader title={t("addTitle")} />
       <ProductForm
         categories={categories}
+        suppliers={supplierChoices(contacts)}
         decimals={moneyDecimals(membership.shop.currency)}
         shopId={membership.shop.id}
         initialBarcode={initialBarcode}

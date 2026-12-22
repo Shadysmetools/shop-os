@@ -288,7 +288,9 @@
       "openingWholeUnits": "Pieces and boxes are whole numbers",
       "noAnswer": "No answer. Check your internet, then save again. It won't be saved twice.",
       "noAnswerCheck": "No answer, so it may be saved already. Check your internet, then look in a new tab before you save again.",
-      "noAnswerCategory": "No answer. Check your internet, then save again. If it says you already have this category, the first try worked."
+      "noAnswerCategory": "No answer. Check your internet, then save again. If it says you already have this category, the first try worked.",
+      "supplierInvalid": "Choose a supplier from the list",
+      "supplierNotFound": "This supplier isn't in your shop any more. Choose another one."
     },
     "list": {
       "title": "Products",
@@ -348,7 +350,10 @@
       "name": "Product name",
       "openingStock": "Quantity you have now",
       "openingStockHint": "Leave it empty if you have none yet.",
-      "moreDetails": "More details"
+      "moreDetails": "More details",
+      "supplier": "Default supplier",
+      "noSupplier": "No default supplier",
+      "supplierHint": "Low stock uses it to fill a purchase order."
     },
     "categories": {
       "title": "Categories",
@@ -478,7 +483,14 @@
     "product": "Product",
     "onHand": "On hand",
     "minStock": "Minimum",
-    "since": "Low since"
+    "since": "Low since",
+    "supplier": "Supplier",
+    "order": {
+      "title": "Order what's low",
+      "hint": "Opens a draft purchase order with enough to reach twice the min stock, at the last cost. Check it, then save.",
+      "from": "Order from {supplier} ({count, plural, one {# product} other {# products}})",
+      "noSupplier": "Order the ones with no supplier ({count, plural, one {# product} other {# products}})"
+    }
   },
   "Welcome": {
     "title": "Name your shop",
@@ -934,7 +946,8 @@
       "removeOf": "Remove {name}",
       "total": "Total",
       "save": "Save",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "fromLowStock": "Filled in from Low stock: enough to reach twice the min stock. Change anything before saving."
     },
     "detail": {
       "type": "Purchase order",

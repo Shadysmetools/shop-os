@@ -17,6 +17,7 @@ const textFields = [
   "sku",
   "barcode",
   "categoryId",
+  "defaultSupplierId", // T-PUR-1
   "unit",
 ] as const;
 

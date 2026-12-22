@@ -32,6 +32,11 @@ const productFields = z.object({
     (value) => (value === "" || value === undefined ? null : value),
     z.uuid({ error: "categoryInvalid" }).nullable(),
   ),
+  // T-PUR-1: fills a purchase order from the low-stock list.
+  defaultSupplierId: z.preprocess(
+    (value) => (value === "" || value === undefined ? null : value),
+    z.uuid({ error: "supplierInvalid" }).nullable(),
+  ),
   unit: z.enum(units, { error: "unitInvalid" }).default("piece"),
   costPrice: piastres,
   salePrice: piastres,
