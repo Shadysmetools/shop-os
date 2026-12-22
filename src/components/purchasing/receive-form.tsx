@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   startTransition,
   useActionState,
+  useEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -69,9 +70,20 @@ export function ReceiveForm({
   );
   const [note, setNote] = useState("");
   // The lines over the rest that the person said yes to.
-  const [question, setQuestion] = useState<string | null>(null);
+  const [question, setQuestion] = useState<{
+    productId: string;
+    name: string;
+    left: string;
+  } | null>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  // The question gets the focus, so a phone shows it and a screen reader
+  // reads it.
+  useEffect(() => {
+    if (question) dialog.current?.focus();
+  }, [question]);
+  const focus = (id: string) =>
+    requestAnimationFrame(() => document.getElementById(id)?.focus());
   const [agreed, setAgreed] = useState(false);
-  const [tried, setTried] = useState(false);
   const [clientError, setClientError] = useState<string | null>(null);
 
   // Empty or 0: nothing of it came this time.
@@ -95,7 +107,6 @@ export function ReceiveForm({
 
   function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    setTried(true);
     const sent = [];
     for (const [i, row] of rows.entries()) {
       const qty = qtys[i];
@@ -122,21 +133,25 @@ export function ReceiveForm({
       const first = over[0];
       const line = order.lines.find((l) => l.productId === first.productId)!;
       const unit = t(`units.${line.unit}`);
-      return setQuestion(
-        t("receive.overQuestion", {
-          name: productName(line, locale),
-          left: `${formatQty(first.left, locale, false)} ${unit}`,
-        }),
-      );
+      return setQuestion({
+        productId: first.productId,
+        name: productName(line, locale),
+        left: `${formatQty(first.left, locale, false)} ${unit}`,
+      });
     }
-    if (over.length > 0 && !checked.input.note)
-      return setClientError("noteRequired");
+    if (over.length > 0 && !checked.input.note) {
+      setClientError("noteRequired");
+      return focus("note");
+    }
     if (!canSend()) return;
     setClientError(null);
     startTransition(() => formAction(data));
   }
 
-  const error = clientError ?? (pending ? undefined : state.formError);
+  const error =
+    clientError === "noteRequired"
+      ? undefined // shown on the note itself
+      : (clientError ?? (pending ? undefined : state.formError));
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
       <ul aria-label={t("detail.lines")} className="flex flex-col gap-3">
@@ -198,8 +213,9 @@ export function ReceiveForm({
                       edit(line.productId, { cost: e.target.value })
                     }
                     onKeyDown={noEnter}
+                    // Only for a line that came: a skipped one isn't saved.
                     error={
-                      cost.ok || (!tried && qty === null)
+                      cost.ok || qty === null
                         ? undefined
                         : t(`errors.${cost.error}`)
                     }
@@ -215,6 +231,9 @@ export function ReceiveForm({
         name="note"
         label={t("receive.note")}
         hint={t("receive.noteHint")}
+        error={
+          clientError === "noteRequired" ? t("errors.noteRequired") : undefined
+        }
         maxLength={200}
         autoComplete="off"
         value={note}
@@ -228,14 +247,29 @@ export function ReceiveForm({
 
       {question && !agreed && (
         <div
+          ref={dialog}
+          tabIndex={-1}
           role="alertdialog"
           aria-labelledby="over-question"
+          aria-describedby="over-note"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              setQuestion(null);
+              focus(`qty-${question.productId}`);
+            }
+          }}
           className={`${cardClass} flex flex-col gap-3 border-amber-500`}
         >
           <p id="over-question" className="font-medium">
-            {question}
+            {/* Each in its own direction: a Latin name in Arabic. */}
+            {t.rich("receive.overQuestion", {
+              name: question.name,
+              left: question.left,
+              b: (chunks) => <bdi>{chunks}</bdi>,
+              n: (chunks) => <bdi dir="ltr">{chunks}</bdi>,
+            })}
           </p>
-          <p className="text-sm text-muted-foreground">
+          <p id="over-note" className="text-sm text-muted-foreground">
             {t("receive.overNote")}
           </p>
           <div className="flex flex-wrap gap-2">
@@ -244,7 +278,10 @@ export function ReceiveForm({
               onClick={() => {
                 setAgreed(true);
                 setQuestion(null);
-                if (!note.trim()) setClientError("noteRequired");
+                if (!note.trim()) {
+                  setClientError("noteRequired");
+                  focus("note");
+                }
               }}
             >
               {t("receive.overYes")}
@@ -252,7 +289,10 @@ export function ReceiveForm({
             <Button
               type="button"
               variant="outline"
-              onClick={() => setQuestion(null)}
+              onClick={() => {
+                setQuestion(null);
+                focus(`qty-${question.productId}`);
+              }}
             >
               {t("receive.overNo")}
             </Button>

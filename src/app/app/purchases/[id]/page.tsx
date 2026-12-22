@@ -148,9 +148,11 @@ export default async function PurchaseOrderPage({
                   </p>
                   {order.status !== "draft" && (
                     <p className="text-sm font-medium tabular-nums">
-                      {t("detail.received", {
+                      {t.rich("detail.received", {
                         received: formatQty(line.qtyReceived, locale, false),
                         ordered: formatQty(line.qty, locale, false),
+                        // One left-to-right run: "6 / 10", never "10 / 6".
+                        n: (chunks) => <bdi dir="ltr">{chunks}</bdi>,
                       })}
                     </p>
                   )}
@@ -180,8 +182,9 @@ export default async function PurchaseOrderPage({
                     {formatDateTime(receipt.receivedAt, locale)}
                     {receipt.receivedByName && (
                       <span className="ms-2 text-sm font-normal text-muted-foreground">
-                        {t("detail.receivedBy", {
+                        {t.rich("detail.receivedBy", {
                           name: receipt.receivedByName,
+                          b: (chunks) => <bdi>{chunks}</bdi>,
                         })}
                       </span>
                     )}

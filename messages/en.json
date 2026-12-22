@@ -959,10 +959,10 @@
       "lines": "Products",
       "total": "Total",
       "edit": "Edit",
-      "received": "Received {received} / {ordered}",
+      "received": "Received <n>{received} / {ordered}</n>",
       "history": "Receiving history",
       "historyEmpty": "Nothing has arrived yet.",
-      "receivedBy": "By {name}"
+      "receivedBy": "By <b>{name}</b>"
     },
     "steps": {
       "send": "Mark sent",
@@ -1015,7 +1015,7 @@
       "note": "Note",
       "noteHint": "Needed when more than ordered arrived. Say why.",
       "save": "Save delivery",
-      "overQuestion": "You can receive at most {left} of {name}. Receive more anyway?",
+      "overQuestion": "You can receive at most <n>{left}</n> of <b>{name}</b>. Receive more anyway?",
       "overNote": "Write in the note why more came (for example: a free box).",
       "overYes": "Yes, receive it",
       "overNo": "No, change it",

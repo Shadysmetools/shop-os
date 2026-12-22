@@ -959,10 +959,10 @@
       "lines": "البضاعة",
       "total": "الإجمالي",
       "edit": "عدّل",
-      "received": "وصل {received} / {ordered}",
+      "received": "وصل <n>{received} / {ordered}</n>",
       "history": "سجل الاستلام",
       "historyEmpty": "لسه مفيش حاجة وصلت.",
-      "receivedBy": "استلمها {name}"
+      "receivedBy": "استلمها <b>{name}</b>"
     },
     "steps": {
       "send": "علّمه إنه اتبعت",
@@ -1015,7 +1015,7 @@
       "note": "ملاحظة",
       "noteHint": "لازم لو وصل أكتر من المطلوب. اكتب ليه.",
       "save": "احفظ التوريدة",
-      "overQuestion": "أقصى حاجة تستلمها من {name} هي {left}. تستلم أكتر برضه؟",
+      "overQuestion": "أقصى حاجة تستلمها من <b>{name}</b> هي <n>{left}</n>. تستلم أكتر برضه؟",
       "overNote": "اكتب في الملاحظة ليه جه أكتر (مثلاً: كرتونة هدية).",
       "overYes": "أيوه، استلمه",
       "overNo": "لأ، هغيّره",

@@ -391,10 +391,19 @@ test("receive goods: 6 of 10, then the rest; more than ordered asks and needs a 
   await expect(hoda.getByRole("alertdialog")).toContainText(
     "You can receive at most 5 pieces of Face cream",
   );
+  // The question gets the focus; "No" goes back to the box to change it.
+  await expect(hoda.getByRole("alertdialog")).toBeFocused();
+  await button(hoda, "No, change it").click();
+  await expect(receiving).toBeFocused();
+  await button(hoda, "Save delivery").click();
   await button(hoda, "Yes, receive it").click();
-  await expect(hoda.getByRole("main").getByRole("alert")).toHaveText(
-    "More than ordered arrived: write why in the note.",
-  );
+  // "Yes": then the note, with its own error on it.
+  const noteBox = hoda.getByLabel("Note");
+  await expect(noteBox).toBeFocused();
+  await expect(noteBox).toHaveAttribute("aria-invalid", "true");
+  await expect(
+    hoda.getByText("More than ordered arrived: write why in the note."),
+  ).toBeVisible();
   expect(await onHand()).toBe(10);
   await hoda.getByLabel("Note").fill("Two free boxes");
   await button(hoda, "Save delivery").click();
