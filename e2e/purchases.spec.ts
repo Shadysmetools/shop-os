@@ -1,0 +1,181 @@
+import { expect, test, type Browser, type Page } from "@playwright/test";
+
+import {
+  asAdmin,
+  rowsOf,
+  signUp,
+  type TestUser,
+} from "../src/test/local-supabase";
+
+// T-PUR-1: purchase orders on the screens. Hoda (owner) orders from her
+// supplier; Karim (cashier) can't see purchase orders at all (they are cost
+// prices). Needs local Supabase (`pnpm db:start`).
+
+const password = "a-good-password-1";
+const origin = "http://localhost:3000";
+
+async function makeShop() {
+  const id = crypto.randomUUID().slice(0, 8);
+  const name = `Buy ${id}`;
+  const add = async (table: string, row: object) => {
+    const added = await asAdmin("POST", table, row);
+    expect(added.status, JSON.stringify(added.body)).toBe(201);
+    return rowsOf(added)[0];
+  };
+  const { user: hoda } = await signUp(
+    `buy-owner-${id}@example.com`,
+    { shop_name: name, full_name: "Hoda Samy" },
+    password,
+  );
+  const shopId = rowsOf(
+    await asAdmin("GET", `shops?select=id&name=eq.${encodeURIComponent(name)}`),
+  )[0].id as string;
+  const { user: karim } = await signUp(
+    `buy-cashier-${id}@example.com`,
+    { full_name: "Karim Nabil" },
+    password,
+  );
+  await add("shop_members", {
+    shop_id: shopId,
+    user_id: karim!.id,
+    role: "cashier",
+  });
+  await add("contacts", {
+    shop_id: shopId,
+    type: "supplier",
+    name: "Nile Cosmetics",
+    phone: "+201001110001",
+  });
+  await add("contacts", {
+    shop_id: shopId,
+    type: "customer",
+    name: "Nile Customer",
+    phone: "+201001110002",
+  });
+  for (const [name_en, cost] of [
+    ["Face cream", 2500],
+    ["Hair oil", 0],
+  ] as const) {
+    const product = await add("products", {
+      shop_id: shopId,
+      name_en,
+      unit: "piece",
+      sale_price: cost * 2,
+    });
+    await asAdmin("PATCH", `product_costs?product_id=eq.${product.id}`, {
+      cost_price: cost,
+    });
+  }
+  return { shopId, hoda: hoda!, karim: karim! };
+}
+
+async function logIn(browser: Browser, { email }: TestUser) {
+  const context = await browser.newContext();
+  await context.addCookies([{ name: "NEXT_LOCALE", value: "en", url: origin }]);
+  const page = await context.newPage();
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/app$/);
+  return page;
+}
+
+const button = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
+const title = (page: Page) => page.getByRole("heading", { level: 1 });
+
+async function addProduct(page: Page, name: string) {
+  await page.getByLabel(/Find a product/).fill(name.slice(0, 5));
+  await page.getByRole("button", { name: new RegExp(name) }).click();
+}
+
+test("the owner orders from a supplier, edits it, marks it sent and cancels it", async ({
+  browser,
+}) => {
+  const shop = await makeShop();
+  const hoda = await logIn(browser, shop.hoda);
+  await hoda.goto("/app/more");
+  await hoda.getByRole("main").getByRole("link", { name: "Purchases" }).click();
+  await expect(title(hoda)).toHaveText("No purchase orders yet");
+  await hoda.getByRole("link", { name: "New purchase order" }).click();
+
+  // Only suppliers can be picked, not a customer with the same name.
+  await hoda.getByLabel("Find a supplier by name or phone").fill("nile");
+  await expect(hoda.getByRole("button", { name: /Nile Customer/ })).toHaveCount(
+    0,
+  );
+  await hoda.getByRole("button", { name: /Nile Cosmetics/ }).click();
+
+  await addProduct(hoda, "Face cream");
+  await addProduct(hoda, "Hair oil");
+  // The cost starts at what it costs now.
+  await expect(hoda.getByLabel("Cost of Face cream")).toHaveValue("25.00");
+  // No cost yet: nothing to start from, so it must be typed.
+  await expect(hoda.getByLabel("Cost of Hair oil")).toHaveValue("");
+  const total = hoda.getByText(/^Total/).locator("..");
+  await hoda.getByLabel("Quantity of Face cream").fill("12");
+  await hoda.getByLabel("Quantity of Hair oil").fill("1.5");
+  await button(hoda, "Save").click();
+  await expect(
+    hoda.getByText("Pieces and boxes are whole numbers.").first(),
+  ).toBeVisible();
+  await hoda.getByLabel("Quantity of Hair oil").fill("10");
+  // No total while a line is wrong.
+  await expect(total).toContainText("-");
+  await hoda.getByLabel("Cost of Hair oil").fill("11.50");
+  await expect(total).toContainText("415.00");
+  await button(hoda, "Save").click();
+
+  await expect(title(hoda)).toHaveText(/PO-0001\s*Draft/);
+  // 12 × 25.00 + 10 × 11.50 = 415.00
+  await expect(hoda.getByText("415.00").last()).toBeVisible();
+  const poId = hoda.url().split("/").pop()!;
+  const lines = rowsOf(
+    await asAdmin(
+      "GET",
+      `purchase_lines?po_id=eq.${poId}&select=qty_ordered,unit_cost&order=position`,
+    ),
+  );
+  expect(lines).toEqual([
+    { qty_ordered: 12, unit_cost: 2500 },
+    { qty_ordered: 10, unit_cost: 1150 },
+  ]);
+
+  await hoda.getByRole("link", { name: "Edit" }).click();
+  await hoda.getByRole("button", { name: "Remove Hair oil" }).click();
+  await button(hoda, "Save").click();
+  await expect(title(hoda)).toHaveText(/PO-0001\s*Draft/);
+
+  await button(hoda, "Mark sent").click();
+  await expect(title(hoda)).toHaveText(/PO-0001\s*Sent/);
+  await expect(button(hoda, "Mark sent")).toHaveCount(0);
+
+  await button(hoda, "Cancel order").click();
+  await button(hoda, "Yes, cancel it").click();
+  await expect(title(hoda)).toHaveText(/PO-0001\s*Cancelled/);
+  await expect(hoda.getByRole("link", { name: "Edit" })).toHaveCount(0);
+  expect(
+    rowsOf(
+      await asAdmin("GET", `purchase_orders?id=eq.${poId}&select=status,total`),
+    ),
+  ).toEqual([{ status: "cancelled", total: 30000 }]);
+
+  await hoda.goto("/app/purchases?status=cancelled");
+  await expect(
+    hoda.getByRole("list", { name: "Purchase orders" }),
+  ).toContainText("Nile Cosmetics");
+  await hoda.goto("/app/purchases?status=draft");
+  await expect(hoda.getByText("No purchase orders here.")).toBeVisible();
+});
+
+test("a cashier has no purchase orders", async ({ browser }) => {
+  const shop = await makeShop();
+  const karim = await logIn(browser, shop.karim);
+  await karim.goto("/app/more");
+  await expect(karim.getByRole("link", { name: "Purchases" })).toHaveCount(0); // menu and More
+  await karim.goto("/app/purchases");
+  await expect(title(karim)).toHaveText("Not allowed");
+  await karim.goto("/app/purchases/new");
+  await expect(title(karim)).toHaveText("Not allowed");
+});

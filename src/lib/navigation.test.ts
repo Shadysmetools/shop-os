@@ -31,23 +31,31 @@ describe("tabs", () => {
 });
 
 describe("moreLinks", () => {
-  it("owner: Quick sale, Sales, Approvals, Contacts, Staff and Settings", () => {
+  it("owner: Quick sale, Sales, Approvals, Purchases, Contacts, Staff and Settings", () => {
     expect(moreLinks("owner").map((l) => l.label)).toEqual([
       "quickSale",
       "sales",
       "approvals",
+      "purchases",
       "contacts",
       "staff",
       "settings",
     ]);
   });
-  it("manager and cashier: Quick sale, Sales and Contacts", () => {
-    for (const role of ["manager", "cashier"] as const)
-      expect(moreLinks(role).map((l) => l.label)).toEqual([
-        "quickSale",
-        "sales",
-        "contacts",
-      ]);
+  it("manager: Quick sale, Sales, Purchases and Contacts", () => {
+    expect(moreLinks("manager").map((l) => l.label)).toEqual([
+      "quickSale",
+      "sales",
+      "purchases",
+      "contacts",
+    ]);
+  });
+  it("cashier: no Purchases (they are cost prices, T-INV-8)", () => {
+    expect(moreLinks("cashier").map((l) => l.label)).toEqual([
+      "quickSale",
+      "sales",
+      "contacts",
+    ]);
   });
 });
 

@@ -91,6 +91,7 @@
       "products": "Products",
       "lowStock": "Low stock",
       "lowStockCount": "Low stock: {count, plural, one {# product} other {# products}}",
+      "purchases": "Purchases",
       "contacts": "Contacts",
       "sales": "Sales",
       "quickSale": "Quick sale",
@@ -879,6 +880,101 @@
       "share": "Share on WhatsApp",
       "shareFailed": "The link couldn't be made. Check your internet and try again.",
       "message": "{shop}: invoice {number}, {total}. Open it here (the link works for 7 days):"
+    }
+  },
+  "Purchases": {
+    "statuses": {
+      "draft": "Draft",
+      "sent": "Sent",
+      "partially_received": "Partly received",
+      "received": "Received",
+      "cancelled": "Cancelled"
+    },
+    "units": {
+      "piece": "pieces",
+      "box": "boxes",
+      "kg": "kg",
+      "liter": "liters"
+    },
+    "list": {
+      "title": "Purchase orders",
+      "add": "New purchase order",
+      "emptyTitle": "No purchase orders yet",
+      "emptyBody": "Order goods from a supplier here, so you know what is on the way.",
+      "filterLabel": "Show by status",
+      "all": "All",
+      "none": "No purchase orders here.",
+      "oneSupplier": "Only {name}.",
+      "someSupplier": "Only one supplier.",
+      "allSuppliers": "All suppliers"
+    },
+    "form": {
+      "newTitle": "New purchase order",
+      "editTitle": "Edit {number}",
+      "supplier": "Supplier",
+      "findSupplier": "Find a supplier by name or phone",
+      "noSuppliers": "No supplier found. Only contacts marked as supplier show here.",
+      "change": "Change supplier",
+      "expectedDate": "Expected on",
+      "expectedDateHint": "Optional",
+      "products": "Products",
+      "findProduct": "Find a product by name, or scan it",
+      "findProductHint": "The cost starts at what it costs now. Change it to what the supplier asks.",
+      "noProducts": "No product found.",
+      "searching": "Searching...",
+      "found": "{count, plural, one {# found} other {# found}}",
+      "added": "{name} added",
+      "empty": "No products yet. Find one above.",
+      "lines": "Products ordered",
+      "qty": "Quantity ({unit})",
+      "qtyOf": "Quantity of {name}",
+      "cost": "Cost each",
+      "costOf": "Cost of {name}",
+      "remove": "Remove",
+      "removeOf": "Remove {name}",
+      "total": "Total",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "detail": {
+      "type": "Purchase order",
+      "back": "Purchase orders",
+      "supplier": "Supplier",
+      "expected": "Expected on",
+      "noDate": "Not set",
+      "date": "Made",
+      "lines": "Products",
+      "total": "Total",
+      "edit": "Edit"
+    },
+    "steps": {
+      "send": "Mark sent",
+      "cancel": "Cancel order",
+      "cancelQuestion": "Cancel this purchase order? Stock doesn't change.",
+      "cancelYes": "Yes, cancel it",
+      "keep": "No, keep it"
+    },
+    "errors": {
+      "generic": "Something went wrong. Try again.",
+      "notAllowed": "Only the owner or a manager can do this.",
+      "shopChanged": "You switched shop in another tab. Open this page again.",
+      "noAnswer": "We didn't hear back. Tap Save again: it won't make a second order.",
+      "noAnswerStep": "We didn't hear back. Open the order again to see if it worked.",
+      "notFound": "This purchase order doesn't exist.",
+      "illegalMove": "This order can't do that any more. Open it again.",
+      "locked": "This order can't be changed any more: it was cancelled, or goods arrived.",
+      "supplierRequired": "Pick a supplier.",
+      "supplierNotFound": "Pick a supplier from the list.",
+      "productNotFound": "A product is gone. Remove it and try again.",
+      "linesRequired": "Add at least one product.",
+      "invalidLines": "Check the quantities and costs.",
+      "fixLines": "Check the quantities and costs.",
+      "wholeUnits": "Pieces and boxes are whole numbers.",
+      "qtyInvalid": "Type a quantity above 0.",
+      "costInvalid": "Type a cost, like 25.50.",
+      "totalTooBig": "The total is too big.",
+      "invalidDate": "Pick a date.",
+      "searchFailed": "The search didn't work. Try again."
     }
   }
 }

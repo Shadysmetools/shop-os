@@ -18,6 +18,7 @@ const items: { href: string; label: string; action?: Action }[] = [
     label: "approvals",
     action: "discounts.approveOver20",
   },
+  { href: "/app/purchases", label: "purchases", action: "products.manage" },
   { href: "/app/contacts", label: "contacts", action: "contacts.manage" },
   { href: "/app/staff", label: "staff", action: "staff.manage" },
   { href: "/app/settings", label: "settings", action: "settings.manage" },
