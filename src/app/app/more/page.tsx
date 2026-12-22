@@ -11,7 +11,7 @@ import { moreLinks } from "@/lib/navigation";
 import { pendingApprovalsCount } from "@/lib/sales/pending-count";
 
 // T-UX-3: "More" on the phone tab bar. The pages without a tab of their
-// own (Sales, Contacts, Staff, Settings: by role), the language switch and Log out, which
+// own (Sales, Purchases, Contacts, Staff, Settings: by role), the language switch and Log out, which
 // left the phone header so the shop name fits.
 export default async function MorePage() {
   await requireUser();
