@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { saleIdParam } from "@/lib/validation/sales";
 
 import { renderInvoicePdf } from "./invoice-pdf";
-import { logoForPdf } from "./logo";
+import { shopForPdf } from "./shop-for-pdf";
 
 /**
  * T-SAL-7: the PDF of an invoice of my open shop, in the language on my
@@ -23,29 +23,16 @@ export async function loadInvoicePdf(id: string) {
 
   const supabase = await createClient();
   const shopId = membership.shop.id;
-  const [sale, shop] = await Promise.all([
-    new SupabaseSalesRepository(supabase).get(shopId, saleId.data),
-    supabase
-      .from("shops")
-      .select("name, currency, phone, address, logo_url")
-      .eq("id", shopId)
-      .single(),
-  ]);
+  const sale = await new SupabaseSalesRepository(supabase).get(
+    shopId,
+    saleId.data,
+  );
   if (sale?.type !== "invoice" || sale.status !== "posted") return null;
-  if (shop.error) throw new Error("Could not read the shop");
-
-  const { logo_url: logoPath, ...details } = shop.data;
-  const logo = logoPath
-    ? await supabase.storage.from("shop-logos").download(logoPath)
-    : null;
-  // Without its logo is better than no invoice.
-  if (logo?.error) console.error("Invoice logo failed", logo.error.message);
+  const { shop, logo } = await shopForPdf(supabase, shopId);
   const pdf = await renderInvoicePdf({
     sale,
-    shop: details,
-    logo: logo?.data
-      ? await logoForPdf(new Uint8Array(await logo.data.arrayBuffer()))
-      : null,
+    shop,
+    logo,
     locale: (await getLocale()) === "en" ? "en" : "ar",
     t: await getTranslations("Sales"),
   });

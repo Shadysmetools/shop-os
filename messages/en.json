@@ -975,6 +975,15 @@
       "totalTooBig": "The total is too big.",
       "invalidDate": "Pick a date.",
       "searchFailed": "The search didn't work. Try again."
+    },
+    "pdf": {
+      "product": "Product",
+      "qty": "Quantity",
+      "share": "Share on WhatsApp",
+      "download": "Download PDF",
+      "shareFailed": "The WhatsApp link didn't work. Try again.",
+      "message": "Purchase order {number} from {shop}. Total {total}.",
+      "sendHint": "Sent it on WhatsApp? Tap Mark sent."
     }
   }
 }
