@@ -335,3 +335,34 @@ from sold s
 join lines l on l.document_id = s.id
 cross join (values (-1, 'sale'), (1, 'returned')) as v (qty, type)
 order by v.qty;
+
+-- A draft purchase order each (T-PUR-1): 10 of the same product from the
+-- shop's supplier, at its cost. One statement: lines are added while the
+-- order is a draft.
+insert into public.doc_counters (shop_id, doc_type, last_number)
+values
+  ('5a000000-0000-4000-8000-00000000000a', 'purchase_order', 1),
+  ('5b000000-0000-4000-8000-00000000000b', 'purchase_order', 1);
+
+with po as (
+  insert into public.purchase_orders
+    (shop_id, number, supplier_id, total, created_by)
+  select c.shop_id, 'PO-0001', c.id, 10 * pc.cost_price, v.created_by::uuid
+  from (values
+    ('+20220000012', 'CASE-IP15-BLK', 'a0000000-0000-4000-8000-000000000001'),
+    ('+201000000013', 'LIP-RED', 'b0000000-0000-4000-8000-000000000002')
+  ) as v (phone, sku, created_by)
+  join public.contacts c on c.phone = v.phone
+  join public.products p on p.shop_id = c.shop_id and p.sku = v.sku
+  join public.product_costs pc on pc.product_id = p.id
+  returning shop_id, id, total
+)
+insert into public.purchase_lines
+  (shop_id, po_id, position, product_id, name_ar, name_en, unit, qty_ordered,
+   unit_cost, line_total)
+select po.shop_id, po.id, 1, p.id, p.name_ar, p.name_en, p.unit, 10,
+  pc.cost_price, po.total
+from po
+join public.products p
+  on p.shop_id = po.shop_id and p.sku in ('CASE-IP15-BLK', 'LIP-RED')
+join public.product_costs pc on pc.product_id = p.id;
