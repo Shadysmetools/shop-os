@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { extractText, getDocumentProxy } from "unpdf";
 
 import {
   asAdmin,
@@ -169,13 +170,71 @@ test("the owner orders from a supplier, edits it, marks it sent and cancels it",
   await expect(hoda.getByText("No purchase orders here.")).toBeVisible();
 });
 
-test("a cashier has no purchase orders", async ({ browser }) => {
+test("the PDF goes to the supplier on WhatsApp; a cashier can't get it", async ({
+  browser,
+}) => {
   const shop = await makeShop();
+  const hoda = await logIn(browser, shop.hoda);
+  await hoda.goto("/app/purchases/new");
+  await hoda.getByLabel("Find a supplier by name or phone").fill("nile");
+  await hoda.getByRole("button", { name: /Nile Cosmetics/ }).click();
+  await addProduct(hoda, "Face cream");
+  await hoda.getByLabel("Quantity of Face cream").fill("4");
+  await button(hoda, "Save").click();
+  await expect(title(hoda)).toHaveText(/PO-0001\s*Draft/);
+  const order = hoda.url();
+  const shareLink = hoda.getByRole("link", { name: "Share on WhatsApp" });
+  await expect(shareLink).toHaveAttribute("target", "_blank");
+
+  // The supplier's chat, with a link that opens the PDF without an account.
+  const res = await hoda.request.get(`${order}/share`, { maxRedirects: 0 });
+  expect(res.status()).toBe(303);
+  const chat = new URL(res.headers().location);
+  expect(chat.origin + chat.pathname).toBe("https://wa.me/201001110001");
+  const message = chat.searchParams.get("text")!;
+  expect(message).toContain("PO-0001");
+  expect(message).toContain("Buy "); // the shop's name
+  expect(message).toContain("100.00");
+  const opened = await fetch(message.match(/https?:\S+/)![0]);
+  expect(opened.status).toBe(200);
+  expect(opened.headers.get("content-type")).toBe("application/pdf");
+  const doc = await getDocumentProxy(
+    new Uint8Array(await opened.arrayBuffer()),
+  );
+  const text = (await extractText(doc, { mergePages: true })).text;
+  expect(text).toContain("PO-0001");
+  expect(text).toContain("100.00"); // 4 × 25.00
+
+  const pdf = await hoda.request.get(`${order}/pdf`);
+  expect(pdf.status()).toBe(200);
+  expect(pdf.headers()["content-disposition"]).toContain("PO-0001.pdf");
+
+  await button(hoda, "Mark sent").click();
+  await expect(title(hoda)).toHaveText(/PO-0001\s*Sent/);
+
+  // A cashier: no menu, no pages, no PDF.
   const karim = await logIn(browser, shop.karim);
   await karim.goto("/app/more");
-  await expect(karim.getByRole("link", { name: "Purchases" })).toHaveCount(0); // menu and More
-  await karim.goto("/app/purchases");
-  await expect(title(karim)).toHaveText("Not allowed");
-  await karim.goto("/app/purchases/new");
-  await expect(title(karim)).toHaveText("Not allowed");
+  await expect(karim.getByRole("link", { name: "Purchases" })).toHaveCount(0);
+  for (const path of [
+    "/app/purchases",
+    "/app/purchases/new",
+    new URL(order).pathname,
+  ]) {
+    await karim.goto(path);
+    await expect(title(karim), path).toHaveText("Not allowed");
+  }
+  for (const end of ["pdf", "share"])
+    expect(
+      (
+        await karim.request.get(`${order}/${end}`, { maxRedirects: 0 })
+      ).status(),
+    ).toBe(404);
+
+  // Cancelled: nothing to send any more.
+  await button(hoda, "Cancel order").click();
+  await button(hoda, "Yes, cancel it").click();
+  await expect(title(hoda)).toHaveText(/PO-0001\s*Cancelled/);
+  await expect(shareLink).toHaveCount(0);
+  expect((await hoda.request.get(`${order}/pdf`)).status()).toBe(404);
 });

@@ -11,11 +11,13 @@ import {
   PageHeader,
   Section,
 } from "@/components/app/page-layout";
+import { PurchaseOrderLinks } from "@/components/purchasing/purchase-order-links";
 import { PurchaseOrderSteps } from "@/components/purchasing/purchase-order-steps";
 import { buttonVariants } from "@/components/ui/button";
 import { getMyMembership, requireUser } from "@/lib/auth";
 import { formatMoney } from "@/lib/format-money";
 import { formatDate, formatDateTime, formatQty } from "@/lib/format-stock";
+import { canSharePurchaseOrder } from "@/lib/invoice-pdf/purchase-order-share";
 import { can } from "@/lib/permissions";
 import { canEdit, transition } from "@/lib/purchasing/purchase-status";
 import { SupabasePurchaseRepository } from "@/lib/purchasing/supabase-purchase-repository";
@@ -27,6 +29,7 @@ import { cn } from "@/lib/utils";
 // order is "not found".
 export default async function PurchaseOrderPage({
   params,
+  searchParams,
 }: PageProps<"/app/purchases/[id]">) {
   await requireUser();
   const membership = await getMyMembership();
@@ -68,7 +71,19 @@ export default async function PurchaseOrderPage({
             <Chip>{t(`statuses.${order.status}`)}</Chip>
           </span>
         }
+        actions={
+          canSharePurchaseOrder(order) && <PurchaseOrderLinks id={order.id} />
+        }
       />
+
+      {(await searchParams).share === "failed" && (
+        <p role="alert" className="text-sm text-destructive">
+          {t("pdf.shareFailed")}
+        </p>
+      )}
+      {order.status === "draft" && (
+        <p className="text-sm text-muted-foreground">{t("pdf.sendHint")}</p>
+      )}
 
       <dl className={cn(cardClass, "grid gap-x-6 gap-y-4 sm:grid-cols-3")}>
         <div>
