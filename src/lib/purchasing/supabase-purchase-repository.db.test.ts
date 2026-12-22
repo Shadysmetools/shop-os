@@ -59,7 +59,7 @@ const order = (over: Partial<PurchaseOrderInput> = {}): PurchaseOrderInput => ({
   expectedDate: "2027-01-10",
   lines: [
     { productId: cream, qty: 12, unitCost: 2500 },
-    { productId: oil, qty: 2.5, unitCost: 1999 },
+    { productId: oil, qty: 0.5, unitCost: 1001 },
   ],
   ...over,
 });
@@ -119,8 +119,8 @@ describe("a purchase order", () => {
       supplierId: nile,
       supplierName: "Nile Cosmetics",
       expectedDate: "2027-01-10",
-      // 12 × 25.00 + 2.5 × 19.99 = 300.00 + 49.975 → 349.98 (half goes up)
-      total: 30000 + 4998,
+      // 12 × 25.00 + 0.5 × 10.01 = 300.00 + 5.005 → 305.01 (half goes up)
+      total: 30000 + 501,
       createdByName: "Ahmed Samy",
       lines: [
         {
@@ -136,10 +136,10 @@ describe("a purchase order", () => {
           productId: oil,
           nameEn: "Oil",
           unit: "liter",
-          qty: 2.5,
-          unitCost: 1999,
+          qty: 0.5,
+          unitCost: 1001,
           qtyReceived: 0,
-          lineTotal: 4998,
+          lineTotal: 501,
         },
       ],
     });
@@ -232,12 +232,37 @@ describe("a purchase order", () => {
   it("can't receive more than ordered, or change a line under a delivery", async () => {
     const id = await draft();
     const line = `purchase_lines?po_id=eq.${id}&product_id=eq.${cream}`;
-    expect((await asAdmin("PATCH", line, { qty_received: 13 })).status).toBe(
-      400,
-    );
-    await asAdmin("PATCH", line, { qty_received: 1 });
-    for (const change of [{ qty_ordered: 20 }, { unit_cost: 1 }])
-      expect((await asAdmin("PATCH", line, change)).status).toBe(400);
+    const patch = async (path: string, change: object) =>
+      (await asAdmin("PATCH", path, change)).status;
+    // Nothing arrives on a draft: it wasn't sent.
+    expect(await patch(line, { qty_received: 1 })).toBe(400);
+    await repoFor(ahmed).markSent(shopA, id);
+    expect(await patch(line, { qty_received: 13 })).toBe(400);
+    expect(await patch(line, { qty_received: 5 })).toBeLessThan(300);
+    // What arrived can't be taken back: that would unlock the order.
+    expect(await patch(line, { qty_received: 0 })).toBe(400);
+    // Changes that keep the line's maths right, so only the lock refuses them.
+    for (const change of [
+      { position: 9 },
+      { name_en: "Other" },
+      { qty_ordered: 20, line_total: 50000 },
+    ])
+      expect(await patch(line, change), JSON.stringify(change)).toBe(400);
+    expect(
+      await patch(`purchase_orders?id=eq.${id}`, { expected_date: null }),
+    ).toBe(400);
+    const oil1 = `purchase_lines?po_id=eq.${id}&product_id=eq.${oil}`;
+    expect((await asAdmin("DELETE", oil1)).status).toBe(400);
+    // Cancelled: nothing more arrives.
+    await repoFor(ahmed).cancel(shopA, id);
+    expect(await patch(line, { qty_received: 6 })).toBe(400);
+  });
+
+  it("is never deleted, not even by the service role", async () => {
+    const id = await draft();
+    expect(
+      (await asAdmin("DELETE", `purchase_orders?id=eq.${id}`)).status,
+    ).toBe(400);
   });
 
   it("moves only as the app's map says", async () => {

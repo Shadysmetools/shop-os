@@ -204,7 +204,7 @@ create trigger purchase_orders_keep
 
 -- A line is added, changed or removed only while the order can be edited.
 -- What arrived (qty_received) is T-PUR-2's, and is the one change allowed
--- after that.
+-- after that: while the order is sent or partly received, and only upwards.
 create function private.guard_purchase_line()
 returns trigger
 language plpgsql
@@ -227,6 +227,14 @@ begin
         (old.id, old.shop_id, old.po_id, old.position, old.product_id,
          old.name_ar, old.name_en, old.unit, old.qty_ordered, old.unit_cost,
          old.line_total) then
+    -- Only what arrived changed: only while goods can arrive, and never
+    -- less (taking it back would unlock the order).
+    if new.qty_received < old.qty_received or not exists (
+      select 1 from public.purchase_orders
+      where id = new.po_id and status in ('sent', 'partially_received')
+    ) then
+      raise exception 'purchase_locked' using errcode = 'P0001';
+    end if;
     return new;
   end if;
   if (tg_op <> 'INSERT' and not private.purchase_order_editable(old.po_id))
