@@ -3,6 +3,7 @@ import { extractText, getDocumentProxy } from "unpdf";
 
 import {
   asAdmin,
+  asUser,
   rowsOf,
   signUp,
   type TestUser,
@@ -237,4 +238,69 @@ test("the PDF goes to the supplier on WhatsApp; a cashier can't get it", async (
   await expect(title(hoda)).toHaveText(/PO-0001\s*Cancelled/);
   await expect(shareLink).toHaveCount(0);
   expect((await hoda.request.get(`${order}/pdf`)).status()).toBe(404);
+});
+
+test("Create PO from low stock: one draft per supplier, twice the min stock, the last cost", async ({
+  browser,
+}) => {
+  const shop = await makeShop();
+  const hoda = await logIn(browser, shop.hoda);
+  const productId = async (name: string) =>
+    rowsOf(
+      await asAdmin(
+        "GET",
+        `products?select=id&shop_id=eq.${shop.shopId}&name_en=eq.${encodeURIComponent(name)}`,
+      ),
+    )[0].id as string;
+  const cream = await productId("Face cream");
+  const oil = await productId("Hair oil");
+
+  // The default supplier, on the product form: suppliers only.
+  await hoda.goto(`/app/products/${cream}/edit`);
+  const supplier = hoda.getByLabel("Default supplier");
+  await expect(supplier.getByRole("option")).toHaveText([
+    "No default supplier",
+    "Nile Cosmetics",
+  ]);
+  await supplier.selectOption({ label: "Nile Cosmetics" });
+  await hoda.getByLabel("Minimum stock").fill("3");
+  await hoda.getByRole("button", { name: "Save product" }).click();
+  await expect(hoda).not.toHaveURL(/\/edit$/);
+  await hoda.goto(`/app/products/${cream}/edit`);
+  await expect(supplier.locator("option:checked")).toHaveText("Nile Cosmetics");
+
+  // Hair oil: low too, with no supplier. Nothing in stock for either.
+  await asAdmin("PATCH", `products?id=eq.${oil}`, { min_stock: 2 });
+  for (const id of [cream, oil])
+    await asUser(shop.hoda, "POST", "rpc/sync_stock_alert", {
+      p_product_id: id,
+    });
+
+  await hoda.goto("/app/low-stock");
+  const fromNile = hoda.getByRole("link", {
+    name: "Order from Nile Cosmetics (1 product)",
+  });
+  await expect(
+    hoda.getByRole("link", {
+      name: "Order the ones with no supplier (1 product)",
+    }),
+  ).toBeVisible();
+  await fromNile.click();
+
+  await expect(title(hoda)).toHaveText("New purchase order");
+  await expect(hoda.getByText("Nile Cosmetics")).toBeVisible();
+  await expect(hoda.getByLabel("Quantity of Face cream")).toHaveValue("6"); // 3 × 2 − 0
+  await expect(hoda.getByLabel("Cost of Face cream")).toHaveValue("25.00");
+  await expect(hoda.getByLabel("Quantity of Hair oil")).toHaveCount(0);
+  await button(hoda, "Save").click();
+  await expect(title(hoda)).toHaveText(/PO-0001\s*Draft/);
+  await expect(hoda.getByRole("main")).toContainText("150.00");
+
+  // The ones with no supplier: pick one; no cost yet, so type it.
+  await hoda.goto("/app/low-stock");
+  await hoda
+    .getByRole("link", { name: "Order the ones with no supplier (1 product)" })
+    .click();
+  await expect(hoda.getByLabel("Quantity of Hair oil")).toHaveValue("4");
+  await expect(hoda.getByLabel("Cost of Hair oil")).toHaveValue("");
 });

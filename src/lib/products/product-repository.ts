@@ -18,6 +18,7 @@ export type Product = {
   barcode: string | null;
   categoryId: string | null;
   unit: Unit;
+  defaultSupplierId: string | null; // a contact who sells it to us (T-PUR-1)
   // piastres: 12.50 EGP = 1250. null = you may not see it (a cashier):
   // the cost lives in its own table, owner and manager only (T-INV-8).
   costPrice: number | null;
@@ -34,6 +35,7 @@ export type ProductInput = {
   sku: string | null;
   barcode: string | null;
   categoryId: string | null;
+  defaultSupplierId?: string | null; // missing = none
   unit: Unit;
   costPrice: number;
   salePrice: number;
@@ -48,6 +50,7 @@ export type ProductError =
   | "skuTaken" // another product in this shop has this SKU
   | "barcodeTaken" // another product in this shop has this barcode
   | "categoryNotFound" // no such category in this shop
+  | "supplierNotFound" // not a supplier of this shop, or archived (T-PUR-1)
   | "notFound" // no such product in this shop (or not allowed to change it)
   // T-UX-4, the opening quantity of a new product (then nothing is saved):
   | "openingInvalid" // negative, or more than 3 decimals
