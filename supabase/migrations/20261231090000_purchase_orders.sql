@@ -227,12 +227,14 @@ begin
         (old.id, old.shop_id, old.po_id, old.position, old.product_id,
          old.name_ar, old.name_en, old.unit, old.qty_ordered, old.unit_cost,
          old.line_total) then
-    -- Only what arrived changed: only while goods can arrive, and never
-    -- less (taking it back would unlock the order).
-    if new.qty_received < old.qty_received or not exists (
+    -- Nothing, or only what arrived, changed (saving a draft again rewrites
+    -- its lines as they are). What arrived changes only while goods can
+    -- arrive, and never goes down (that would unlock the order).
+    if new.qty_received is distinct from old.qty_received
+      and (new.qty_received < old.qty_received or not exists (
       select 1 from public.purchase_orders
       where id = new.po_id and status in ('sent', 'partially_received')
-    ) then
+    )) then
       raise exception 'purchase_locked' using errcode = 'P0001';
     end if;
     return new;

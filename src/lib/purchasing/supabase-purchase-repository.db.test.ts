@@ -171,8 +171,12 @@ describe("a purchase order", () => {
 
   it("saved twice with the same id is one order", async () => {
     const input = order();
-    await repoFor(ahmed).save(shopA, input);
-    await repoFor(ahmed).save(shopA, input);
+    expect(await repoFor(ahmed).save(shopA, input)).toEqual({ ok: true });
+    expect(await repoFor(ahmed).save(shopA, input)).toEqual({ ok: true });
+    // Only the date changes, the lines stay the same: still a draft to edit.
+    expect(
+      await repoFor(ahmed).save(shopA, { ...input, expectedDate: null }),
+    ).toEqual({ ok: true });
     const rows = rowsOf(
       await asAdmin("GET", `purchase_orders?id=eq.${input.id}&select=id`),
     );
