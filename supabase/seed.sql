@@ -399,3 +399,12 @@ join public.goods_receipt_lines l on l.receipt_id = r.id;
 
 update public.purchase_orders set status = 'partially_received'
 where number = 'PO-0001';
+
+-- T-PUR-3: a cost history for each shop. The starting costs above are not
+-- changes; these are, made by hand (the charger went up to 260.00, the
+-- lipstick to 62.00).
+update public.product_costs c
+set cost_price = v.cost_price
+from (values ('CHG-20W', 26000), ('LIP-RED', 6200)) as v (sku, cost_price)
+join public.products p on p.sku = v.sku
+where c.product_id = p.id;

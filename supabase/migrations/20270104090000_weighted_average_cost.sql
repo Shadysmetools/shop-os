@@ -61,7 +61,9 @@ create table public.product_cost_changes (
   receipt_id uuid,
   created_by uuid references auth.users (id) on delete set null,
   created_by_name text,
-  created_at timestamptz not null default now(),
+  -- The clock, not the transaction start: two changes in one transaction
+  -- keep their order.
+  created_at timestamptz not null default clock_timestamp(),
   foreign key (shop_id, product_id)
     references public.products (shop_id, id) on delete cascade,
   foreign key (shop_id, receipt_id)
@@ -76,10 +78,34 @@ create trigger product_cost_changes_name
 comment on function private.stock_movement_name() is
   'Shared by stock_movements, contact_ledger, contact_notes, sales_documents, purchase_orders, goods_receipts and product_cost_changes: use only created_by and created_by_name here.';
 
--- A record of the past: never changed or deleted, only with its shop.
+-- A record of the past: never changed or deleted. It goes only with its
+-- shop or its product (cascade), and a deleted account only loses its link
+-- (created_by → null; the name copied on the row stays).
+create function private.keep_cost_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'DELETE' then
+    if not exists (select 1 from public.shops where id = old.shop_id)
+      or not exists (select 1 from public.products where id = old.product_id)
+    then
+      return old;
+    end if;
+  elsif new.created_by is null
+    and to_jsonb(new) - 'created_by' = to_jsonb(old) - 'created_by'
+  then
+    return new;
+  end if;
+  raise exception 'cost_history_locked' using errcode = 'P0001';
+end;
+$$;
+revoke execute on function private.keep_cost_change() from public;
 create trigger product_cost_changes_keep
   before update or delete on public.product_cost_changes
-  for each row execute function private.keep_goods_receipt();
+  for each row execute function private.keep_cost_change();
 
 alter table public.product_cost_changes enable row level security;
 revoke all on public.product_cost_changes from anon, authenticated;
@@ -100,7 +126,19 @@ security definer
 set search_path = ''
 as $$
 begin
-  if new.cost_price is distinct from old.cost_price then
+  -- The first cost of a product (from 0, when nothing has been recorded
+  -- yet) is where it starts, not a change: creating or importing a product
+  -- sets it right after the 0 row. A delivery always counts.
+  if new.cost_price is distinct from old.cost_price
+    and not (
+      old.cost_price = 0
+      and nullif(current_setting('shop_os.cost_receipt', true), '') is null
+      and not exists (
+        select 1 from public.product_cost_changes c
+        where c.shop_id = new.shop_id and c.product_id = new.product_id
+      )
+    )
+  then
     insert into public.product_cost_changes
       (shop_id, product_id, old_cost, new_cost, receipt_id, created_by)
     values (
@@ -226,6 +264,18 @@ begin
   -- T-PUR-3: the new cost of each product, from what is on hand BEFORE this
   -- delivery (so before its stock movements below). The history trigger on
   -- product_costs records it with this receipt as the cause.
+  -- Lock the products' cost rows first, in a statement of its own: another
+  -- delivery of the same product (another order, so not held by the order
+  -- lock) waits here, and the next statement then counts its stock. Without
+  -- it both used the stock from before either (62.50 instead of 60.00).
+  perform 1
+  from public.product_costs pc
+  where pc.shop_id = p_shop_id
+    and pc.product_id in (
+      select (l ->> 'product_id')::uuid from jsonb_array_elements(p_lines) l
+    )
+  order by pc.product_id
+  for update;
   perform set_config('shop_os.cost_receipt', p_id::text, true);
   update public.product_costs pc
   set cost_price = private.new_product_cost(

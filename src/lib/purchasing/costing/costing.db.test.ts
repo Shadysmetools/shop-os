@@ -6,6 +6,7 @@ import {
   asUser,
   createUser,
   deleteUser,
+  findUserByEmail,
   rowsOf,
   type TestUser,
 } from "@/test/local-supabase";
@@ -190,14 +191,52 @@ describe("the cost history", () => {
         byName: "Ahmed Samy",
         order: { id: po, number: expect.stringMatching(/^PO-\d{4}$/) },
       },
-      // The admin set the first cost (no account): by hand, no name.
-      {
-        at: expect.any(String),
-        oldCost: 0,
-        newCost: 5000,
-        byName: null,
-        order: null,
-      },
+      // The starting cost (0 → 50.00, set right after the product was
+      // made) is not a change.
+    ]);
+  });
+
+  it("creating a product with a cost writes no history; the next change does", async () => {
+    const res = await asUser(ahmed, "POST", "rpc/create_product", {
+      p_shop_id: shopA,
+      p_product: { name_en: `New ${run}`, unit: "piece" },
+      p_cost: 4000,
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const id = res.body as string;
+    const history = new SupabaseCostHistory(clientOf(ahmed));
+    expect(await costOf(id)).toBe(4000);
+    expect(await history.list(shopA, id)).toEqual([]);
+
+    await asUser(ahmed, "PATCH", `product_costs?product_id=eq.${id}`, {
+      cost_price: 4200,
+    });
+    expect(await history.list(shopA, id)).toEqual([
+      expect.objectContaining({ oldCost: 4000, newCost: 4200, order: null }),
+    ]);
+  });
+
+  it("an account that changed a cost can still be deleted; its name stays", async () => {
+    const hany = await createUser(`cost-${run}-hany@example.com`, "Hany Adel");
+    await asAdmin("POST", "shop_members", {
+      shop_id: shopA,
+      user_id: hany.id,
+      role: "manager",
+    });
+    const id = await product(1, 100);
+    await asUser(hany, "PATCH", `product_costs?product_id=eq.${id}`, {
+      cost_price: 300,
+    });
+    await deleteUser(hany.id);
+    expect(await findUserByEmail(hany.email)).toBeFalsy();
+    expect(
+      await new SupabaseCostHistory(clientOf(ahmed)).list(shopA, id),
+    ).toEqual([
+      expect.objectContaining({
+        oldCost: 100,
+        newCost: 300,
+        byName: "Hany Adel",
+      }),
     ]);
   });
 
@@ -212,7 +251,12 @@ describe("the cost history", () => {
 
   it("nobody writes, changes or deletes it directly", async () => {
     const id = await product(1, 100);
+    // A change to protect (the starting cost isn't one).
+    await asAdmin("PATCH", `product_costs?product_id=eq.${id}`, {
+      cost_price: 200,
+    });
     const row = `product_cost_changes?product_id=eq.${id}`;
+    expect(rowsOf(await asAdmin("GET", row))).toHaveLength(1);
     expect(
       (
         await asUser(ahmed, "POST", "product_cost_changes", {
