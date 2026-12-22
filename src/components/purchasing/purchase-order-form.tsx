@@ -22,7 +22,12 @@ import { SearchPicker } from "@/components/sales/search-picker";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { displayPhone } from "@/lib/contacts/normalize-phone";
 import { formatMoney } from "@/lib/format-money";
-import { lineTotal, moneyDecimals, toMoneyInput } from "@/lib/pricing";
+import {
+  documentTotal,
+  lineTotal,
+  moneyDecimals,
+  toMoneyInput,
+} from "@/lib/pricing";
 import type { Unit } from "@/lib/products/product-repository";
 import {
   findPurchaseProductsAction,
@@ -107,7 +112,15 @@ export function PurchaseOrderForm({
     const cost = costs[i];
     return qty.ok && cost.ok ? lineTotal(qty.qty, cost.cost) : null;
   });
-  const total = totals.reduce<number>((sum, n) => sum + (n ?? 0), 0);
+  // Only when every line can be counted: a part of it would look like all.
+  const total = totals.every((n) => n !== null)
+    ? documentTotal(
+        lines.map((_, i) => ({
+          qty: (qtys[i] as { qty: number }).qty,
+          unitPrice: (costs[i] as { cost: number }).cost,
+        })),
+      )
+    : null;
 
   const form = useRef<HTMLFormElement>(null);
   const [refusals, setRefusals] = useState(0);
@@ -134,7 +147,10 @@ export function PurchaseOrderForm({
               name,
               unit: product.unit,
               qty: "1",
-              cost: toMoneyInput(product.costPrice, decimals),
+              // No cost yet (0): nothing to start from, so it is typed.
+              cost: product.costPrice
+                ? toMoneyInput(product.costPrice, decimals)
+                : "",
             },
           ],
     );
@@ -376,7 +392,9 @@ export function PurchaseOrderForm({
         )}
         <p className="flex items-baseline justify-between gap-3 text-lg font-bold">
           <span>{t("form.total")}</span>
-          <bdi className="tabular-nums">{money(total)}</bdi>
+          <bdi className="tabular-nums">
+            {total === null ? "-" : money(total)}
+          </bdi>
         </p>
       </section>
 

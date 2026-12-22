@@ -141,7 +141,6 @@ export async function findPurchaseProductsAction(
   await requireUser();
   const context = await purchasingContext();
   if ("formError" in context) return { ok: false, error: context.formError! };
-  const query = searchParam.parse(text);
   const shown = (products: Product[]) =>
     products.map(({ id, nameAr, nameEn, unit, costPrice }) => ({
       id,
@@ -151,6 +150,7 @@ export async function findPurchaseProductsAction(
       costPrice: costPrice ?? 0,
     }));
   try {
+    const query = searchParam.parse(text);
     const repo = new SupabaseProductRepository(await createClient());
     const scanned = await new ProductService(repo).findByBarcode(
       context.shopId,

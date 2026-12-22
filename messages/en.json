@@ -905,6 +905,7 @@
       "all": "All",
       "none": "No purchase orders here.",
       "oneSupplier": "Only {name}.",
+      "someSupplier": "Only one supplier.",
       "allSuppliers": "All suppliers"
     },
     "form": {
@@ -957,7 +958,7 @@
       "generic": "Something went wrong. Try again.",
       "notAllowed": "Only the owner or a manager can do this.",
       "shopChanged": "You switched shop in another tab. Open this page again.",
-      "noAnswer": "We didn't hear back. Check the purchase orders before you save again.",
+      "noAnswer": "We didn't hear back. Tap Save again: it won't make a second order.",
       "noAnswerStep": "We didn't hear back. Open the order again to see if it worked.",
       "notFound": "This purchase order doesn't exist.",
       "illegalMove": "This order can't do that any more. Open it again.",

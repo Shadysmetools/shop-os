@@ -54,7 +54,7 @@ async function makeShop() {
   });
   for (const [name_en, cost] of [
     ["Face cream", 2500],
-    ["Hair oil", 1200],
+    ["Hair oil", 0],
   ] as const) {
     const product = await add("products", {
       shop_id: shopId,
@@ -111,6 +111,9 @@ test("the owner orders from a supplier, edits it, marks it sent and cancels it",
   await addProduct(hoda, "Hair oil");
   // The cost starts at what it costs now.
   await expect(hoda.getByLabel("Cost of Face cream")).toHaveValue("25.00");
+  // No cost yet: nothing to start from, so it must be typed.
+  await expect(hoda.getByLabel("Cost of Hair oil")).toHaveValue("");
+  const total = hoda.getByText(/^Total/).locator("..");
   await hoda.getByLabel("Quantity of Face cream").fill("12");
   await hoda.getByLabel("Quantity of Hair oil").fill("1.5");
   await button(hoda, "Save").click();
@@ -118,7 +121,10 @@ test("the owner orders from a supplier, edits it, marks it sent and cancels it",
     hoda.getByText("Pieces and boxes are whole numbers.").first(),
   ).toBeVisible();
   await hoda.getByLabel("Quantity of Hair oil").fill("10");
+  // No total while a line is wrong.
+  await expect(total).toContainText("-");
   await hoda.getByLabel("Cost of Hair oil").fill("11.50");
+  await expect(total).toContainText("415.00");
   await button(hoda, "Save").click();
 
   await expect(title(hoda)).toHaveText(/PO-0001\s*Draft/);

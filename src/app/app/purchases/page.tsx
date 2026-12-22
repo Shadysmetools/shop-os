@@ -81,7 +81,9 @@ export default async function PurchasesPage({
       </nav>
       {supplier && (
         <p className="text-sm">
-          {t("list.oneSupplier", { name: orders[0]?.supplierName ?? "" })}{" "}
+          {orders[0]
+            ? t("list.oneSupplier", { name: orders[0].supplierName })
+            : t("list.someSupplier")}{" "}
           <Link href={href(status)} className="underline underline-offset-4">
             {t("list.allSuppliers")}
           </Link>

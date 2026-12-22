@@ -23,6 +23,7 @@ const files: Record<string, Action> = Object.assign(
   await import("./invite-actions"),
   await import("./member-actions"),
   await import("./product-actions"),
+  await import("./purchase-actions"),
   await import("./sales-actions"),
   await import("./settings-actions"),
   await import("./shop-actions"),
