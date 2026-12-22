@@ -472,7 +472,14 @@
     "someone": "Someone in the shop",
     "reserved": "Reserved for orders",
     "available": "Available to sell",
-    "overReserved": "Your confirmed orders need more than you have. Get more stock, or cancel an order."
+    "overReserved": "Your confirmed orders need more than you have. Get more stock, or cancel an order.",
+    "cost": {
+      "title": "Cost history",
+      "empty": "The cost hasn't changed yet.",
+      "fromOrder": "Delivery of",
+      "byHand": "Changed by hand",
+      "by": "By <b>{name}</b>"
+    }
   },
   "LowStock": {
     "title": "Low stock",
