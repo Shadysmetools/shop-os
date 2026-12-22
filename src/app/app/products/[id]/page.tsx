@@ -6,7 +6,9 @@ import { NoOpenShop } from "@/components/app/no-open-shop";
 import { Page } from "@/components/app/page";
 import { cardClass, PageHeader, Section } from "@/components/app/page-layout";
 import { AdjustStockForm } from "@/components/products/adjust-stock-form";
+import { CostHistory } from "@/components/products/cost-history";
 import { StockHistory } from "@/components/products/stock-history";
+import { SupabaseCostHistory } from "@/lib/purchasing/costing/cost-history";
 import { buttonVariants } from "@/components/ui/button";
 import { getMyMembership, getMyMemberships, requireUser } from "@/lib/auth";
 import { formatQty } from "@/lib/format-stock";
@@ -38,9 +40,14 @@ export default async function ProductPage({
   if (!product) notFound();
 
   const stock = new SupabaseStockRepository(supabase);
-  const [levels, movements] = await Promise.all([
+  const canManage = can(membership.role, "products.manage");
+  const [levels, movements, costChanges] = await Promise.all([
     stock.levels(membership.shop.id, [id]),
     stock.history(id, HISTORY_LIMIT),
+    // T-PUR-3: costs are an owner's or a manager's (T-INV-8).
+    canManage
+      ? new SupabaseCostHistory(supabase).list(membership.shop.id, id)
+      : [],
   ]);
 
   const { onHand, reserved, available } = levels.get(id) ?? {
@@ -52,7 +59,6 @@ export default async function ProductPage({
   const t = await getTranslations("Stock");
   const tUnits = await getTranslations("Products.form.units");
   const locale = (await getLocale()) === "en" ? "en" : "ar";
-  const canManage = can(membership.role, "products.manage");
   const name =
     (locale === "ar"
       ? (product.nameAr ?? product.nameEn)
@@ -136,6 +142,16 @@ export default async function ProductPage({
           canManage={canManage}
         />
       </Section>
+
+      {canManage && (
+        <Section title={t("cost.title")} titleId="cost-history">
+          <CostHistory
+            changes={costChanges}
+            currency={membership.shop.currency}
+            locale={locale}
+          />
+        </Section>
+      )}
     </Page>
   );
 }

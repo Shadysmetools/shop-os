@@ -418,3 +418,71 @@ test("receive goods: 6 of 10, then the rest; more than ordered asks and needs a 
   await karim.goto(`${second}/receive`);
   await expect(title(karim)).toHaveText("Not allowed");
 });
+
+test("weighted average cost: 10 at 50 + 10 at 60 = 55, shown in the product's cost history with its order", async ({
+  browser,
+}) => {
+  const shop = await makeShop();
+  const one = async (path: string) => rowsOf(await asAdmin("GET", path))[0];
+  const cream = (
+    await one(
+      `products?select=id&shop_id=eq.${shop.shopId}&name_en=eq.Face%20cream`,
+    )
+  ).id as string;
+  const nile = (
+    await one(`contacts?select=id&shop_id=eq.${shop.shopId}&type=eq.supplier`)
+  ).id as string;
+  // 10 on hand at 50.00.
+  await asAdmin("PATCH", `product_costs?product_id=eq.${cream}`, {
+    cost_price: 5000,
+  });
+  await asAdmin("POST", "stock_movements", {
+    shop_id: shop.shopId,
+    product_id: cream,
+    qty: 10,
+    type: "opening",
+  });
+  const po = crypto.randomUUID();
+  const lines = [{ product_id: cream, qty: 10, unit_cost: 6000 }];
+  for (const [fn, args] of [
+    [
+      "save_purchase_order",
+      {
+        p_shop_id: shop.shopId,
+        p_id: po,
+        p_supplier_id: nile,
+        p_expected_date: null,
+        p_lines: lines,
+      },
+    ],
+    ["mark_purchase_order_sent", { p_shop_id: shop.shopId, p_id: po }],
+    [
+      "receive_purchase_order",
+      {
+        p_shop_id: shop.shopId,
+        p_id: crypto.randomUUID(),
+        p_po_id: po,
+        p_lines: lines,
+      },
+    ],
+  ] as const) {
+    const res = await asUser(shop.hoda, "POST", `rpc/${fn}`, args);
+    expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+  }
+
+  const hoda = await logIn(browser, shop.hoda);
+  await hoda.goto(`/app/products/${cream}`);
+  const history = hoda.getByRole("list", { name: "Cost history" });
+  const latest = history.getByRole("listitem").first();
+  await expect(latest).toContainText("EGP 50.00 → EGP 55.00");
+  await expect(latest).toContainText("By Hoda Samy");
+  await latest.getByRole("link", { name: "PO-0001" }).click();
+  await expect(title(hoda)).toHaveText(/PO-0001\s*Received/);
+
+  // Costs are not a cashier's (T-INV-8).
+  const karim = await logIn(browser, shop.karim);
+  await karim.goto(`/app/products/${cream}`);
+  await expect(
+    karim.getByRole("heading", { name: "Cost history" }),
+  ).toHaveCount(0);
+});

@@ -82,6 +82,25 @@ stateDiagram-v2
 - Given product X has 10 units at cost 20, When 10 units arrive at cost 30, Then the new cost is 25.
 - Given on hand is 0, When units arrive at cost 30, Then the new cost is 30.
 
+**The weighted average, worked out (T-PUR-3)**
+
+```
+new cost = (on hand × old cost + qty in × cost in) / (on hand + qty in)
+```
+
+- Money is whole piastres; quantities have up to 3 decimals. The result is rounded to the nearest piastre, a half going up.
+- "On hand" is the stock **before** this delivery. If it is 0 or less, the new cost is simply the price paid ("cost in").
+- "Cost in" is the cost entered when receiving, not the cost on the purchase order (see edge cases).
+- Each line of a delivery is worked out on its own, in the same transaction as the stock. Every change of cost is kept in the product's cost history with the order that caused it; a change on the product form shows as "by hand".
+
+| On hand | Old cost | Qty in | Cost in | New cost | Why |
+|---|---|---|---|---|---|
+| 10 | 50.00 | 10 | 60.00 | (10 × 50.00 + 10 × 60.00) / 20 = **55.00** | the ticket |
+| 30 | 10.00 | 10 | 20.00 | (300.00 + 200.00) / 40 = **12.50** | weighted by quantity, not a plain average (15.00) |
+| 2.5 kg | 40.00 | 0.5 kg | 100.00 | (100.00 + 50.00) / 3 = **50.00** | decimal quantities |
+| 1 | 1.00 | 1 | 1.01 | 2.01 / 2 = 1.005 → **1.01** | half a piastre goes up |
+| 0 or −3 | 50.00 | 10 | 60.00 | **60.00** | nothing on hand: the price paid |
+
 ## Data model
 
 | Table | Key columns | Notes |
