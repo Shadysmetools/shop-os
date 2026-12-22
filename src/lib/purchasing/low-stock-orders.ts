@@ -3,15 +3,15 @@ import type { Unit } from "@/lib/products/product-repository";
 import type { SupplierChoice } from "./supplier-choices";
 
 // T-PUR-1 (PRD 05): "Create PO" on the low-stock list fills a draft purchase
-// order with one supplier's low products: (min stock × 2) − on hand, at the
-// last cost.
+// order with one supplier's low products: (min stock × 2) − available, at
+// the last cost. Available = on hand − reserved by confirmed orders.
 
 /** A low product, with who sells it to us and what it cost last. */
 export type LowItem = {
   productId: string;
   name: string;
   unit: Unit;
-  onHand: number;
+  available: number;
   minStock: number;
   supplier: SupplierChoice | null; // its default supplier
   cost: number | null; // piastres
@@ -32,8 +32,8 @@ export type LowStockOrder = {
 
 /** How many to order: back up to twice the min stock. Whole pieces and
  * boxes (rounded up), 3 decimals for kg and liters, like the stock. */
-export function reorderQty(minStock: number, onHand: number, unit: Unit) {
-  const missing = minStock * 2 - onHand;
+export function reorderQty(minStock: number, available: number, unit: Unit) {
+  const missing = minStock * 2 - available;
   if (unit === "piece" || unit === "box") return Math.ceil(missing - 1e-9);
   return Math.ceil(missing * 1000 - 1e-6) / 1000;
 }
@@ -49,7 +49,7 @@ export function lowStockOrders(items: LowItem[]): LowStockOrder[] {
       productId: item.productId,
       name: item.name,
       unit: item.unit,
-      qty: reorderQty(item.minStock, item.onHand, item.unit),
+      qty: reorderQty(item.minStock, item.available, item.unit),
       cost: item.cost,
     });
   }

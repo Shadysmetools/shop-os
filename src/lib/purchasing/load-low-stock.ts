@@ -27,18 +27,37 @@ export async function loadLowStock(
     shopId,
   );
   if (alerts.length === 0) return { alerts, items: [] };
-  const { data, error } = await supabase
-    .from("products")
-    .select(
-      "id, supplier:contacts!products_shop_id_default_supplier_id_fkey(id, name, is_active), product_costs(cost_price)",
-    )
-    .eq("shop_id", shopId)
-    .in(
-      "id",
-      alerts.map((a) => a.productId),
+  const ids = alerts.map((a) => a.productId);
+  // Ids go in the address: 100 at a time, or a long list is "URI too long".
+  const batches = [];
+  for (let i = 0; i < ids.length; i += 100)
+    batches.push(
+      supabase
+        .from("products")
+        .select(
+          "id, supplier:contacts!products_shop_id_default_supplier_id_fkey(id, name, is_active), product_costs(cost_price)",
+        )
+        .eq("shop_id", shopId)
+        .in("id", ids.slice(i, i + 100)),
     );
-  if (error) throw error;
-  const rows = new Map((data as unknown as Row[]).map((r) => [r.id, r]));
+  // PRD 05: available (on hand − reserved by confirmed orders), not on hand.
+  // A database function, so the ids go in the body.
+  const [levels, ...answers] = await Promise.all([
+    supabase.rpc("stock_levels", { p_shop_id: shopId, p_product_ids: ids }),
+    ...batches,
+  ]);
+  if (levels.error) throw levels.error;
+  const rows = new Map<string, Row>();
+  for (const { data, error } of answers) {
+    if (error) throw error;
+    for (const row of data as unknown as Row[]) rows.set(row.id, row);
+  }
+  const available = new Map(
+    (levels.data as { product_id: string; available: number }[]).map((l) => [
+      l.product_id,
+      Number(l.available),
+    ]),
+  );
   const items = alerts.map((a): LowItem => {
     const row = rows.get(a.productId);
     const cost = Array.isArray(row?.product_costs)
@@ -48,7 +67,7 @@ export async function loadLowStock(
       productId: a.productId,
       name: productName(a, locale),
       unit: a.unit as Unit,
-      onHand: a.onHand,
+      available: available.get(a.productId) ?? a.onHand,
       minStock: a.minStock,
       // Archived since it was picked: no order can go to it any more.
       supplier: row?.supplier?.is_active

@@ -1,3 +1,4 @@
+import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
 import {
@@ -8,6 +9,8 @@ import {
   rowsOf,
   type TestUser,
 } from "@/test/local-supabase";
+
+import { loadSupplierChoices } from "./supplier-choices";
 
 // T-PUR-1: a product's default supplier, used to fill a purchase order from
 // the low-stock list. Only a supplier ("supplier" or "both") of the same
@@ -97,10 +100,15 @@ it("an archived supplier stays on the products it was already on", async () => {
   });
   expect((await setSupplier(ahmed, later)).status).toBe(200);
   await asAdmin("PATCH", `contacts?id=eq.${later}`, { is_active: false });
-  const other = await asUser(ahmed, "PATCH", `products?id=eq.${product}`, {
-    min_stock: 3,
-  });
-  expect(other.status, JSON.stringify(other.body)).toBeLessThan(300);
+  // The edit form sends every field again, the supplier too.
+  const other = await asUser(
+    ahmed,
+    "PATCH",
+    `products?id=eq.${product}&select=default_supplier_id`,
+    { min_stock: 3, default_supplier_id: later },
+  );
+  expect(other.status, JSON.stringify(other.body)).toBe(200);
+  expect(rowsOf(other)[0].default_supplier_id).toBe(later);
 });
 
 it("a cashier can't set it", async () => {
@@ -114,6 +122,16 @@ it("a cashier can't set it", async () => {
   expect(rowsOf(now)[0].default_supplier_id).toBeNull();
 });
 
+it("a new product can't start with a customer or another shop's", async () => {
+  for (const key of ["customer", "otherShop"]) {
+    const res = await asUser(ahmed, "POST", "rpc/create_product", {
+      p_shop_id: shopA,
+      p_product: { name_en: `No ${key}`, default_supplier_id: contact[key] },
+    });
+    expect(res.status, key).toBe(409);
+  }
+});
+
 it("a new product can have one from the start", async () => {
   const res = await asUser(ahmed, "POST", "rpc/create_product", {
     p_shop_id: shopA,
@@ -125,4 +143,23 @@ it("a new product can have one from the start", async () => {
     `products?id=eq.${res.body as string}&select=default_supplier_id`,
   );
   expect(rowsOf(made)[0].default_supplier_id).toBe(contact.both);
+});
+
+it("the form's list: this shop's active suppliers, plus the product's own", async () => {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    {
+      global: { headers: { Authorization: `Bearer ${ahmed.token}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    },
+  );
+  const names = async (current: string | null) =>
+    (await loadSupplierChoices(supabase, shopA, current)).map((c) => c.name);
+  expect(await names(null)).toEqual(["both", "supplier"]);
+  expect(await names(contact.archived)).toEqual([
+    "archived",
+    "both",
+    "supplier",
+  ]);
 });

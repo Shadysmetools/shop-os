@@ -10,7 +10,7 @@ const item = (over: Partial<LowItem>): LowItem => ({
   productId: crypto.randomUUID(),
   name: "Cable",
   unit: "piece",
-  onHand: 1,
+  available: 1,
   minStock: 5,
   supplier: { id: "s-nile", name: "Nile" },
   cost: 2500,
@@ -18,7 +18,7 @@ const item = (over: Partial<LowItem>): LowItem => ({
 });
 
 describe("reorderQty", () => {
-  it("is twice the min stock less what is on hand", () => {
+  it("is twice the min stock less what is available", () => {
     expect(reorderQty(5, 1, "piece")).toBe(9);
     expect(reorderQty(5, 5, "box")).toBe(5);
     expect(reorderQty(5, 0, "piece")).toBe(10);
@@ -54,7 +54,7 @@ describe("lowStockOrders", () => {
 
   it("each line: how many to order and the last cost", () => {
     const [order] = lowStockOrders([
-      item({ productId: "p1", onHand: 2, minStock: 4, cost: 1250 }),
+      item({ productId: "p1", available: 2, minStock: 4, cost: 1250 }),
     ]);
     expect(order.lines).toEqual([
       { productId: "p1", name: "Cable", unit: "piece", qty: 6, cost: 1250 },

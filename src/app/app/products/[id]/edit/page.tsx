@@ -11,8 +11,7 @@ import { moneyDecimals } from "@/lib/pricing";
 import { ProductService } from "@/lib/products/product-service";
 import { SupabaseCategoryRepository } from "@/lib/products/supabase-category-repository";
 import { SupabaseProductRepository } from "@/lib/products/supabase-product-repository";
-import { SupabaseContactRepository } from "@/lib/contacts/supabase-contact-repository";
-import { supplierChoices } from "@/lib/purchasing/supplier-choices";
+import { loadSupplierChoices } from "@/lib/purchasing/supplier-choices";
 import { createClient } from "@/lib/supabase/server";
 
 // Edit a product (T-INV-2). Owners and managers only. A product of another
@@ -28,14 +27,17 @@ export default async function EditProductPage({
   const { id } = await params;
   const supabase = await createClient();
   const shopId = membership.shop.id;
-  const [product, categories, contacts] = await Promise.all([
+  const [product, categories] = await Promise.all([
     new ProductService(new SupabaseProductRepository(supabase)).get(shopId, id),
     new SupabaseCategoryRepository(supabase).list(shopId),
-    new SupabaseContactRepository(supabase).list(shopId, {
-      includeArchived: true, // the product's own may be archived
-    }),
   ]);
   if (!product) notFound();
+  // The product's own supplier too, even if archived since.
+  const suppliers = await loadSupplierChoices(
+    supabase,
+    shopId,
+    product.defaultSupplierId,
+  );
 
   const t = await getTranslations("Products.form");
   return (
@@ -44,7 +46,7 @@ export default async function EditProductPage({
       <ProductForm
         product={product}
         categories={categories}
-        suppliers={supplierChoices(contacts, product.defaultSupplierId)}
+        suppliers={suppliers}
         decimals={moneyDecimals(membership.shop.currency)}
         shopId={membership.shop.id}
       />
