@@ -193,6 +193,8 @@ test("the PDF goes to the supplier on WhatsApp; a cashier can't get it", async (
   expect(chat.origin + chat.pathname).toBe("https://wa.me/201001110001");
   const message = chat.searchParams.get("text")!;
   expect(message).toContain("PO-0001");
+  expect(message).toContain("Buy "); // the shop's name
+  expect(message).toContain("100.00");
   const opened = await fetch(message.match(/https?:\S+/)![0]);
   expect(opened.status).toBe(200);
   expect(opened.headers.get("content-type")).toBe("application/pdf");

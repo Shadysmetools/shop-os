@@ -23,12 +23,11 @@ export async function loadInvoicePdf(id: string) {
 
   const supabase = await createClient();
   const shopId = membership.shop.id;
-  const sale = await new SupabaseSalesRepository(supabase).get(
-    shopId,
-    saleId.data,
-  );
+  const [sale, { shop, logo }] = await Promise.all([
+    new SupabaseSalesRepository(supabase).get(shopId, saleId.data),
+    shopForPdf(supabase, shopId),
+  ]);
   if (sale?.type !== "invoice" || sale.status !== "posted") return null;
-  const { shop, logo } = await shopForPdf(supabase, shopId);
   const pdf = await renderInvoicePdf({
     sale,
     shop,
