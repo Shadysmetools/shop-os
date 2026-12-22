@@ -27,6 +27,25 @@ The shop buys stock in an organised way. Mona orders from her cosmetics supplier
 - PO status flow: Draft → Sent → Partially received → Received. Draft or Sent can go to Cancelled.
 - Only owners and managers create POs and receive goods. Cashiers can view.
 
+### PO status (T-PUR-1)
+
+```mermaid
+stateDiagram-v2
+    [*] --> Draft: Save
+    Draft --> Sent: Mark sent
+    Sent --> PartiallyReceived: Receive some
+    Sent --> Received: Receive all
+    PartiallyReceived --> Received: Receive the rest
+    Draft --> Cancelled: Cancel
+    Sent --> Cancelled: Cancel
+    PartiallyReceived --> Cancelled: Cancel (only the rest)
+    Received --> [*]
+    Cancelled --> [*]
+```
+
+- Lines can be edited while the PO is Draft or Sent, until the first receipt.
+- The same moves are in `src/lib/purchasing/purchase-status.ts` and in the database (`private.purchase_move_allowed`). A test checks they agree.
+
 ## User stories
 
 | ID | Story |
