@@ -45,9 +45,34 @@ export type PurchaseOrderSummary = {
   createdByName: string | null;
 };
 
+/** T-PUR-2: one delivery. What really arrived, at the cost charged. */
+export type ReceiptInput = {
+  /** Made by the browser, so sending twice records one delivery. */
+  id: string;
+  poId: string;
+  lines: PurchaseLineInput[]; // qty = what arrived now
+  /** Why. Required when more than the rest of a line arrived. */
+  note: string | null;
+};
+
+export type ReceiptLine = PurchaseLineInput & {
+  nameAr: string | null;
+  nameEn: string | null;
+  unit: Product["unit"];
+};
+
+export type Receipt = {
+  id: string;
+  receivedAt: string;
+  receivedByName: string | null;
+  note: string | null;
+  lines: ReceiptLine[];
+};
+
 export type PurchaseOrder = PurchaseOrderSummary & {
   supplierPhone: string | null;
   lines: PurchaseLine[];
+  receipts: Receipt[]; // oldest first
 };
 
 export type PurchaseError =
@@ -59,7 +84,10 @@ export type PurchaseError =
   | "invalidLines"
   | "wholeUnits"
   | "totalTooBig"
-  | "invalidDate";
+  | "invalidDate"
+  // T-PUR-2, receiving:
+  | "notReceivable" // not sent, cancelled, or everything arrived
+  | "noteRequired"; // more than ordered arrived: say why
 
 export type PurchaseResult = { ok: true } | { ok: false; error: PurchaseError };
 
@@ -79,4 +107,6 @@ export interface PurchaseRepository {
     filter?: PurchaseFilter,
   ): Promise<PurchaseOrderSummary[]>;
   get(shopId: string, id: string): Promise<PurchaseOrder | null>;
+  /** T-PUR-2: a delivery. Stock goes up, the order's status follows. */
+  receive(shopId: string, input: ReceiptInput): Promise<PurchaseResult>;
 }

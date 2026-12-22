@@ -24,6 +24,7 @@ const order: PurchaseOrder = {
   total: 41500,
   createdAt: "2026-12-22T10:30:00Z",
   createdByName: "Hoda Samy",
+  receipts: [],
   lines: [
     {
       productId: "p1",
