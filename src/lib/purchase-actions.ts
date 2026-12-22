@@ -5,12 +5,14 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { getMyMembership, requireUser } from "@/lib/auth";
+import { requestEvents } from "@/lib/events/request-events";
 import { SupabaseContactRepository } from "@/lib/contacts/supabase-contact-repository";
 import { can } from "@/lib/permissions";
 import { ProductService } from "@/lib/products/product-service";
 import { SupabaseProductRepository } from "@/lib/products/supabase-product-repository";
 import type { Product, Unit } from "@/lib/products/product-repository";
 import { readPurchaseOrder } from "@/lib/purchasing/purchase-form";
+import { readReceipt } from "@/lib/purchasing/receipt-form";
 import { SupabasePurchaseRepository } from "@/lib/purchasing/supabase-purchase-repository";
 import type { Found, FoundContact } from "@/lib/sales-actions";
 import { formIsForAnotherShop } from "@/lib/shop/active-shop";
@@ -57,6 +59,48 @@ export async function savePurchaseOrderAction(
   }
   revalidatePath("/app/purchases");
   redirect(`/app/purchases/${read.input.id}`);
+}
+
+/**
+ * T-PUR-2: a delivery arrived. Stock goes up and the order's status follows
+ * (one database call). Then the low-stock listener gets "stock changed" for
+ * each product, and closes the alerts it no longer needs (T-INV-4).
+ */
+export async function receivePurchaseOrderAction(
+  _prev: PurchaseFormState,
+  formData: FormData,
+): Promise<PurchaseFormState> {
+  await requireUser();
+  const context = await purchasingContext();
+  if ("formError" in context) return context;
+  if (formIsForAnotherShop(formData, context.shopId))
+    return { formError: "shopChanged" };
+  const read = readReceipt(formData);
+  if (!read.ok) return { formError: read.error };
+  const { shopId } = context;
+  try {
+    const result = await new SupabasePurchaseRepository(
+      await createClient(),
+    ).receive(shopId, read.input);
+    if (!result.ok) return { formError: result.error };
+  } catch (error) {
+    console.error("receivePurchaseOrderAction failed", error);
+    return { formError: "generic" };
+  }
+  // Already saved: if telling the listeners fails, log it and go on.
+  try {
+    const events = await requestEvents();
+    await Promise.all(
+      read.input.lines.map(({ productId }) =>
+        events.publish("stock.changed", { shopId, productId }),
+      ),
+    );
+  } catch (error) {
+    console.error("receive: events failed", error);
+  }
+  revalidatePath("/app/purchases");
+  revalidatePath("/app/low-stock");
+  redirect(`/app/purchases/${read.input.poId}`);
 }
 
 export type PurchaseStepState = { formError?: string; done?: true };

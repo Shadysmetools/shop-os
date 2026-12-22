@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   canEdit,
+  canReceive,
   purchaseStatuses,
   transition,
   type PurchaseStatus,
@@ -45,5 +46,18 @@ describe("purchase order status (PRD 05)", () => {
       "cancelled",
     ] as const)
       expect(canEdit({ status, lines: [] }), status).toBe(false);
+  });
+});
+
+describe("canReceive (T-PUR-2)", () => {
+  it("only while goods are expected: sent or partly received", () => {
+    for (const [status, yes] of [
+      ["draft", false],
+      ["sent", true],
+      ["partially_received", true],
+      ["received", false],
+      ["cancelled", false],
+    ] as const)
+      expect(canReceive({ status }), status).toBe(yes);
   });
 });
