@@ -566,6 +566,33 @@ describe("receiving goods", () => {
     expect(po?.status).toBe("partially_received"); // the oil is still to come
   });
 
+  it("counts what already arrived: 6, then 7 of 12 needs a note too", async () => {
+    const id = await sent();
+    const repo = repoFor(ahmed);
+    await repo.receive(shopA, receipt(id)); // 6 of 12
+    const before = await onHand(cream);
+    // The rest of the cream (6) is fine with the oil; 7 is one too many.
+    const lines = [
+      { productId: oil, qty: 0.5, unitCost: 1001 },
+      { productId: cream, qty: 7, unitCost: 2500 },
+    ];
+    expect(await repo.receive(shopA, receipt(id, { lines }))).toEqual({
+      ok: false,
+      error: "noteRequired",
+    });
+    // Refused: nothing of it counted, the oil neither.
+    expect(await onHand(cream)).toBe(before);
+    const po = await repo.get(shopA, id);
+    expect(po?.status).toBe("partially_received");
+    expect(po?.lines.map((l) => l.qtyReceived)).toEqual([6, 0]);
+    expect(po?.receipts).toHaveLength(1);
+    lines[1].qty = 6;
+    expect(await repo.receive(shopA, receipt(id, { lines }))).toEqual({
+      ok: true,
+    });
+    expect((await repo.get(shopA, id))?.status).toBe("received");
+  });
+
   it("keeps the cost the supplier charged on the receipt, not the order's", async () => {
     const id = await sent();
     const lines = [{ productId: cream, qty: 2, unitCost: 3000 }];
@@ -651,10 +678,65 @@ describe("what receiving refuses", () => {
 
   it("writing to the receipt tables directly, even as the owner", async () => {
     const id = await sent();
-    const res = await asUser(ahmed, "POST", "goods_receipts", {
-      shop_id: shopA,
-      po_id: id,
-    });
-    expect(res.status).not.toBe(201);
+    const input = receipt(id);
+    await repoFor(ahmed).receive(shopA, input);
+    const line = rowsOf(
+      await asAdmin(
+        "GET",
+        `purchase_lines?po_id=eq.${id}&product_id=eq.${cream}&select=id`,
+      ),
+    )[0].id;
+    // Complete rows, so only the missing rights refuse them.
+    const fresh = crypto.randomUUID();
+    expect(
+      (
+        await asUser(ahmed, "POST", "goods_receipts", {
+          id: fresh,
+          shop_id: shopA,
+          po_id: id,
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await asUser(ahmed, "POST", "goods_receipt_lines", {
+          shop_id: shopA,
+          receipt_id: input.id,
+          po_line_id: line,
+          product_id: cream,
+          qty: 1,
+          unit_cost: 1,
+        })
+      ).status,
+    ).toBe(403);
+    for (const table of ["goods_receipts", "goods_receipt_lines"]) {
+      const key = table === "goods_receipts" ? "id" : "receipt_id";
+      const where = `${table}?${key}=eq.${input.id}`;
+      expect(
+        rowsOf(
+          await asUser(ahmed, "PATCH", `${where}&select=*`, { note: "x" }),
+        ),
+      ).toEqual([]);
+      expect(
+        rowsOf(await asUser(ahmed, "DELETE", `${where}&select=*`)),
+      ).toEqual([]);
+    }
+  });
+
+  it("a receipt is never changed or deleted, not even by the service role", async () => {
+    const id = await sent();
+    const input = receipt(id);
+    await repoFor(ahmed).receive(shopA, input);
+    const receiptRow = `goods_receipts?id=eq.${input.id}`;
+    const lineRow = `goods_receipt_lines?receipt_id=eq.${input.id}`;
+    expect(
+      (await asAdmin("PATCH", receiptRow, { note: "changed" })).status,
+    ).toBe(400);
+    expect((await asAdmin("PATCH", lineRow, { qty: 1 })).status).toBe(400);
+    expect((await asAdmin("DELETE", lineRow)).status).toBe(400);
+    expect((await asAdmin("DELETE", receiptRow)).status).toBe(400);
+    expect(
+      (await repoFor(ahmed).get(shopA, id))?.receipts[0].lines[0].qty,
+    ).toBe(6);
   });
 });

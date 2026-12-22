@@ -367,8 +367,9 @@ join public.products p
   on p.shop_id = po.shop_id and p.sku in ('CASE-IP15-BLK', 'LIP-RED')
 join public.product_costs pc on pc.product_id = p.id;
 
--- T-PUR-2: that order went to the supplier and 4 of the 10 arrived: a goods
--- receipt, its line and the "purchase" stock movement. Partly received.
+-- T-PUR-2: that order went to the supplier and 1 of the 10 arrived: a goods
+-- receipt, its line and the "purchase" stock movement. Partly received. Only
+-- 1, so the red lipstick (3 on hand, min 4) is still low, like its alert.
 update public.purchase_orders set status = 'sent' where number = 'PO-0001';
 
 insert into public.goods_receipts (id, shop_id, po_id, created_by)
@@ -382,11 +383,11 @@ join public.purchase_orders o
 
 insert into public.goods_receipt_lines
   (shop_id, receipt_id, po_line_id, product_id, qty, unit_cost)
-select r.shop_id, r.id, l.id, l.product_id, 4, l.unit_cost
+select r.shop_id, r.id, l.id, l.product_id, 1, l.unit_cost
 from public.goods_receipts r
 join public.purchase_lines l on l.po_id = r.po_id;
 
-update public.purchase_lines set qty_received = 4
+update public.purchase_lines set qty_received = 1
 where po_id in (select po_id from public.goods_receipts);
 
 insert into public.stock_movements
