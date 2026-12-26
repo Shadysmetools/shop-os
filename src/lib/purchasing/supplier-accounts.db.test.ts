@@ -325,15 +325,22 @@ describe("a debt can't be hidden", () => {
       entry_type: "opening",
       amount: -5000,
     });
-    const waiting = await contact();
-    const po = await asAdmin("POST", "purchase_orders", {
-      shop_id: shopA,
-      supplier_id: waiting,
-      status: "sent",
-      number: `PO-T${crypto.randomUUID().slice(0, 6)}`,
-    });
-    expect(po.status, JSON.stringify(po.body)).toBe(201);
-    for (const other of [opening, waiting])
+    const ordered = async (status: string) => {
+      const id = await contact();
+      const po = await asAdmin("POST", "purchase_orders", {
+        shop_id: shopA,
+        supplier_id: id,
+        status,
+        number: `PO-T${crypto.randomUUID().slice(0, 6)}`,
+      });
+      expect(po.status, JSON.stringify(po.body)).toBe(201);
+      return id;
+    };
+    for (const other of [
+      opening,
+      await ordered("sent"),
+      await ordered("draft"),
+    ])
       expect(
         await contacts(karim).update(shopA, other, { type: "customer" }),
       ).toEqual({ ok: false, error: "hasBills" });
