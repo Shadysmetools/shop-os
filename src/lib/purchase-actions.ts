@@ -132,6 +132,8 @@ export async function paySupplierAction(
     if (!result.ok)
       switch (result.error) {
         case "paymentTooBig":
+          // Someone paid meanwhile: show what we owe now.
+          revalidatePath(`/app/contacts/${read.input.supplierId}/pay`);
           return { errors: { amount: "paymentTooBig" } };
         case "paymentInvalid":
           return { errors: { amount: "paymentAmountInvalid" } };

@@ -642,7 +642,8 @@
       "note": "Note",
       "noteHint": "For example the transfer number. You can leave it empty.",
       "save": "Save payment",
-      "nothing": "You don't owe them anything."
+      "nothing": "You don't owe them anything.",
+      "back": "Back to the supplier"
     },
     "bills": {
       "title": "Bills",

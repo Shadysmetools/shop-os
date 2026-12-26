@@ -73,7 +73,7 @@ export default async function PaySupplierPage({
             href={`/app/contacts/${contact.id}`}
             className={buttonVariants({ variant: "outline" })}
           >
-            {t("form.cancel")}
+            {t("pay.back")}
           </Link>
         </>
       )}

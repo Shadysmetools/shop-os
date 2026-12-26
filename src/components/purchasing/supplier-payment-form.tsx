@@ -100,6 +100,8 @@ export function SupplierPaymentForm({
         maxLength={20}
         className="h-12 text-lg"
         readOnly={!ready}
+        // A scanner sends Enter: it must never take money.
+        onKeyDown={(event) => event.key === "Enter" && event.preventDefault()}
         error={err("amount")}
       />
       <fieldset className="flex flex-col gap-1.5">
