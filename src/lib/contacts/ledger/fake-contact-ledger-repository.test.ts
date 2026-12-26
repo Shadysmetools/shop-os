@@ -8,7 +8,7 @@ contactLedgerContract("fake", () => {
   return {
     repo,
     shopId: "shop-a",
-    newContact: async (name) => repo.newContact("shop-a", name),
+    newContact: async (name, type) => repo.newContact("shop-a", name, type),
     addEntry: async (id, type, amount) =>
       repo.addEntry("shop-a", id, type, amount),
     otherShopContactId,
