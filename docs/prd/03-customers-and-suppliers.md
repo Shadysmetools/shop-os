@@ -79,9 +79,9 @@ Replace the credit notebook ("الدفتر"). Hany, the spare-parts owner, sells
 
 | Screen | Description |
 |---|---|
-| Contacts list | Tabs: All, Customers, Suppliers, Who owes me. Columns: name, phone, type, balance. Search box at the top. |
+| Contacts list | Tabs: All, Customers, Suppliers, Who owes me, Suppliers I owe (owner and manager, T-PUR-4). Columns: name, phone, type, balance. Search box at the top. |
 | Contact form | Name, phone, type, email, address, tax number, credit limit. |
-| Contact detail | Header with name, phone (tap to call or WhatsApp), balance in big text. Tabs: Statement, Notes, Sales (empty until SO-M4), Purchases (empty until SO-M5). Buttons: "Record payment", "Opening balance". |
+| Contact detail | Header with name, phone (tap to call or WhatsApp), balance in big text. Tabs: Statement, Notes, Sales (empty until SO-M4), Purchases (empty until SO-M5). Buttons: "Record payment", "Opening balance". A supplier, for the owner and manager (T-PUR-4): tabs Statement, Bills, Payments, and a "Pay supplier" button while we owe them. |
 | Record payment dialog | Amount, method, date, note. |
 
 ## Edge cases
