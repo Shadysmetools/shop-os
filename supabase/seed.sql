@@ -408,3 +408,19 @@ set cost_price = v.cost_price
 from (values ('CHG-20W', 26000), ('LIP-RED', 6200)) as v (sku, cost_price)
 join public.products p on p.sku = v.sku
 where c.product_id = p.id;
+
+-- T-PUR-4: the bill of each shop's delivery, and 20.00 paid of it in cash.
+select private.bill_receipt(id) from public.goods_receipts order by shop_id;
+
+with paid as (
+  insert into public.supplier_payments
+    (id, shop_id, supplier_id, method, amount, created_by)
+  select gen_random_uuid(), b.shop_id, b.supplier_id, 'cash', 2000, r.created_by
+  from public.supplier_bills b
+  join public.goods_receipts r on r.id = b.receipt_id
+  returning *
+)
+insert into public.contact_ledger
+  (shop_id, contact_id, amount, entry_type, ref_type, ref_id, created_by)
+select shop_id, supplier_id, amount, 'supplier_payment', 'payment', id, created_by
+from paid;

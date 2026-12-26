@@ -78,6 +78,12 @@ stateDiagram-v2
 **PUR-5**
 - Given we owe the supplier 1,500 EGP, When I record a payment of 1,000 EGP by bank transfer, Then the balance shows we owe 500 EGP.
 
+**How it works (T-PUR-4)**
+- Each delivery makes one bill, in the same transaction as the stock: the sum of its lines, each rounded to the piastre, at the cost charged on that delivery. Free goods make no bill.
+- A payment goes against the supplier's whole balance, not against one bill. So a bill has no "paid" amount or due date.
+- A payment can't be more than we owe. Owners and managers pay; a cashier can't.
+- Example: 60 units at 25.00 → bill of 1,500.00, balance -1,500.00 (we owe them). Pay 1,000.00 → balance -500.00.
+
 **PUR-6**
 - Given product X has 10 units at cost 20, When 10 units arrive at cost 30, Then the new cost is 25.
 - Given on hand is 0, When units arrive at cost 30, Then the new cost is 30.
@@ -109,7 +115,8 @@ new cost = (on hand × old cost + qty in × cost in) / (on hand + qty in)
 | `purchase_lines` | `id`, `shop_id`, `po_id`, `product_id`, `qty_ordered`, `qty_received`, `unit_cost` | |
 | `goods_receipts` | `id`, `shop_id`, `po_id`, `received_by`, `received_at`, `note` | One per delivery. |
 | `goods_receipt_lines` | `id`, `shop_id`, `receipt_id`, `po_line_id`, `product_id`, `qty`, `unit_cost` | Each line creates one stock movement. |
-| `supplier_bills` | `id`, `shop_id`, `supplier_id`, `receipt_id`, `number`, `total`, `paid_total`, `due_date` | Adds a ledger entry in `contact_ledger`. |
+| `supplier_bills` | `id`, `shop_id`, `supplier_id`, `receipt_id`, `number` (`BILL-0001`), `total`, `created_at` | One per delivery. Adds a `bill` entry in `contact_ledger`. No `paid_total` or `due_date` in v1: see below. |
+| `supplier_payments` | `id`, `shop_id`, `supplier_id`, `method` (`cash`/`bank`/`wallet`), `amount`, `note`, `created_by`, `created_at` | Adds a `supplier_payment` entry in `contact_ledger`. |
 | `products.cost_price` | from SO-M2 | Updated by weighted average on receipt. |
 
 ## Screens
