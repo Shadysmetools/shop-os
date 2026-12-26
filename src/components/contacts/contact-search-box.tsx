@@ -18,7 +18,7 @@ export function ContactSearchBox({
   searching,
 }: {
   query: string; // the search on screen now
-  type: "customer" | "supplier" | "owing" | null; // the open tab
+  type: "customer" | "supplier" | "owing" | "owed" | null; // the open tab
   label: string;
   searching: string;
 }) {

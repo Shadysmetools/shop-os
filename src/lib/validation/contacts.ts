@@ -51,15 +51,15 @@ export const contactInputSchema = z.object({
   taxId: optionalText(50, "taxIdTooLong"),
 });
 
-// The list's address: ?type=customer|supplier|owing&q=&page=. Anyone can
+// The list's address: ?type=customer|supplier|owing|owed&q=&page=. Anyone can
 // type anything there, so a bad value just falls back to everyone, page 1.
-// owing = "Who owes me" (T-CON-4).
+// owing = "Who owes me" (T-CON-4), owed = "Suppliers I owe" (T-PUR-4).
 export const CONTACT_PAGE_SIZE = 25;
 
 export const contactSearchSchema = z.object({
   type: z.preprocess(
     firstValue,
-    z.enum(["customer", "supplier", "owing"]).nullable().catch(null),
+    z.enum(["customer", "supplier", "owing", "owed"]).nullable().catch(null),
   ),
   q: searchParam,
   page: pageParam,
@@ -74,6 +74,13 @@ export const noteSchema = z.object({
       .max(300, { error: "noteTooLong" }),
   ),
 });
+
+// A supplier's page, ?tab= (T-PUR-4): what is under the notes.
+export const supplierTabs = ["statement", "bills", "payments"] as const;
+export const supplierTabParam = z.preprocess(
+  firstValue,
+  z.enum(supplierTabs).catch("statement"),
+);
 
 // The contact page's ?notes=: how many notes to show ("Load more" asks for
 // 50 more). Anyone can type anything there: a bad value falls back to 50.

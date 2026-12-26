@@ -26,6 +26,7 @@ const tabs = [
   { type: "customer", label: "customers" },
   { type: "supplier", label: "suppliers" },
   { type: "owing", label: "owing" },
+  { type: "owed", label: "owed" },
 ] as const;
 
 // The list's address. The search stays when I change tab.
@@ -40,7 +41,8 @@ function listHref(type: string | null, q: string, page = 1) {
 // Customers and suppliers (T-CON-2, PRD 03 "Contacts list"). Every role. The
 // tab, the search (T-CON-3) and the page are in the address (?type=&q=&page=).
 // Someone who is both shows under both tabs. Each row has the balance
-// (T-CON-4); "Who owes me" lists only those who owe, the biggest debt first.
+// (T-CON-4); "Who owes me" lists only those who owe, the biggest debt first,
+// and "Suppliers I owe" (T-PUR-4) the suppliers we owe.
 export default async function ContactsPage({
   searchParams,
 }: PageProps<"/app/contacts">) {
@@ -50,15 +52,19 @@ export default async function ContactsPage({
     return <NotAllowed />;
 
   const t = await getTranslations("Contacts");
-  const { type, q, page } = contactSearchSchema.parse(await searchParams);
+  const asked = contactSearchSchema.parse(await searchParams);
+  const { q, page } = asked;
+  // What we owe suppliers is for owners and managers (T-PUR-4).
+  const canSeeOwed = can(membership.role, "products.manage");
+  const type = asked.type === "owed" && !canSeeOwed ? null : asked.type;
   const locale = (await getLocale()) === "en" ? "en" : "ar";
   const { shop } = membership;
   const supabase = await createClient();
   const ledger = new SupabaseContactLedgerRepository(supabase);
   const search = { query: q, page, pageSize: CONTACT_PAGE_SIZE };
   const { items, total } =
-    type === "owing"
-      ? await ledger.owing(shop.id, search)
+    type === "owing" || type === "owed"
+      ? await ledger[type](shop.id, search)
       : await withBalances(
           await new SupabaseContactRepository(supabase).search(shop.id, {
             ...search,
@@ -116,18 +122,20 @@ export default async function ContactsPage({
       />
 
       <nav aria-label={t("list.tabsLabel")} className="flex flex-wrap gap-2">
-        {tabs.map((tab) => (
-          <Link
-            key={tab.label}
-            href={listHref(tab.type, q)}
-            aria-current={tab.type === type ? "page" : undefined}
-            className={buttonVariants({
-              variant: tab.type === type ? "default" : "outline",
-            })}
-          >
-            {t(`list.tabs.${tab.label}`)}
-          </Link>
-        ))}
+        {tabs
+          .filter((tab) => tab.type !== "owed" || canSeeOwed)
+          .map((tab) => (
+            <Link
+              key={tab.label}
+              href={listHref(tab.type, q)}
+              aria-current={tab.type === type ? "page" : undefined}
+              className={buttonVariants({
+                variant: tab.type === type ? "default" : "outline",
+              })}
+            >
+              {t(`list.tabs.${tab.label}`)}
+            </Link>
+          ))}
       </nav>
 
       <ContactSearchBox
@@ -143,7 +151,13 @@ export default async function ContactsPage({
 
       {items.length === 0 && q ? (
         <p className="text-muted-foreground">
-          {t(type === "owing" ? "list.noDebtMatches" : "list.noMatches")}{" "}
+          {t(
+            type === "owing"
+              ? "list.noDebtMatches"
+              : type === "owed"
+                ? "list.noOwedMatches"
+                : "list.noMatches",
+          )}{" "}
           <Link
             href={listHref(type, "")}
             className="inline-flex min-h-11 items-center underline underline-offset-4"
@@ -153,7 +167,13 @@ export default async function ContactsPage({
         </p>
       ) : items.length === 0 ? (
         <p className="text-muted-foreground">
-          {t(type === "owing" ? "list.nobodyOwes" : "list.noneHere")}
+          {t(
+            type === "owing"
+              ? "list.nobodyOwes"
+              : type === "owed"
+                ? "list.oweNobody"
+                : "list.noneHere",
+          )}
         </p>
       ) : (
         <ul
