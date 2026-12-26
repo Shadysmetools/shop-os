@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { SupabaseContactLedgerRepository } from "@/lib/contacts/ledger/supabase-contact-ledger-repository";
+import { SupabaseContactRepository } from "@/lib/contacts/supabase-contact-repository";
 import {
   asAdmin,
   asUser,
@@ -299,6 +300,45 @@ describe("paying a supplier", () => {
     expect((await call(mona)).status).toBe(404);
     expect((await call(null)).status).toBe(401);
     expect(await balance(id)).toBe(-49900);
+  });
+});
+
+describe("a debt can't be hidden", () => {
+  it("someone with bills stays a supplier, whoever tries", async () => {
+    const id = await owedSupplier(5);
+    const contacts = (user: TestUser) =>
+      new SupabaseContactRepository(clientOf(user));
+    for (const user of [karim, ahmed])
+      expect(
+        await contacts(user).update(shopA, id, { type: "customer" }),
+      ).toEqual({ ok: false, error: "hasBills" });
+    expect(
+      await contacts(karim).update(shopA, id, { type: "both" }),
+    ).toMatchObject({
+      ok: true,
+    });
+    // Without bills, a wrong type is just fixed.
+    expect(
+      await contacts(karim).update(shopA, await contact(), {
+        type: "customer",
+      }),
+    ).toMatchObject({ ok: true });
+  });
+
+  it("'Suppliers I owe' has them; not archived, not for a cashier", async () => {
+    const id = await owedSupplier(5);
+    const owed = async (user: TestUser) =>
+      (
+        await new SupabaseContactLedgerRepository(clientOf(user)).owed(shopA, {
+          page: 1,
+          pageSize: 100,
+        })
+      ).items.map((c) => c.id);
+    expect(await owed(hoda)).toContain(id);
+    expect(await owed(karim)).toEqual([]);
+    await asAdmin("PATCH", `contacts?id=eq.${id}`, { is_active: false });
+    expect(await owed(hoda)).not.toContain(id);
+    expect(await pay(id, 100)).toEqual({ ok: true }); // still payable
   });
 });
 

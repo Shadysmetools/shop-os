@@ -34,6 +34,7 @@ export type ContactError =
   | "phoneInvalid" // not a phone number
   | "phoneTaken" // a contact of this shop has this phone (maybe archived)
   | "notAllowed" // a cashier may not set a credit limit, archive or restore
+  | "hasBills" // a supplier with bills can't become a customer (T-PUR-4)
   | "notFound"; // no such contact in this shop
 
 export type ContactResult =

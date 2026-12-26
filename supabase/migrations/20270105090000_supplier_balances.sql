@@ -167,6 +167,31 @@ end;
 $$;
 revoke execute on function private.bill_receipt(uuid) from public;
 
+-- Someone with bills stays a supplier (or both): every role may edit a
+-- contact, and as a "customer" what we owe them would leave the list and
+-- could not be paid. Security definer: a cashier can't see the bills.
+create function private.keep_supplier_type()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (
+    select 1 from public.supplier_bills
+    where shop_id = old.shop_id and supplier_id = old.id
+  ) then
+    raise exception 'contact_has_bills' using errcode = 'P0001';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function private.keep_supplier_type() from public;
+create trigger contacts_keep_supplier_type
+  before update of type on public.contacts
+  for each row when (old.type <> 'customer' and new.type = 'customer')
+  execute function private.keep_supplier_type();
+
 -- The deliveries from before this: we owe them too.
 do $$
 declare
@@ -264,7 +289,7 @@ grant execute on function public.pay_supplier(uuid, uuid, uuid, text, bigint, te
 -- ---------------------------------------------------------------------------
 -- 5. suppliers_owed: "Suppliers I owe". contacts_owing (T-CON-4) the other
 --    way round, and for the same reasons a security definer function without
---    nested loops. Not a member = no rows.
+--    nested loops. Not an owner or manager of the shop = no rows.
 -- ---------------------------------------------------------------------------
 create function public.suppliers_owed(p_shop_id uuid, p_pattern text)
 returns table (id uuid, name text, phone text, type text, balance bigint)
@@ -283,7 +308,7 @@ as $$
     having sum(l.amount) < 0
   ) b
   join public.contacts c on c.shop_id = p_shop_id and c.id = b.contact_id
-  where (select private.is_member(p_shop_id))
+  where (select private.has_role(p_shop_id, '{owner,manager}'))
     and c.is_active
     and c.type in ('supplier', 'both')
     and c.search_text ilike p_pattern
