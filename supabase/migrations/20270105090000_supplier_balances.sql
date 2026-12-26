@@ -169,7 +169,7 @@ revoke execute on function private.bill_receipt(uuid) from public;
 
 -- Someone we buy from or owe stays a supplier (or both): every role may edit
 -- a contact, and as a "customer" what we owe them would leave the list and
--- could not be paid. Also with an order on its way: its delivery makes a bill. Security definer: a cashier can't see the bills.
+-- could not be paid. Also with an open order: its delivery makes a bill. Security definer: a cashier can't see the bills.
 create function private.keep_supplier_type()
 returns trigger
 language plpgsql
@@ -183,7 +183,7 @@ begin
   ) or exists (
     select 1 from public.purchase_orders
     where shop_id = old.shop_id and supplier_id = old.id
-      and status in ('sent', 'partially_received')
+      and status in ('draft', 'sent', 'partially_received')
   ) or (
     select coalesce(sum(amount), 0) from public.contact_ledger
     where shop_id = old.shop_id and contact_id = old.id
