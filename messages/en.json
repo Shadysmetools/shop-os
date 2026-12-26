@@ -518,7 +518,8 @@
         "all": "All",
         "customers": "Customers",
         "suppliers": "Suppliers",
-        "owing": "Who owes me"
+        "owing": "Who owes me",
+        "owed": "Suppliers I owe"
       },
       "emptyTitle": "No contacts yet",
       "emptyBody": "Keep the people you sell to and buy from in one place, instead of a notebook.",
@@ -532,7 +533,9 @@
       "nobodyOwes": "Nobody owes you money.",
       "theyOwe": "Owes you",
       "weOwe": "You owe",
-      "noDebtMatches": "Nobody with this name or number owes you money."
+      "noDebtMatches": "Nobody with this name or number owes you money.",
+      "oweNobody": "You don't owe any supplier.",
+      "noOwedMatches": "You don't owe a supplier with this name or number."
     },
     "form": {
       "addTitle": "Add contact",
@@ -553,7 +556,8 @@
       "back": "All contacts",
       "edit": "Edit",
       "call": "Call",
-      "whatsApp": "WhatsApp"
+      "whatsApp": "WhatsApp",
+      "tabs": "Show"
     },
     "balance": {
       "title": "Balance",
@@ -610,7 +614,12 @@
       "noAnswerNew": "No answer. Check your internet, then save again. If it says this phone is already used, look in your contacts: the first try may have worked.",
       "noAnswerCheck": "No answer, so it may be saved already. Check your internet, then look in a new tab before you save again.",
       "noAnswerStep": "No answer. Check your internet, then reload the page to see if it worked.",
-      "hasBills": "You buy from them or owe them money, so they stay a supplier. Choose Supplier, or Customer and supplier."
+      "hasBills": "You buy from them or owe them money, so they stay a supplier. Choose Supplier, or Customer and supplier.",
+      "paymentAmountInvalid": "Enter an amount like 500 or 500.50",
+      "paymentTooBig": "This is more than you owe them",
+      "paymentMethodRequired": "Choose how you paid",
+      "paymentNoteTooLong": "The note must be 200 characters or less",
+      "paymentUsed": "The first try was already saved. Go back to the supplier to see it before you add another payment."
     },
     "notes": {
       "title": "Notes",
@@ -625,6 +634,25 @@
       "keep": "No, keep it",
       "loadMore": "Load more",
       "latest": "Showing the latest {count} notes."
+    },
+    "pay": {
+      "title": "Pay supplier",
+      "amount": "Amount",
+      "how": "How did you pay?",
+      "note": "Note",
+      "noteHint": "For example the transfer number. You can leave it empty.",
+      "save": "Save payment",
+      "nothing": "You don't owe them anything.",
+      "back": "Back to the supplier"
+    },
+    "bills": {
+      "title": "Bills",
+      "empty": "No bills yet. A bill is made when you receive goods from them.",
+      "order": "Purchase order"
+    },
+    "payments": {
+      "title": "Payments",
+      "empty": "No payments yet."
     }
   },
   "Sales": {

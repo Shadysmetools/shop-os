@@ -8,6 +8,10 @@ import { Page } from "@/components/app/page";
 import { cardClass, PageHeader, Section } from "@/components/app/page-layout";
 import { ContactNotes } from "@/components/contacts/contact-notes";
 import { ContactStatement } from "@/components/contacts/contact-statement";
+import {
+  SupplierBills,
+  SupplierPayments,
+} from "@/components/purchasing/supplier-records";
 import { buttonVariants } from "@/components/ui/button";
 import { getMyMembership, requireUser } from "@/lib/auth";
 import { displayPhone, hasWhatsApp } from "@/lib/contacts/normalize-phone";
@@ -17,14 +21,20 @@ import { SupabaseContactRepository } from "@/lib/contacts/supabase-contact-repos
 import { formatMoney } from "@/lib/format-money";
 import { can } from "@/lib/permissions";
 import { overCreditLimitBy } from "@/lib/pricing";
+import { SupabaseSupplierAccounts } from "@/lib/purchasing/supplier-accounts";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
-import { notesShownParam } from "@/lib/validation/contacts";
+import {
+  notesShownParam,
+  supplierTabParam,
+  supplierTabs,
+} from "@/lib/validation/contacts";
 
 // A contact's page (T-CON-2, PRD 03 "Contact detail"). Every role. Only what
 // was filled in is shown. Then the balance (T-CON-4), the
 // notes (T-CON-5) and the statement: notes first, because a long statement
-// would push them out of sight. Another shop's contact, or a made-up id, is "not found" (RLS hides other shops' rows).
+// would push them out of sight. A supplier's page also has their bills and
+// our payments, as tabs beside the statement (T-PUR-4). Another shop's contact, or a made-up id, is "not found" (RLS hides other shops' rows).
 const STATEMENT_LIMIT = 50;
 
 export default async function ContactPage({
@@ -37,7 +47,8 @@ export default async function ContactPage({
     return <NotAllowed />;
 
   const { id } = await params;
-  const notesShown = notesShownParam.parse((await searchParams).notes);
+  const query = await searchParams;
+  const notesShown = notesShownParam.parse(query.notes);
   const { shop, role } = membership;
   const supabase = await createClient();
   const contact = await new SupabaseContactRepository(supabase).get(
@@ -45,16 +56,26 @@ export default async function ContactPage({
     id,
   );
   if (!contact) notFound();
+  // Bills are costs: owners and managers (T-INV-8).
+  const isMySupplier =
+    contact.type !== "customer" && can(role, "products.manage");
+  const tab = isMySupplier ? supplierTabParam.parse(query.tab) : "statement";
   const ledger = new SupabaseContactLedgerRepository(supabase);
-  const [{ balance, opening }, entries, { notes, more }] = await Promise.all([
-    ledger.balance(shop.id, contact.id),
-    ledger.statement(shop.id, contact.id, STATEMENT_LIMIT),
-    new SupabaseContactNoteRepository(supabase).list(
-      shop.id,
-      contact.id,
-      notesShown,
-    ),
-  ]);
+  const accounts = new SupabaseSupplierAccounts(supabase);
+  const [{ balance, opening }, entries, bills, payments, { notes, more }] =
+    await Promise.all([
+      ledger.balance(shop.id, contact.id),
+      tab === "statement"
+        ? ledger.statement(shop.id, contact.id, STATEMENT_LIMIT)
+        : [],
+      tab === "bills" ? accounts.bills(shop.id, contact.id) : [],
+      tab === "payments" ? accounts.payments(shop.id, contact.id) : [],
+      new SupabaseContactNoteRepository(supabase).list(
+        shop.id,
+        contact.id,
+        notesShown,
+      ),
+    ]);
   // 0 = no sale now, just what they owe.
   const overLimit = overCreditLimitBy(balance, 0, contact.creditLimit);
 
@@ -124,17 +145,24 @@ export default async function ContactPage({
             {t("balance.overLimit", { amount: money(overLimit) })}
           </p>
         )}
-        {can(role, "contacts.openingBalance") && (
-          <Link
-            href={`/app/contacts/${contact.id}/opening-balance`}
-            className={buttonVariants({
-              variant: "outline",
-              className: "mt-3",
-            })}
-          >
-            {t(opening === null ? "opening.setTitle" : "opening.fixTitle")}
-          </Link>
-        )}
+        <div className="mt-3 flex flex-wrap gap-2 empty:hidden">
+          {isMySupplier && balance < 0 && (
+            <Link
+              href={`/app/contacts/${contact.id}/pay`}
+              className={buttonVariants()}
+            >
+              {t("pay.title")}
+            </Link>
+          )}
+          {can(role, "contacts.openingBalance") && (
+            <Link
+              href={`/app/contacts/${contact.id}/opening-balance`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {t(opening === null ? "opening.setTitle" : "opening.fixTitle")}
+            </Link>
+          )}
+        </div>
       </section>
 
       <section className={cn(cardClass, "space-y-4")}>
@@ -180,13 +208,44 @@ export default async function ContactPage({
         />
       </Section>
 
-      <Section title={t("statement.title")} titleId="statement">
-        <ContactStatement
-          entries={entries}
-          limit={STATEMENT_LIMIT}
-          currency={shop.currency}
-          locale={locale}
-        />
+      {isMySupplier && (
+        <nav aria-label={t("detail.tabs")} className="flex flex-wrap gap-2">
+          {supplierTabs.map((name) => (
+            <Link
+              key={name}
+              href={`/app/contacts/${contact.id}?tab=${name}`}
+              scroll={false}
+              aria-current={name === tab ? "page" : undefined}
+              className={buttonVariants({
+                variant: name === tab ? "default" : "outline",
+              })}
+            >
+              {t(`${name}.title`)}
+            </Link>
+          ))}
+        </nav>
+      )}
+      <Section title={t(`${tab}.title`)} titleId="statement">
+        {tab === "bills" ? (
+          <SupplierBills
+            bills={bills}
+            currency={shop.currency}
+            locale={locale}
+          />
+        ) : tab === "payments" ? (
+          <SupplierPayments
+            payments={payments}
+            currency={shop.currency}
+            locale={locale}
+          />
+        ) : (
+          <ContactStatement
+            entries={entries}
+            limit={STATEMENT_LIMIT}
+            currency={shop.currency}
+            locale={locale}
+          />
+        )}
       </Section>
     </Page>
   );

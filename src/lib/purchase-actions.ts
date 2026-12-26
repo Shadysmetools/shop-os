@@ -8,11 +8,14 @@ import { getMyMembership, requireUser } from "@/lib/auth";
 import { requestEvents } from "@/lib/events/request-events";
 import { SupabaseContactRepository } from "@/lib/contacts/supabase-contact-repository";
 import { can } from "@/lib/permissions";
+import { moneyDecimals } from "@/lib/pricing";
 import { ProductService } from "@/lib/products/product-service";
 import { SupabaseProductRepository } from "@/lib/products/supabase-product-repository";
 import type { Product, Unit } from "@/lib/products/product-repository";
 import { readPurchaseOrder } from "@/lib/purchasing/purchase-form";
 import { readReceipt } from "@/lib/purchasing/receipt-form";
+import { SupabaseSupplierAccounts } from "@/lib/purchasing/supplier-accounts";
+import { readSupplierPayment } from "@/lib/purchasing/supplier-payment";
 import { SupabasePurchaseRepository } from "@/lib/purchasing/supabase-purchase-repository";
 import type { Found, FoundContact } from "@/lib/sales-actions";
 import { formIsForAnotherShop } from "@/lib/shop/active-shop";
@@ -31,7 +34,7 @@ async function purchasingContext() {
   if (membership === "failed") return { formError: "generic" };
   if (!membership || !can(membership.role, "products.manage"))
     return { formError: "notAllowed" };
-  return { shopId: membership.shop.id };
+  return { shopId: membership.shop.id, currency: membership.shop.currency };
 }
 
 export type PurchaseFormState = { formError?: string };
@@ -100,7 +103,51 @@ export async function receivePurchaseOrderAction(
   }
   revalidatePath("/app/purchases");
   revalidatePath("/app/low-stock");
+  revalidatePath("/app/contacts"); // the bill: we owe the supplier more
   redirect(`/app/purchases/${read.input.poId}`);
+}
+
+export type SupplierPaymentState = {
+  errors?: Record<string, string>; // field -> key under Contacts.errors
+  formError?: string; // the same
+};
+
+/** T-PUR-4: money to a supplier. What we owe them goes down. */
+export async function paySupplierAction(
+  _prev: SupplierPaymentState,
+  formData: FormData,
+): Promise<SupplierPaymentState> {
+  await requireUser();
+  const context = await purchasingContext();
+  if ("formError" in context) return context;
+  if (formIsForAnotherShop(formData, context.shopId))
+    return { formError: "shopChanged" };
+  const read = readSupplierPayment(formData, moneyDecimals(context.currency));
+  if (!read.ok) return { errors: read.errors };
+  try {
+    const result = await new SupabaseSupplierAccounts(await createClient()).pay(
+      context.shopId,
+      read.input,
+    );
+    if (!result.ok)
+      switch (result.error) {
+        case "paymentTooBig":
+          // Someone paid meanwhile: show what we owe now.
+          revalidatePath(`/app/contacts/${read.input.supplierId}/pay`);
+          return { errors: { amount: "paymentTooBig" } };
+        case "paymentInvalid":
+          return { errors: { amount: "paymentAmountInvalid" } };
+        case "supplierNotFound":
+          return { formError: "notFound" };
+        default:
+          return { formError: result.error };
+      }
+  } catch (error) {
+    console.error("paySupplierAction failed", error);
+    return { formError: "generic" };
+  }
+  revalidatePath("/app/contacts");
+  redirect(`/app/contacts/${read.input.supplierId}`);
 }
 
 export type PurchaseStepState = { formError?: string; done?: true };
