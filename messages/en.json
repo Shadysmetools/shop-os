@@ -610,7 +610,7 @@
       "noAnswerNew": "No answer. Check your internet, then save again. If it says this phone is already used, look in your contacts: the first try may have worked.",
       "noAnswerCheck": "No answer, so it may be saved already. Check your internet, then look in a new tab before you save again.",
       "noAnswerStep": "No answer. Check your internet, then reload the page to see if it worked.",
-      "hasBills": "You received goods from them, so they stay a supplier. Choose Supplier, or Customer and supplier."
+      "hasBills": "You buy from them or owe them money, so they stay a supplier. Choose Supplier, or Customer and supplier."
     },
     "notes": {
       "title": "Notes",
