@@ -106,10 +106,10 @@ src/**/*.db.test.ts   Tests against the local database (pnpm test:db)
 src/test/             Test helpers: local-supabase.ts (create users, call the API as a user)
 messages/ar.json      Arabic UI text (next-intl). Same keys as en.json, a unit test checks it.
 messages/en.json      English UI text
-e2e/                  Playwright tests. sales-flow.spec.ts (T-SAL-8) runs the whole sale (quotation, approval, order, invoice, payment, return) and checks stock, reservation, balance and statuses in the database after every step: update it when a step changes
+e2e/                  Playwright tests. sales-flow.spec.ts (T-SAL-8) runs the whole sale (quotation, approval, order, invoice, payment, return) and checks stock, reservation, balance and statuses in the database after every step: update it when a step changes. purchasing-journey.spec.ts (T-PUR-5) does the same for purchasing (order, part delivery, the rest, pay: stock, cost, supplier balance)
 supabase/migrations/  Every database change, as SQL files. Never edit one that already ran on staging.
 supabase/seed.sql     Local sample data, loaded by db:reset (never staging or prod). Two demo shops; every shop_id table needs rows for both
-supabase/tests/       pgTAP tests (pnpm test:rls): RLS gate, cross-tenant loop over every shop_id table
+supabase/tests/       pgTAP tests (pnpm test:rls): RLS gate, cross-tenant loop over every shop_id table (so every public table but shops must have a shop_id)
 supabase/config.toml  Local Supabase settings (ports, auth)
 docs/prd/             What to build, per milestone
 docs/adr/             Why we decided things
