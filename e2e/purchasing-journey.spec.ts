@@ -124,6 +124,9 @@ async function expectState(
 test("order, receive part, receive the rest, pay: stock, cost and balance after each step", async ({
   browser,
 }) => {
+  // About 25 pages: more than the 30 s default on a busy machine (as in
+  // sales-flow.spec.ts).
+  test.setTimeout(90_000);
   const shop = await makeShop();
   const page = await logIn(browser, shop.hoda);
   await expectState(page, shop, {
@@ -147,7 +150,7 @@ test("order, receive part, receive the rest, pay: stock, cost and balance after 
   }
   await button(page, "Save").click();
   await expect(title(page)).toHaveText(/PO-0001\s*Draft/);
-  await expect(page.getByText("670.00").last()).toBeVisible();
+  await expect(page.getByText(/^EGP\s670\.00$/).last()).toBeVisible();
   const order = new URL(page.url()).pathname;
   await button(page, "Mark sent").click();
   await expect(title(page)).toHaveText(/PO-0001\s*Sent/);
@@ -197,6 +200,11 @@ test("order, receive part, receive the rest, pay: stock, cost and balance after 
   await expect(bills).toHaveCount(2);
   await expect(bills.nth(0)).toContainText(/BILL-0002.*EGP\s350\.00/);
   await expect(bills.nth(1)).toContainText(/BILL-0001.*EGP\s320\.00/);
+  for (const bill of [bills.nth(0), bills.nth(1)])
+    await expect(bill.getByRole("link", { name: "PO-0001" })).toHaveAttribute(
+      "href",
+      order,
+    );
 
   // 4. Pay 500.00 by bank transfer: 170.00 left. Stock and cost stay.
   await page.getByRole("link", { name: "Pay supplier" }).click();
@@ -282,12 +290,21 @@ test("a cashier can't receive goods or change a cost", async ({ browser }) => {
       p_lines: lines,
     },
   );
-  expect(received.status).toBeGreaterThanOrEqual(400);
-  await asUser(
+  // The order is hidden from a cashier, so it doesn't exist for them.
+  expect({ status: received.status, body: received.body }).toMatchObject({
+    status: 404,
+    body: { message: "purchase_not_found" },
+  });
+  const costChanged = await asUser(
     shop.karim,
     "PATCH",
     `product_costs?product_id=eq.${shop.cream}`,
     { cost_price: 1 },
   );
+  // RLS hides the row: nothing is changed, and that is not an error.
+  expect({ status: costChanged.status, body: costChanged.body }).toEqual({
+    status: 200,
+    body: [],
+  });
   expect(await stockAndCost()).toEqual(before);
 });
