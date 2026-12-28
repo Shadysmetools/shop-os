@@ -100,6 +100,7 @@ Every function takes the open shop's id and checks it itself (security definer, 
 - A shop with no sales yet. Show friendly empty states with a link to the quick sale screen.
 - Products sold before cost was set (cost 0). Profit looks too high. Show a warning "5 products have no cost".
 - Very large ranges (1 year, 50,000 lines). The report must return in under 2 seconds. Add indexes on (`shop_id`, `created_at`).
+  - Checked (T-REP-5) with 50,000 invoices (`pnpm perf:seed`, then `pnpm perf:check`): the home page opens in about 0.25 s (was 1.3 s), a year by product takes 0.75 s. Invoices already have (`shop_id`, `type`, `created_at`). The slow spots: the home summary and the low-stock badge (every page) checked membership once per stock line, two report functions joined products without `shop_id`, and `product_costs` had no index starting with `shop_id` (migration 20270107090000). A year by product reads every line of the year, so its 0.7 s is the work itself.
 - Pending approval and cancelled documents. Never count them as sales.
 - Currency is not EGP. Every number uses the shop currency format.
 
