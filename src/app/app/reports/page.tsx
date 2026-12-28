@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import Link from "next/link";
 
 import { NotAllowed } from "@/components/app/not-allowed";
 import { Page } from "@/components/app/page";
@@ -131,8 +132,11 @@ export default async function ReportsPage({
       </Card>
 
       {report.rows.length === 0 ? (
-        <Card>
+        <Card className="flex flex-col items-start gap-3">
           <p className="text-muted-foreground">{t("noSales")}</p>
+          <Link href="/app/quick-sale" className={buttonVariants()}>
+            {t("makeSale")}
+          </Link>
         </Card>
       ) : (
         <Table aria-label={t("title")}>
@@ -159,8 +163,9 @@ export default async function ReportsPage({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {report.rows.map((row) => (
-              <TableRow key={row.key ?? "none"}>
+            {report.rows.map((row, i) => (
+              // Deleted sellers have no key: each keeps its own row.
+              <TableRow key={row.key ?? `none-${i}`}>
                 <TableCell>
                   <bdi>{rowLabel(row, report.groupBy, locale, t)}</bdi>
                 </TableCell>

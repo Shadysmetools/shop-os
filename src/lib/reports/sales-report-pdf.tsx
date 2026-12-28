@@ -117,12 +117,8 @@ function SalesReportDocument({
             {t("columns.invoices")}
           </Words>
         </View>
-        {report.rows.map((r) => (
-          <View
-            key={r.key ?? r.label ?? "none"}
-            wrap={false}
-            style={[row, css.row]}
-          >
+        {report.rows.map((r, i) => (
+          <View key={r.key ?? `none-${i}`} wrap={false} style={[row, css.row]}>
             <View style={{ width: width.label }}>
               <Typed rtl={rtl}>{rowLabel(r, report.groupBy, locale, t)}</Typed>
             </View>

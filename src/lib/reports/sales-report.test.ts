@@ -100,6 +100,18 @@ describe("reportQuery", () => {
     expect(reportQuery({ from: "yesterday" }, "2026-11-17")).toMatchObject(
       fallback,
     );
+    // Days that don't exist: no crash, the default range.
+    for (const day of [
+      "2026-13-01",
+      "2026-00-10",
+      "2026-01-00",
+      "2026-02-32",
+      "0000-01-01",
+    ])
+      expect(
+        reportQuery({ from: day, to: "2026-11-17" }, "2026-11-17"),
+        day,
+      ).toMatchObject(fallback);
     expect(reportQuery({ group: "total" }, "2026-11-17").groupBy).toBe("day");
     expect(
       reportQuery({ group: ["day", "seller"] }, "2026-11-17").groupBy,
@@ -137,6 +149,37 @@ describe("salesReportCsv", () => {
       "Total,466.67,270.00,196.67,42.14,3",
       "",
     ]);
+  });
+
+  it("quotes a name with ; or a tab, so Excel's other separators can't split it", () => {
+    const report: SalesReport = {
+      ...byProduct,
+      rows: [
+        row({
+          key: "p3",
+          label: "x;=1+1",
+          sales: 100,
+          cost: 0,
+          profit: 100,
+          invoices: 1,
+        }),
+        row({
+          key: "p4",
+          label: "a\tb",
+          sales: 100,
+          cost: 0,
+          profit: 100,
+          invoices: 1,
+        }),
+      ],
+    };
+    const lines = salesReportCsv(report, {
+      locale: "en",
+      currency: "EGP",
+      t: t("en"),
+    }).split("\r\n");
+    expect(lines[1].startsWith('"x;=1+1",')).toBe(true);
+    expect(lines[2].startsWith('"a\tb",')).toBe(true);
   });
 
   it("a cashier's: no cost or profit columns", () => {

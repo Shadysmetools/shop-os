@@ -281,5 +281,6 @@ describe("plainMoney", () => {
     expect(plainMoney(-13333, 2)).toBe("-133.33");
     expect(plainMoney(-5, 3)).toBe("-0.005");
     expect(plainMoney(0, 2)).toBe("0.00");
+    expect(plainMoney(1500, 0)).toBe("1500");
   });
 });

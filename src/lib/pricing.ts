@@ -210,6 +210,7 @@ export function sumMoney(amounts: number[]): number {
  */
 export function plainMoney(minor: number, decimals = 2): string {
   const sign = minor < 0 ? "-" : "";
+  if (decimals === 0) return `${minor}`;
   const text = String(Math.abs(minor)).padStart(decimals + 1, "0");
   return `${sign}${text.slice(0, -decimals)}.${text.slice(-decimals)}`;
 }

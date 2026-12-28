@@ -1,6 +1,5 @@
 import { moneyDecimals, plainMoney } from "@/lib/pricing";
 
-import { addDays } from "./report-dates";
 import type { ReportGroup, SummaryRow } from "./reports-repository";
 
 // T-REP-4: the sales report (PRD 06 REP-4): what the page asks for, how each
@@ -32,8 +31,20 @@ export type ReportsTranslator = (
 
 type Param = string | string[] | undefined;
 const one = (value: Param) => (typeof value === "string" ? value : undefined);
-const isDay = (value: string | undefined): value is string =>
-  !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) && addDays(value, 0) === value; // 2026-02-30 is not a day
+// A day that exists: 2026-02-30, 2026-13-01 and year 0 (not in Postgres)
+// are not days.
+function isDay(value: string | undefined): value is string {
+  const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return false;
+  const [year, month, day] = match.slice(1).map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    year >= 1 &&
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
 
 /**
  * The page's ?from=&to=&group=. Days in the shop's time zone (`today` is
@@ -68,11 +79,12 @@ export function rowLabel(
   return t(groupBy === "category" ? "noCategory" : "noName");
 }
 
-// One CSV cell. Quotes when needed (RFC 4180). A name someone typed that
-// starts like a formula (= + - @) gets a ' in front, or Excel would run it.
+// One CSV cell. Quotes when needed (RFC 4180), also around ; and tabs: Excel
+// in some languages splits on those. A name someone typed that starts like a
+// formula (= + - @) gets a ' in front, or Excel would run it.
 function cell(value: string, typed = false): string {
   const safe = typed && /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  return /[",;\t\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
 /**

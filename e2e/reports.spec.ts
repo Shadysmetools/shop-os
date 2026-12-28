@@ -83,4 +83,11 @@ test("a cashier's report and export hold only their own sales", async ({
   expect(lines[0]).toBe("Seller,Sales (EGP),Invoices");
   expect(lines.slice(1, -1)).toHaveLength(2); // the cashier, then the total
   expect(lines.at(-2)).toBe("Total,100.00,1");
+
+  const pdf = await page.request.get("/app/reports/pdf");
+  const doc = await getDocumentProxy(new Uint8Array(await pdf.body()));
+  const words = (await extractText(doc, { mergePages: true })).text;
+  expect(words).toContain("100.00");
+  expect(words).not.toContain("400.00");
+  expect(words).not.toContain("Profit");
 });
