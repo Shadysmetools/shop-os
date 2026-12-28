@@ -157,9 +157,7 @@ test("the owner sees today's numbers, and each card opens its list", async ({
   await expect(main.locator("[data-day]")).toHaveCount(7);
 });
 
-test("a shop with no sales yet: helpful words, not zeros; a cashier gets no dashboard", async ({
-  page,
-}) => {
+test("a shop with no sales yet: helpful words, not zeros", async ({ page }) => {
   const shop = await newShop([{ name: "Tea", price: 10000, cost: 6000 }]);
   await logIn(page, shop.owner.email);
   const main = page.getByRole("main");
@@ -174,20 +172,48 @@ test("a shop with no sales yet: helpful words, not zeros; a cashier gets no dash
   await expect(main.getByText("EGP 0.00")).toHaveCount(0);
   await main.getByRole("link", { name: "Make a sale" }).click();
   await expect(page).toHaveURL(/\/app\/quick-sale$/);
+});
 
-  // A cashier: their own home, no shop-wide sales (D4, T-REP-3 adds theirs).
-  const cashier = (
+// T-REP-3 (D4): a cashier's home shows only the sales they made.
+test("a cashier sees only their own sales; the owner sees everyone's", async ({
+  page,
+  browser,
+}) => {
+  const shop = await newShop([{ name: "Tea", price: 10000, cost: 6000 }]);
+  const sara = (
     await signUp(`dash-cashier-${shop.id}@example.com`, {}, password)
   ).user!;
   await asAdmin("POST", "shop_members", {
     shop_id: shop.shopId,
-    user_id: cashier.id,
+    user_id: sara.id,
     role: "cashier",
   });
-  const other = await (await page.context().browser()!.newContext()).newPage();
-  await logIn(other, cashier.email);
-  await expect(other.getByRole("main").getByText("Products")).toBeVisible();
-  await expect(other.getByRole("main").getByText("Sales today")).toHaveCount(0);
+  // The owner sells 300.00, Sara 100.00.
+  await sell(shop.owner, shop.shopId, shop.ids[0], 3, 30000);
+  await sell(sara, shop.shopId, shop.ids[0], 1, 10000);
+
+  const cashier = await (await browser.newContext()).newPage();
+  await logIn(cashier, sara.email);
+  const mine = cashier.getByRole("main");
+  const sales = mine.locator("details").filter({ hasText: "My sales today" });
+  await expect(sales).toContainText("EGP 100.00");
+  await expect(sales).toContainText("1 invoice");
+  await expect(
+    mine.getByText("My top products today").locator(".."),
+  ).toContainText(/Tea.*1/);
+  await expect(mine.getByText("My last 7 days")).toBeVisible();
+  // No profit (no costs for a cashier) and not who owes the shop.
+  await expect(mine.getByText("Gross profit today")).toHaveCount(0);
+  await expect(mine.getByText("Customers owe you")).toHaveCount(0);
+  await expect(mine.getByText("EGP 400.00")).toHaveCount(0);
+
+  await logIn(page, shop.owner.email);
+  await expect(
+    page
+      .getByRole("main")
+      .locator("details")
+      .filter({ hasText: "Sales today" }),
+  ).toContainText("EGP 400.00");
 });
 
 test("on a phone in Arabic the cards stack", async ({ page }) => {

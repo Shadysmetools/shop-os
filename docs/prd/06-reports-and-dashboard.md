@@ -59,6 +59,7 @@ The same SQL queries built here become the AI assistant's tools in SO-M7. Build 
 
 **REP-5**
 - Given I am cashier Sara, When I open Reports, Then I see "My sales" only, and requesting another seller's data returns nothing.
+- Built so far (T-REP-3): a cashier's home shows "My sales today", their top products and their last 7 days (no profit, no receivables). The Reports page itself comes with T-REP-4.
 
 **REP-6**
 - Given a profit report on screen, When I click "Export CSV", Then the file opens in Excel with Arabic text readable and the same numbers.

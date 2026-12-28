@@ -17,13 +17,17 @@ export type Dashboard = {
   byProduct: SummaryRow[];
   /** Today's top 5 by quantity (only what sold more than came back). */
   top: TopProduct[];
-  receivables: Receivables;
+  /** Who owes the shop; null on a cashier's own dashboard (not their sales). */
+  receivables: Receivables | null;
 };
 
 export async function loadDashboard(
   reports: ReportsRepository,
   shopId: string,
   today: string,
+  // T-REP-3 (D4): a cashier's own dashboard. The report functions already
+  // give a cashier only their own sales; who owes the shop is left out.
+  { mine = false }: { mine?: boolean } = {},
 ): Promise<Dashboard> {
   const yesterday = addDays(today, -1);
   const days = lastDays(today, 7);
@@ -47,7 +51,7 @@ export async function loadDashboard(
         sort: "qty",
         limit: 5,
       }),
-      reports.receivables(shopId, 5),
+      mine ? null : reports.receivables(shopId, 5),
     ]);
   const salesOn = new Map(byDay.map((r) => [r.key, r.sales]));
   return {

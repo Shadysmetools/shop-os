@@ -40,11 +40,15 @@ This is the most important security milestone. If it is wrong, every later featu
 | Invite and remove staff | Yes | No | No |
 | Products, purchasing | Yes | Yes | View only |
 | Sell | Yes | Yes | Yes |
-| See all sales | Yes | Yes | Own only (D4) |
+| See all sales (lists, invoices, payments, returns, the dashboard, reports) | Yes | Yes | Own only (D4) |
 | See, add and edit customers and suppliers | Yes | Yes | Yes |
 | Set a customer's credit limit | Yes | Yes | No |
 | Set a contact's opening balance | Yes | Yes | No |
 | Approve discount over 20% | Yes | No | No (D1) |
+
+**D4 in the database (T-REP-3):** "own" means the sales a cashier made (`sales_documents.created_by`). RLS on `sales_documents` gives an owner or manager every row and a cashier only their own; lines, payments, returns, return lines, reservations and approvals follow their sale. The report functions apply the same rule. `supabase/tests/sales_own_only.test.sql` checks every one of these tables, so a new table that follows a sale must be added there.
+
+**Returns of another seller's sale (T-REP-3):** a cashier returns only invoices they made. When a customer brings back something another seller sold, the owner or a manager does the return (they see every invoice). Why: a return shows the invoice, its lines, payments and the customer, which is exactly what D4 keeps private; a shop has an owner or manager on hand for the rare case. If shops need it, a later ticket can let a cashier find an invoice by its exact number to return it.
 
 **In the code (T-ACC-5):** one map in `src/lib/permissions.ts`, read with `can(role, action)` by the UI and the server. `src/lib/permissions.test.ts` checks it against this table, row by row. The database enforces the same rules with `private.has_role(shop_id, roles)` in RLS policies.
 
