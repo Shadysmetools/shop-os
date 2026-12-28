@@ -18,7 +18,9 @@
 --
 -- Log in (local only): perf-owner@perf.shop-os.test / perf-password-1
 --
--- One `do` block: all or nothing (the SET around it pauses the triggers).
+-- The old shops are deleted first; then one `do` block builds the new ones,
+-- all or nothing (if it fails, run it again). The SET around it pauses the
+-- triggers.
 -- Triggers are paused (session_replication_role = replica) so 50k invoices
 -- take seconds: this file fills in what they would have (costs, names,
 -- ledger lines). It deletes only its own shops (by id).

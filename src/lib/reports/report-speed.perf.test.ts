@@ -113,9 +113,9 @@ select set_config('request.jwt.claims',
   '{"sub":"${ahmed}","role":"authenticated"}', true) \\g /dev/null
 select 'rows ' || count(*) from (${sql}) as answer;
 reset role;
-select x.relname || ' ' || x.seq_scan || 'x (' || t.n_live_tup || ' rows)'
-from pg_stat_xact_user_tables x join pg_stat_user_tables t using (relid)
-where x.schemaname = 'public' and x.seq_scan > 0 and t.n_live_tup > 1000;
+select x.relname || ' ' || x.seq_scan || 'x (' || c.reltuples::bigint || ' rows)'
+from pg_stat_xact_user_tables x join pg_class c on c.oid = x.relid
+where x.schemaname = 'public' and x.seq_scan > 0 and c.reltuples > 1000;
 rollback;
 `;
   const out = execFileSync(
