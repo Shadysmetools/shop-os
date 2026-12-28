@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   amountPaid,
+  averageTicket,
   biggestDiscount,
+  percentChange,
   documentTotal,
   isBelowCost,
   leftToPay,
@@ -235,5 +237,30 @@ describe("biggestDiscount", () => {
     expect(biggestDiscount([{ discountPct: 10 }, {}], 10)).toBe(19);
     expect(biggestDiscount([{}], 20)).toBe(20); // exactly, no float error
     expect(biggestDiscount([{ discountPct: 100 }], 50)).toBe(100);
+  });
+});
+
+// T-REP-2: the dashboard's sales card (PRD 06 REP-1).
+describe("averageTicket", () => {
+  it("sales / invoices, rounded to the piastre: 600.00 over 3 is 200.00", () => {
+    expect(averageTicket(60000, 3)).toBe(20000);
+    expect(averageTicket(10000, 3)).toBe(3333);
+  });
+  it("no invoices: none", () => {
+    expect(averageTicket(0, 0)).toBeNull();
+    // Only a return today: sales below 0 and no invoice.
+    expect(averageTicket(-5000, 0)).toBeNull();
+  });
+});
+
+describe("percentChange", () => {
+  it("from yesterday to today, whole percent", () => {
+    expect(percentChange(60000, 50000)).toBe(20);
+    expect(percentChange(25000, 50000)).toBe(-50);
+    expect(percentChange(10000, 30000)).toBe(-67);
+  });
+  it("nothing yesterday: no percent (not infinity)", () => {
+    expect(percentChange(60000, 0)).toBeNull();
+    expect(percentChange(60000, -100)).toBeNull();
   });
 });

@@ -14,3 +14,16 @@ export function shopToday(timeZone: string, now = new Date()): string {
 
 /** Today in Cairo, every shop's time zone for now (shops.timezone). */
 export const cairoToday = (now = new Date()) => shopToday("Africa/Cairo", now);
+
+/** `day` moved by `n` days: addDays("2026-11-30", 1) = "2026-12-01". */
+export function addDays(day: string, n: number): string {
+  // Plain calendar dates, counted in UTC, so a clock change never shifts one.
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + n);
+  return date.toISOString().slice(0, 10);
+}
+
+/** The `n` days up to and including `today`, oldest first. */
+export function lastDays(today: string, n: number): string[] {
+  return Array.from({ length: n }, (_, i) => addDays(today, i - n + 1));
+}

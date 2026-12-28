@@ -182,3 +182,19 @@ export function documentTotal(
   );
   return lineTotal(1, sum, discountPct);
 }
+
+/**
+ * T-REP-2: the average sale (PRD 06: sales / invoices), to the piastre.
+ * No invoices: none.
+ */
+export function averageTicket(sales: number, invoices: number): number | null {
+  return invoices > 0 ? Math.round(sales / invoices) : null;
+}
+
+/**
+ * T-REP-2: today against yesterday, in whole percent (+20, -50). Nothing
+ * sold yesterday: none, because "+∞%" tells the owner nothing.
+ */
+export function percentChange(now: number, before: number): number | null {
+  return before > 0 ? Math.round(((now - before) * 100) / before) : null;
+}

@@ -38,6 +38,8 @@ export type Membership = {
     currency: string;
     language: string;
     logo_url: string | null;
+    // T-REP-2: report days are days here (IANA name, e.g. Africa/Cairo).
+    timezone: string;
   };
 };
 
@@ -58,7 +60,9 @@ export const getMyMemberships = cache(async (): Promise<Membership[]> => {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("shop_members")
-    .select("role, shop:shops!inner(id, name, currency, language, logo_url)")
+    .select(
+      "role, shop:shops!inner(id, name, currency, language, logo_url, timezone)",
+    )
     .eq("user_id", user.id)
     .order("created_at");
   if (error) {

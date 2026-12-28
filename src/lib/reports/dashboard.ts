@@ -1,0 +1,62 @@
+import { addDays, lastDays } from "./report-dates";
+import type {
+  Receivables,
+  ReportsRepository,
+  SummaryRow,
+  TopProduct,
+} from "./reports-repository";
+
+// T-REP-2: everything the owner dashboard shows, asked for at once (the
+// numbers come from the report functions, so they equal the reports).
+export type Dashboard = {
+  today: SummaryRow;
+  yesterday: SummaryRow;
+  /** The 7 days up to today, oldest first; a day with no sales is 0. */
+  week: { day: string; sales: number }[];
+  /** Today's sales and profit per product: the list behind those cards. */
+  byProduct: SummaryRow[];
+  /** Today's top 5 by quantity. */
+  top: TopProduct[];
+  receivables: Receivables;
+};
+
+export async function loadDashboard(
+  reports: ReportsRepository,
+  shopId: string,
+  today: string,
+): Promise<Dashboard> {
+  const yesterday = addDays(today, -1);
+  const days = lastDays(today, 7);
+  const [[todayRow], [yesterdayRow], byDay, byProduct, top, receivables] =
+    await Promise.all([
+      reports.salesSummary(shopId, { from: today, to: today }),
+      reports.salesSummary(shopId, { from: yesterday, to: yesterday }),
+      reports.salesSummary(shopId, {
+        from: days[0],
+        to: today,
+        groupBy: "day",
+      }),
+      reports.salesSummary(shopId, {
+        from: today,
+        to: today,
+        groupBy: "product",
+      }),
+      reports.topProducts(shopId, {
+        from: today,
+        to: today,
+        sort: "qty",
+        limit: 5,
+      }),
+      reports.receivables(shopId, 5),
+    ]);
+  const salesOn = new Map(byDay.map((r) => [r.key, r.sales]));
+  return {
+    today: todayRow,
+    yesterday: yesterdayRow,
+    week: days.map((day) => ({ day, sales: salesOn.get(day) ?? 0 })),
+    byProduct,
+    // An owner or manager can always sort by quantity.
+    top: top.ok ? top.rows : [],
+    receivables,
+  };
+}
