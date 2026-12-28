@@ -75,8 +75,8 @@ export default async function AppHome() {
 
 // The shop's time zone, read here and not with the membership: every page
 // loads the membership, and during a release the app can run a minute before
-// the database has this column. Then the home page of an owner or manager
-// fails (the report functions aren't there either), not every page.
+// the database has this column. Then the home page fails (the report
+// functions aren't there either), not every page.
 async function shopTimezone(
   supabase: Awaited<ReturnType<typeof createClient>>,
   shopId: string,

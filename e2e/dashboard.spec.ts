@@ -202,6 +202,7 @@ test("a cashier sees only their own sales; the owner sees everyone's", async ({
     mine.getByText("My top products today").locator(".."),
   ).toContainText(/Tea.*1/);
   await expect(mine.getByText("My last 7 days")).toBeVisible();
+  await expect(mine.getByText(/Total EGP.100\.00/)).toBeVisible();
   // No profit (no costs for a cashier) and not who owes the shop.
   await expect(mine.getByText("Gross profit today")).toHaveCount(0);
   await expect(mine.getByText("Customers owe you")).toHaveCount(0);

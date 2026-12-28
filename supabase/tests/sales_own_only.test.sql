@@ -123,15 +123,23 @@ language sql as $$
   ]) t order by t
 $$;
 
--- Every table that follows a sale is checked here: a new one must be added.
+-- Every table whose rows belong to a sale is checked here: sales_documents,
+-- and every public table with a foreign key to it, or to such a table (a
+-- return line points at a return). A new one fails this until it is added
+-- to everyone() above. (Tables that only mention a sale by id, with no
+-- foreign key, are not found this way: see PRD 01 "D4 in the database".)
 select set_eq(
-  $$ select c.relname::text from pg_policies p
-     join pg_class c on c.relname = p.tablename
-     where p.schemaname = 'public' and p.cmd = 'SELECT'
-       and (p.qual ilike '%from sales_documents%'
-            or p.tablename = 'sales_documents') $$,
+  $$ with recursive follows (tbl) as (
+       select 'public.sales_documents'::regclass
+       union
+       select c.conrelid::regclass
+       from pg_constraint c
+       join follows f on c.confrelid = f.tbl
+       where c.contype = 'f'
+     )
+     select replace(tbl::text, 'public.', '') from follows $$,
   $$ select tbl from pg_temp.everyone() $$,
-  'every table whose rows follow a sale is in this test'
+  'every table whose rows belong to a sale is in this test'
 );
 
 select pg_temp.log_in('d4000000-0000-4000-8000-0000000000a3');
