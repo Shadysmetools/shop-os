@@ -70,13 +70,20 @@ No new business tables. Reports read existing tables through SQL views or functi
 
 | Object | Type | Columns / output |
 |---|---|---|
-| `v_sales_lines_net` | View | `shop_id`, `date` (Cairo), `document_id`, `product_id`, `category_id`, `seller_id`, `qty`, `revenue`, `cost`, `profit` (returns as negative rows) |
-| `report_sales_summary(from, to, group_by)` | Function | rows of `key`, `sales`, `cost`, `profit`, `margin_pct`, `invoices` |
-| `report_top_products(from, to, sort, limit)` | Function | `product_id`, `name`, `qty`, `sales`, `profit` |
-| `report_receivables(limit)` | Function | `contact_id`, `name`, `balance`, `oldest_unpaid_days` |
+| `shops.timezone` | Column | The shop's time zone, `Africa/Cairo` by default. A report's day is a day there. |
+| `private.report_lines(shop, from, to, seller)` | Function (not callable from the app) | One row per invoice line (plus) and per returned product (minus): `at`, `document_id`, `product_id`, `seller_id`, `qty`, `revenue`, `cost`. Not a view: `unit_cost` can't be read by logged-in users (T-INV-8). |
+| `report_sales_summary(shop, from, to, group_by)` | Function | rows of `key`, `label`, `label_ar`, `sales`, `cost`, `profit`, `margin_pct`, `invoices`; `group_by` = total, day, product, category or seller |
+| `report_top_products(shop, from, to, sort, limit)` | Function | `product_id`, `name_ar`, `name_en`, `qty`, `sales`, `profit`; sort by qty or profit |
+| `report_receivables(shop, limit)` | Function | `contact_id`, `name`, `balance`, `oldest_unpaid_days`, `total_balance`, `debtors` |
 | `report_low_stock()` | Function | `product_id`, `name`, `available`, `min_stock` |
 
-Every view and function filters by `shop_id = current_shop_id()` and, for cashiers, by `seller_id = auth.uid()`.
+Every function takes the open shop's id and checks it itself (security definer, like `contacts_owing`): not a member = no rows; a cashier gets only their own sales (`seller_id = auth.uid()`) and no cost or profit (T-INV-8). Built in T-REP-1; `report_low_stock` is the existing `open_stock_alerts`.
+
+**How the numbers are made (T-REP-1)**
+- An invoice's total has the whole-sale discount in it; its lines don't. The total is shared over the lines by their worth, rounded so the lines always add up to the total exactly. A return's amount is shared the same way over what came back.
+- A return counts on the day it was made, against the seller of its invoice.
+- Receivables: each invoice is first netted with its own payments, returns and cancel (a sale paid at the counter, cancelled or brought back is no debt). What is left of each, and each opening balance, is a debt or a credit; credits pay the oldest debts first, so the oldest unpaid is the oldest debt still needed to make up the balance. Oldest unpaid first, active contacts only (like "Who owes me").
+- No margin unless sales are above 0 (a day of only returns has none). By seller, sellers whose account was deleted stay apart by the name on the invoice. By product, `label` is the English name and `label_ar` the Arabic one (each falls back to the other).
 
 ## Screens
 
