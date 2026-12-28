@@ -101,11 +101,11 @@ select pg_temp.line(3, 1, 'a1', 2, 10000, 0, 5000);
 select pg_temp.line(3, 2, 'a2', 1, 17500, 0, 5000);
 select pg_temp.doc(4, 'invoice', 'posted', 10000, 0, '2026-11-11 00:30 Africa/Cairo');
 select pg_temp.line(4, 1, 'a1', 1, 10000, 0, 6000);
--- Never sales.
 select pg_temp.doc(8, 'invoice', 'posted', 20000, 33.33, '2026-11-12 12:00 Africa/Cairo');
 select pg_temp.line(8, 1, 'a1', 1, 10000, 0, 5000);
 select pg_temp.line(8, 2, 'a2', 1, 10000, 0, 5000);
 select pg_temp.line(8, 3, 'a3', 1, 10000, 0, 1000);
+-- Never sales.
 select pg_temp.doc(5, 'invoice', 'cancelled', 99900, 0, '2026-11-10 10:00 Africa/Cairo');
 select pg_temp.line(5, 1, 'a1', 9.99, 10000, 0, 6000);
 select pg_temp.doc(6, 'order', 'confirmed', 99900, 0, '2026-11-10 10:00 Africa/Cairo');
