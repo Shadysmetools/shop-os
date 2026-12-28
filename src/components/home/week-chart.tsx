@@ -23,18 +23,36 @@ export async function WeekChart({
 
   return (
     <div className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-sm">
-      <h3 className="text-base font-medium">{t("week")}</h3>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 id="week" className="text-base font-medium">
+          {t("week")}
+        </h3>
+        {most > 0 && (
+          <span className="text-sm text-muted-foreground">
+            {t("weekTotal", {
+              money: formatMoney(
+                week.reduce((sum, d) => sum + d.sales, 0),
+                currency,
+                locale,
+              ),
+            })}
+          </span>
+        )}
+      </div>
       {most === 0 ? (
         <p className="text-muted-foreground">{t("noSalesWeek")}</p>
       ) : (
-        <ol className="flex h-40 items-end gap-2">
+        <ol
+          aria-labelledby="week"
+          className="flex h-40 items-end gap-1 sm:gap-2"
+        >
           {week.map(({ day, sales }) => {
             const label = weekday.format(new Date(`${day}T00:00:00Z`));
             const amount = formatMoney(sales, currency, locale);
             return (
               <li
                 key={day}
-                className="flex h-full flex-1 flex-col items-center justify-end gap-1"
+                className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
               >
                 <span className="sr-only">
                   {label}: {amount}
@@ -55,7 +73,7 @@ export async function WeekChart({
                 </span>
                 <span
                   aria-hidden="true"
-                  className="text-xs text-muted-foreground"
+                  className="max-w-full truncate text-xs text-muted-foreground"
                 >
                   {label}
                 </span>

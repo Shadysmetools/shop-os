@@ -128,7 +128,8 @@ test("the owner sees today's numbers, and each card opens its list", async ({
     .locator("details")
     .filter({ hasText: "Gross profit today" });
   await expect(profit).toContainText("EGP 270.00");
-  await expect(profit).toContainText("Margin 45%");
+  // The % sits in direction marks, so Arabic keeps "45%" (not "%45").
+  await expect(profit).toContainText(/Margin \W?45%/);
 
   // The list behind the sales number: per product.
   const byProduct = sales.getByRole("list", { name: "Sales by product" });

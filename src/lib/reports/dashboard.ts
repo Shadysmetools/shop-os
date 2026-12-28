@@ -15,7 +15,7 @@ export type Dashboard = {
   week: { day: string; sales: number }[];
   /** Today's sales and profit per product: the list behind those cards. */
   byProduct: SummaryRow[];
-  /** Today's top 5 by quantity. */
+  /** Today's top 5 by quantity (only what sold more than came back). */
   top: TopProduct[];
   receivables: Receivables;
 };
@@ -55,8 +55,9 @@ export async function loadDashboard(
     yesterday: yesterdayRow,
     week: days.map((day) => ({ day, sales: salesOn.get(day) ?? 0 })),
     byProduct,
-    // An owner or manager can always sort by quantity.
-    top: top.ok ? top.rows : [],
+    // An owner or manager can always sort by quantity. Biggest first, so a
+    // product that only came back today (0 or less) is last: leave it out.
+    top: top.ok ? top.rows.filter((p) => p.qty > 0) : [],
     receivables,
   };
 }

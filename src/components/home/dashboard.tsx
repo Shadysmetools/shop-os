@@ -35,7 +35,18 @@ export async function DashboardView({
   const { today, yesterday, receivables } = data;
   const soldToday = today.invoices > 0 || today.sales !== 0;
   const average = averageTicket(today.sales, today.invoices);
-  const salesChange = percentChange(today.sales, yesterday.sales);
+  const yesterdayAverage = averageTicket(yesterday.sales, yesterday.invoices);
+  // Yesterday, and the change in % when there is one: "Yesterday 500 (+20%)".
+  const versus = (now: number, before: number) => {
+    const pct = percentChange(now, before);
+    return (
+      t("yesterday", { money: money(before) }) +
+      (pct === null ? "" : ` (${ltr(`${pct > 0 ? "+" : ""}${pct}%`)})`)
+    );
+  };
+  const byProfit = [...data.byProduct].sort(
+    (a, b) => (b.profit ?? 0) - (a.profit ?? 0),
+  );
   const name = (row: { label: string | null; labelAr: string | null }) =>
     (locale === "ar" ? row.labelAr : row.label) ?? t("noName");
 
@@ -52,6 +63,13 @@ export async function DashboardView({
           empty={
             <>
               <span>{t("noSalesToday")}</span>
+              {/* In the morning: how yesterday went. */}
+              {yesterday.invoices > 0 && (
+                <span className="text-sm">
+                  {t("yesterday", { money: money(yesterday.sales) })} ·{" "}
+                  {t("invoices", { count: yesterday.invoices })}
+                </span>
+              )}
               <Link
                 href="/app/quick-sale"
                 className={cn(buttonVariants({ size: "lg" }), "w-full")}
@@ -65,9 +83,13 @@ export async function DashboardView({
               (average === null
                 ? ""
                 : ` · ${t("average", { money: money(average) })}`),
-            t("yesterday", { money: money(yesterday.sales) }) +
-              (salesChange === null ? "" : ` (${signed(salesChange)})`),
-          ]}
+            versus(today.sales, yesterday.sales),
+            // Nothing yesterday: the line above already says 0.00.
+            yesterdayAverage === null
+              ? ""
+              : t("yesterdayInvoices", { count: yesterday.invoices }) +
+                ` · ${t("average", { money: money(yesterdayAverage) })}`,
+          ].filter(Boolean)}
         >
           <ProductList
             rows={data.byProduct}
@@ -86,20 +108,20 @@ export async function DashboardView({
             lines={[
               today.marginPct === null
                 ? ""
-                : t("margin", { pct: formatPercent(today.marginPct) }),
+                : t("margin", { pct: ltr(formatPercent(today.marginPct)) }),
               yesterday.profit === null
                 ? ""
-                : t("yesterday", { money: money(yesterday.profit) }),
+                : versus(today.profit ?? 0, yesterday.profit),
             ].filter(Boolean)}
           >
             <ProductList
-              rows={data.byProduct}
+              rows={byProfit}
               name={name}
               value={(row) =>
                 money(row.profit ?? 0) +
                 (row.marginPct === null
                   ? ""
-                  : ` · ${formatPercent(row.marginPct)}`)
+                  : ` · ${ltr(formatPercent(row.marginPct))}`)
               }
               heading={t("profitColumn")}
             />
@@ -170,7 +192,9 @@ export async function DashboardView({
   );
 }
 
-const signed = (pct: number) => `${pct > 0 ? "+" : ""}${pct}%`;
+// "+20%" stays "+20%" inside Arabic text (not "%20+"): a left-to-right
+// island (Unicode isolate marks).
+const ltr = (text: string) => `\u2066${text}\u2069`;
 
 // A card that opens (a native <details>: works without JavaScript and with
 // a keyboard). With nothing to show it is a plain card with its empty text.

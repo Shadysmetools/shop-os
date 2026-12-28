@@ -46,7 +46,16 @@ function fakeReports() {
     },
     async topProducts(shopId, { from, to, sort, limit }) {
       calls.push(`top ${shopId} ${from} ${to} ${sort} ${limit}`);
-      return { ok: true, rows: [] };
+      const p = (productId: string, qty: number) => ({
+        productId,
+        nameAr: null,
+        nameEn: productId,
+        qty,
+        sales: qty * 1000,
+        profit: null,
+      });
+      // Tea sold; Rice sold and all brought back; Salt only came back.
+      return { ok: true, rows: [p("tea", 2), p("rice", 0), p("salt", -1)] };
     },
     async receivables(shopId, limit) {
       calls.push(`receivables ${shopId} ${limit}`);
@@ -74,6 +83,12 @@ describe("loadDashboard", () => {
     expect(data.today.sales).toBe(60000);
     expect(data.yesterday.sales).toBe(50000);
     expect(data.byProduct.map((p) => p.labelAr)).toEqual(["شاي"]);
+  });
+
+  it("top products: only what was sold, not what only came back", async () => {
+    const { repo } = fakeReports();
+    const { top } = await loadDashboard(repo, "shop-1", "2026-11-10");
+    expect(top.map((p) => p.productId)).toEqual(["tea"]);
   });
 
   it("every one of the 7 days is there, a day with no sales as 0", async () => {

@@ -36,7 +36,7 @@ export default async function AppHome() {
       ? loadDashboard(
           new SupabaseReportsRepository(supabase),
           shop.id,
-          shopToday(shop.timezone),
+          shopToday(await shopTimezone(supabase, shop.id)),
         )
       : null,
   ]);
@@ -65,4 +65,20 @@ export default async function AppHome() {
       />
     </Page>
   );
+}
+
+// The shop's time zone, read here and not with the membership: every page
+// loads the membership, and during a release the app can run a minute before
+// the database has this column. Then only this dashboard fails, not every page.
+async function shopTimezone(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  shopId: string,
+): Promise<string> {
+  const { data, error } = await supabase
+    .from("shops")
+    .select("timezone")
+    .eq("id", shopId)
+    .single();
+  if (error) throw error;
+  return data.timezone as string;
 }
