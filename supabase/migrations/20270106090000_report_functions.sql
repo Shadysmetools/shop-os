@@ -166,8 +166,9 @@ $$;
 -- 3. report_sales_summary(shop, from, to, group_by)
 --    from and to are days in the shop's time zone, both included.
 --    group_by: total (one row, also when nothing was sold), day, product,
---    category or seller. Each row: key, label, sales, cost, profit,
---    margin_pct (profit / sales × 100, 2 decimals; null with no sales) and
+--    category or seller. Each row: key, label (English name, else Arabic),
+--    label_ar (Arabic name, else English), sales, cost, profit,
+--    margin_pct (profit / sales × 100, 2 decimals; null unless sales > 0) and
 --    invoices (how many posted invoices; a return doesn't make one).
 --    Days come oldest first, the others biggest sales first.
 -- ---------------------------------------------------------------------------
@@ -180,6 +181,7 @@ create function public.report_sales_summary(
 returns table (
   key text,
   label text,
+  label_ar text,
   sales bigint,
   cost bigint,
   profit bigint,
@@ -220,6 +222,11 @@ begin
         when 'category' then c.name
         when 'seller' then l.seller_name
       end as label,
+      case p_group_by
+        when 'product' then coalesce(p.name_ar, p.name_en)
+        when 'category' then c.name
+        when 'seller' then l.seller_name
+      end as label_ar,
       l.document_id, l.is_return, l.revenue, l.cost
     from private.report_lines(
       p_shop_id, v_period.starts, v_period.ends,
@@ -230,29 +237,32 @@ begin
   ),
   groups as (
     select
-      lines.key, max(lines.label) as label,
+      lines.key, max(lines.label) as label, max(lines.label_ar) as label_ar,
       sum(lines.revenue)::bigint as sales,
       sum(lines.cost)::bigint as cost,
       count(distinct lines.document_id) filter (where not lines.is_return)
         as invoices
     from lines
-    group by lines.key
+    -- A seller whose account is gone has no id (key null): kept apart by
+    -- the name saved on the invoice.
+    group by lines.key, case when lines.key is null then lines.label end
     -- "total" is one row, also when nothing was sold.
     union all
-    select 'total', null, 0, 0, 0
+    select 'total', null, null, 0, 0, 0
     where p_group_by = 'total' and not exists (select 1 from lines)
   )
   select
-    g.key, g.label, g.sales,
+    g.key, g.label, g.label_ar, g.sales,
     case when v_all then g.cost end,
     case when v_all then g.sales - g.cost end,
-    case when v_all and g.sales <> 0
+    -- No margin on a day that is only returns (sales at or below 0).
+    case when v_all and g.sales > 0
       then round((g.sales - g.cost) * 100.0 / g.sales, 2) end,
     g.invoices
   from groups g
   order by
     case when p_group_by = 'day' then g.key end,
-    g.sales desc, g.key;
+    g.sales desc, g.key, g.label;
 end;
 $$;
 
@@ -324,10 +334,16 @@ $$;
 -- 5. report_receivables(shop, limit)
 --    Active contacts who owe the shop (balance > 0, the sign rule of
 --    contact_ledger), like "Who owes me". Every member sees balances (PRD 03).
---    oldest_unpaid_days: payments pay the oldest debt first, so what is still
---    owed is the newest debts. Going back from the newest one until they add
---    up to the balance, the last one reached is the oldest unpaid; its age
---    in days, in the shop's time zone.
+--    oldest_unpaid_days, in days in the shop's time zone, worked out in 3 steps:
+--    a. Each invoice is netted with what belongs to it: its payments, its
+--       returns and its cancel. A sale paid at the counter, cancelled or
+--       brought back nets to 0: it is not a debt. Every other line (an
+--       opening balance, a payment of no invoice) stands alone.
+--    b. What is left of each, dated when it started, is a debt (above 0) or
+--       a credit (below 0). Credits pay the oldest debts first, so what is
+--       still owed is the newest debts.
+--    c. Going back from the newest debt until they add up to the balance,
+--       the last one reached is the oldest unpaid.
 --    Oldest unpaid first (PRD 06 REP-3), then the biggest. total_balance and
 --    debtors are for all of them, not just the ones returned.
 -- ---------------------------------------------------------------------------
@@ -365,22 +381,46 @@ begin
     group by l.contact_id
     having sum(l.amount) > 0
   ),
-  debts as (
+  -- a. The invoice each line belongs to, if any.
+  lines as (
     select
-      o.contact_id, o.balance, l.amount, l.created_at,
-      -- This debt and every newer one, added up.
-      sum(l.amount) over (
-        partition by o.contact_id
-        order by l.created_at desc, l.seq desc
-      ) as this_and_newer
+      l.contact_id, l.seq, l.amount, l.created_at,
+      case l.ref_type
+        when 'invoice' then l.ref_id
+        when 'payment' then (
+          select p.document_id from public.payments p
+          where p.shop_id = p_shop_id and p.id = l.ref_id)
+        when 'return' then (
+          select r.document_id from public.sales_returns r
+          where r.shop_id = p_shop_id and r.id = l.ref_id)
+      end as invoice_id
     from owing o
     join public.contact_ledger l
       on l.shop_id = p_shop_id and l.contact_id = o.contact_id
-    where l.amount > 0
+  ),
+  -- b. What is left of each invoice (or lone line), from when it started.
+  items as (
+    select
+      ln.contact_id, sum(ln.amount) as amount,
+      min(ln.created_at) as at, min(ln.seq) as seq
+    from lines ln
+    group by ln.contact_id, coalesce(ln.invoice_id::text, 'line ' || ln.seq)
+  ),
+  debts as (
+    select
+      o.contact_id, o.balance, i.amount, i.at,
+      -- This debt and every newer one, added up.
+      sum(i.amount) over (
+        partition by o.contact_id
+        order by i.at desc, i.seq desc
+      ) as this_and_newer
+    from owing o
+    join items i on i.contact_id = o.contact_id
+    where i.amount > 0
   ),
   oldest as (
     -- The newer debts alone don't make up the balance: this one is unpaid.
-    select d.contact_id, min(d.created_at) as at
+    select d.contact_id, min(d.at) as at
     from debts d
     where d.this_and_newer - d.amount < d.balance
     group by d.contact_id

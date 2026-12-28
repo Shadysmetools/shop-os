@@ -21,6 +21,15 @@
 -- = 160.00, Case the rest = 140.00.
 --   Phones: 100 + 160 - 100 = 160, cost 60 + 100 - 60 = 100, profit 60
 --   Cases:  200 + 140       = 340, cost 120 + 50     = 170, profit 170
+--
+-- D + 2: INV-8 at 12:00: Phone, Case, Charger (no category), 100.00 each,
+--   a third off the whole sale: total 200.00 (doesn't divide by 3).
+--   Shares: Phone round(200 × 1/3) = 66.67, Case 133.33 - 66.67 = 66.66,
+--   Charger 200 - 133.33 = 66.67. Costs 50, 50, 10.
+-- D + 3: Phone and Charger come back: 133.33 (2/3 of 200). Shared by their
+--   worth: Phone round(133.33 / 2) = 66.67, Charger 66.66.
+-- D + 4: the Case comes back: the last 66.67.
+--   D + 2 to D + 4: everything back, so sales 0 and cost 0.
 
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -48,7 +57,11 @@ values
    '7e000000-0000-4000-8000-0000000000c1'),
   ('7e000000-0000-4000-8000-0000000000a2',
    '7e000000-0000-4000-8000-000000000001', 'Case', 'piece', 12500,
-   '7e000000-0000-4000-8000-0000000000c2');
+   '7e000000-0000-4000-8000-0000000000c2'),
+  ('7e000000-0000-4000-8000-0000000000a3',
+   '7e000000-0000-4000-8000-000000000001', 'Charger', 'piece', 10000, null);
+update public.products set name_ar = 'شاحن'
+where id = '7e000000-0000-4000-8000-0000000000a3';
 
 create function pg_temp.doc(
   p_n int, p_type text, p_status text, p_total bigint, p_pct numeric,
@@ -89,6 +102,10 @@ select pg_temp.line(3, 2, 'a2', 1, 17500, 0, 5000);
 select pg_temp.doc(4, 'invoice', 'posted', 10000, 0, '2026-11-11 00:30 Africa/Cairo');
 select pg_temp.line(4, 1, 'a1', 1, 10000, 0, 6000);
 -- Never sales.
+select pg_temp.doc(8, 'invoice', 'posted', 20000, 33.33, '2026-11-12 12:00 Africa/Cairo');
+select pg_temp.line(8, 1, 'a1', 1, 10000, 0, 5000);
+select pg_temp.line(8, 2, 'a2', 1, 10000, 0, 5000);
+select pg_temp.line(8, 3, 'a3', 1, 10000, 0, 1000);
 select pg_temp.doc(5, 'invoice', 'cancelled', 99900, 0, '2026-11-10 10:00 Africa/Cairo');
 select pg_temp.line(5, 1, 'a1', 9.99, 10000, 0, 6000);
 select pg_temp.doc(6, 'order', 'confirmed', 99900, 0, '2026-11-10 10:00 Africa/Cairo');
@@ -108,6 +125,23 @@ values (
   '7e000000-0000-4000-8000-000000000001', '7e000000-0000-4000-8000-000000000201',
   '7e000000-0000-4000-8000-000000000101', '7e000000-0000-4000-8000-0000000000a1', 1
 );
+insert into public.sales_returns (
+  id, shop_id, document_id, reason, amount, refund, refund_method, created_at
+) values
+  ('7e000000-0000-4000-8000-000000000202', '7e000000-0000-4000-8000-000000000001',
+   '7e000000-0000-4000-8000-000000000108', 'faulty', 13333, 13333, 'cash',
+   '2026-11-13 10:00 Africa/Cairo'),
+  ('7e000000-0000-4000-8000-000000000203', '7e000000-0000-4000-8000-000000000001',
+   '7e000000-0000-4000-8000-000000000108', 'faulty', 6667, 6667, 'cash',
+   '2026-11-14 10:00 Africa/Cairo');
+insert into public.sales_return_lines (shop_id, return_id, document_id, product_id, qty)
+values
+  ('7e000000-0000-4000-8000-000000000001', '7e000000-0000-4000-8000-000000000202',
+   '7e000000-0000-4000-8000-000000000108', '7e000000-0000-4000-8000-0000000000a1', 1),
+  ('7e000000-0000-4000-8000-000000000001', '7e000000-0000-4000-8000-000000000202',
+   '7e000000-0000-4000-8000-000000000108', '7e000000-0000-4000-8000-0000000000a3', 1),
+  ('7e000000-0000-4000-8000-000000000001', '7e000000-0000-4000-8000-000000000203',
+   '7e000000-0000-4000-8000-000000000108', '7e000000-0000-4000-8000-0000000000a2', 1);
 
 -- Who owes us. Mahmoud: 500 opening (Oct 1), 300 invoice (Nov 1), paid 600
 -- (Nov 5) -> owes 200, covered by the newest debt: unpaid since Nov 1.
@@ -142,6 +176,55 @@ values
   ('7e000000-0000-4000-8000-000000000001', '7e000000-0000-4000-8000-0000000003a5',
    20000, 'invoice', '2026-06-01 12:00 Africa/Cairo');
 
+-- Three customers who have owed 100.00 since 1 January. Today each had a
+-- 500.00 sale that leaves nothing new owing: paid at the counter, cancelled,
+-- or all brought back. They still owe since 1 January, not since today.
+insert into public.contacts (id, shop_id, name, phone, type, is_active) values
+  ('7e000000-0000-4000-8000-0000000003a6', '7e000000-0000-4000-8000-000000000001',
+   'Paid', '+201000000906', 'customer', true),
+  ('7e000000-0000-4000-8000-0000000003a7', '7e000000-0000-4000-8000-000000000001',
+   'Cancelled', '+201000000907', 'customer', true),
+  ('7e000000-0000-4000-8000-0000000003a8', '7e000000-0000-4000-8000-000000000001',
+   'Returned', '+201000000908', 'customer', true);
+select pg_temp.doc(10, 'invoice', 'posted', 50000, 0, now());
+select pg_temp.doc(11, 'invoice', 'cancelled', 50000, 0, now());
+select pg_temp.doc(12, 'invoice', 'posted', 50000, 0, now());
+select pg_temp.line(10, 1, 'a1', 5, 10000, 0, 6000);
+select pg_temp.line(12, 1, 'a1', 5, 10000, 0, 6000);
+-- Both sellers' accounts were deleted since (created_by is then null).
+update public.sales_documents set created_by = null, created_by_name = 'Old Seller A'
+where id = '7e000000-0000-4000-8000-000000000110';
+update public.sales_documents set created_by = null, created_by_name = 'Old Seller B'
+where id = '7e000000-0000-4000-8000-000000000112';
+insert into public.payments (
+  id, shop_id, document_id, contact_id, direction, method, amount
+) values (
+  '7e000000-0000-4000-8000-000000000301', '7e000000-0000-4000-8000-000000000001',
+  '7e000000-0000-4000-8000-000000000110', '7e000000-0000-4000-8000-0000000003a6',
+  'in', 'cash', 50000
+);
+insert into public.sales_returns (
+  id, shop_id, document_id, reason, amount, refund, refund_method
+) values (
+  '7e000000-0000-4000-8000-000000000204', '7e000000-0000-4000-8000-000000000001',
+  '7e000000-0000-4000-8000-000000000112', 'faulty', 50000, 0, null
+);
+insert into public.contact_ledger (
+  shop_id, contact_id, amount, entry_type, ref_type, ref_id, created_at
+)
+select '7e000000-0000-4000-8000-000000000001', c::uuid, a, t, r, ref::uuid, at
+from (values
+  ('7e000000-0000-4000-8000-0000000003a6', 10000, 'opening', null, null, '2026-01-01 12:00 Africa/Cairo'::timestamptz),
+  ('7e000000-0000-4000-8000-0000000003a6', 50000, 'invoice', 'invoice', '7e000000-0000-4000-8000-000000000110', now()),
+  ('7e000000-0000-4000-8000-0000000003a6', -50000, 'payment', 'payment', '7e000000-0000-4000-8000-000000000301', now()),
+  ('7e000000-0000-4000-8000-0000000003a7', 10000, 'opening', null, null, '2026-01-01 12:00 Africa/Cairo'),
+  ('7e000000-0000-4000-8000-0000000003a7', 50000, 'invoice', 'invoice', '7e000000-0000-4000-8000-000000000111', now()),
+  ('7e000000-0000-4000-8000-0000000003a7', -50000, 'invoice', 'invoice', '7e000000-0000-4000-8000-000000000111', now()),
+  ('7e000000-0000-4000-8000-0000000003a8', 10000, 'opening', null, null, '2026-01-01 12:00 Africa/Cairo'),
+  ('7e000000-0000-4000-8000-0000000003a8', 50000, 'invoice', 'invoice', '7e000000-0000-4000-8000-000000000112', now()),
+  ('7e000000-0000-4000-8000-0000000003a8', -50000, 'return', 'return', '7e000000-0000-4000-8000-000000000204', now())
+) v (c, a, t, r, ref, at);
+
 set local session_replication_role = origin;
 
 -- ---------------------------------------------------------------------------
@@ -172,7 +255,8 @@ select results_eq(
      from public.report_sales_summary(
        '7e000000-0000-4000-8000-000000000001', '2026-11-09', '2026-11-12', 'day') $$,
   $$ values ('2026-11-10', 50000::bigint, 3::bigint),
-            ('2026-11-11', 10000::bigint, 1::bigint) $$,
+            ('2026-11-11', 10000::bigint, 1::bigint),
+            ('2026-11-12', 20000::bigint, 1::bigint) $$,
   'by day in Cairo time: the 23:30 sale on the 10th, the 00:30 sale on the 11th'
 );
 
@@ -200,6 +284,54 @@ select results_eq(
        '7e000000-0000-4000-8000-000000000001', '2026-11-10', '2026-11-11', 'seller') $$,
   $$ values ('Ahmed Samy', 60000::bigint, 4::bigint) $$,
   'by seller'
+);
+
+select results_eq(
+  $$ select label, sales, cost from public.report_sales_summary(
+       '7e000000-0000-4000-8000-000000000001', '2026-11-12', '2026-11-12', 'product') $$,
+  $$ values ('Phone', 6667::bigint, 5000::bigint),
+            ('Charger', 6667::bigint, 1000::bigint),
+            ('Case', 6666::bigint, 5000::bigint) $$,
+  'a total that does not divide: the shares add up to the 200.00 exactly'
+);
+select results_eq(
+  $$ select key, label, sales from public.report_sales_summary(
+       '7e000000-0000-4000-8000-000000000001', '2026-11-12', '2026-11-12', 'category') $$,
+  $$ values ('7e000000-0000-4000-8000-0000000000c1', 'Phones', 6667::bigint),
+            (null, null, 6667::bigint),
+            ('7e000000-0000-4000-8000-0000000000c2', 'Cases', 6666::bigint) $$,
+  'a product with no category: its own row, no key and no name'
+);
+select results_eq(
+  $$ select label, label_ar from public.report_sales_summary(
+       '7e000000-0000-4000-8000-000000000001', '2026-11-12', '2026-11-12', 'product')
+     where label = 'Charger' $$,
+  $$ values ('Charger', 'شاحن') $$,
+  'by product: the English and the Arabic name'
+);
+select results_eq(
+  $$ select label, sales, invoices from public.report_sales_summary(
+       '7e000000-0000-4000-8000-000000000001',
+       (now() at time zone 'Africa/Cairo')::date,
+       (now() at time zone 'Africa/Cairo')::date, 'seller') $$,
+  $$ values ('Old Seller A', 50000::bigint, 1::bigint),
+            ('Old Seller B', 50000::bigint, 1::bigint) $$,
+  'two sellers whose accounts are gone stay two rows'
+);
+
+select results_eq(
+  $$ select key, sales, cost, profit, margin_pct, invoices
+     from public.report_sales_summary(
+       '7e000000-0000-4000-8000-000000000001', '2026-11-13', '2026-11-13') $$,
+  $$ values ('total', -13333::bigint, -6000::bigint, -7333::bigint, null::numeric, 0::bigint) $$,
+  'a day with only a return: sales go down, no invoices, no margin'
+);
+select results_eq(
+  $$ select key, sales, cost, profit, margin_pct, invoices
+     from public.report_sales_summary(
+       '7e000000-0000-4000-8000-000000000001', '2026-11-12', '2026-11-14') $$,
+  $$ values ('total', 0::bigint, 0::bigint, 0::bigint, null::numeric, 1::bigint) $$,
+  'a sale and its returns on later days, all brought back: nothing left'
 );
 
 select results_eq(
@@ -239,19 +371,23 @@ select results_eq(
 -- Oldest unpaid first. Days are counted to today in Cairo.
 select results_eq(
   $$ select name, balance, oldest_unpaid_days, total_balance, debtors
-     from public.report_receivables('7e000000-0000-4000-8000-000000000001') $$,
-  $$ values
-       ('Nadia', 100000::bigint,
-        ((now() at time zone 'Africa/Cairo')::date - date '2026-09-01'),
-        120000::bigint, 2::bigint),
-       ('Mahmoud', 20000::bigint,
-        ((now() at time zone 'Africa/Cairo')::date - date '2026-11-01'),
-        120000::bigint, 2::bigint) $$,
-  'receivables: who owes, oldest unpaid first; paid, owed-to and archived left out'
+     from public.report_receivables('7e000000-0000-4000-8000-000000000001', 10) $$,
+  $$ select v.name, v.balance, x.days, x.total, x.debtors from (values
+       ('Paid', 10000::bigint, date '2026-01-01'),
+       ('Cancelled', 10000::bigint, date '2026-01-01'),
+       ('Returned', 10000::bigint, date '2026-01-01'),
+       ('Nadia', 100000::bigint, date '2026-09-01'),
+       ('Mahmoud', 20000::bigint, date '2026-11-01')
+     ) v (name, balance, since)
+     cross join lateral (select
+       (now() at time zone 'Africa/Cairo')::date - v.since as days,
+       150000::bigint as total, 5::bigint as debtors) x $$,
+  'receivables: who owes, oldest unpaid first; paid, owed-to and archived left out; '
+  || 'a sale paid at once, cancelled or brought back leaves the old debt''s age'
 );
 select results_eq(
   $$ select name from public.report_receivables('7e000000-0000-4000-8000-000000000001', 1) $$,
-  $$ values ('Nadia') $$,
+  $$ values ('Paid') $$,
   'receivables, limited'
 );
 

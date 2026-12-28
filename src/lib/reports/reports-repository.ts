@@ -17,7 +17,8 @@ export type ReportRange = { from: string; to: string };
 
 export type SummaryRow = {
   key: string | null; // "total", a day, or the product/category/seller id
-  label: string | null; // its name (null for total and day)
+  label: string | null; // its name, English first (null for total and day)
+  labelAr: string | null; // its name, Arabic first
   sales: number;
   cost: number | null;
   profit: number | null;

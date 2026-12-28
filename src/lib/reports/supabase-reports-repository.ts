@@ -30,6 +30,7 @@ export class SupabaseReportsRepository implements ReportsRepository {
     return (data as Record<string, unknown>[]).map((row) => ({
       key: row.key as string | null,
       label: row.label as string | null,
+      labelAr: row.label_ar as string | null,
       sales: Number(row.sales),
       cost: toNumber(row.cost),
       profit: toNumber(row.profit),

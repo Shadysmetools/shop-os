@@ -123,6 +123,7 @@ describe("sales summary", () => {
     const day = {
       key: "total",
       label: null,
+      labelAr: null,
       sales: 60000,
       cost: 33000,
       profit: 27000,
@@ -155,6 +156,7 @@ describe("sales summary", () => {
       {
         key: "total",
         label: null,
+        labelAr: null,
         sales: 30000,
         cost: null,
         profit: null,
