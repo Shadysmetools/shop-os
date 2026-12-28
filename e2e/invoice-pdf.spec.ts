@@ -335,8 +335,20 @@ test("the logo is slow, then broken: two Enters print one receipt, without it", 
       document.body.dataset.printed = `${document.body.dataset.printed ?? ""}x`;
     };
   });
+  // The logo is still loading when Enter is pressed: held until both Enters
+  // are in, then broken. (A fixed delay was over on a busy machine before
+  // Enter came, and then nothing was left to wait for.)
+  let logoArrives = () => {};
+  const held = new Promise<void>((resolve) => (logoArrives = resolve));
+  // Only the receipt's logo: the till before it is a full page load, which
+  // waits for its pictures. Once the till has loaded, every logo asked for
+  // is the receipt's (its address may not say /receipt yet).
+  let tillLoaded = false;
+  page.on("load", () => {
+    if (page.url().endsWith("/app/quick-sale")) tillLoaded = true;
+  });
   await page.route("**/storage/v1/object/sign/**", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    if (tillLoaded) await held;
     await route.abort();
   });
   await sell(page);
@@ -345,6 +357,9 @@ test("the logo is slow, then broken: two Enters print one receipt, without it", 
   ).toBeFocused();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
+  // Still waiting for the logo: nothing printed yet.
+  expect(await page.locator("body[data-printed]").count()).toBe(0);
+  logoArrives();
   await expect(page.locator("body[data-printed]")).toHaveCount(1);
   await page.waitForTimeout(500);
   await expect(page.locator("body")).toHaveAttribute("data-printed", "x");
