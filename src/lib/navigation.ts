@@ -18,6 +18,7 @@ const tabItems: Item[] = [
 const moreItems: Item[] = [
   { href: "/app/quick-sale", label: "quickSale", action: "sales.create" },
   { href: "/app/sales", label: "sales", action: "sales.create" },
+  { href: "/app/reports", label: "reports", action: "sales.create" },
   {
     href: "/app/approvals",
     label: "approvals",

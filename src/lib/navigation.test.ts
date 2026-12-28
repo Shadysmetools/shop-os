@@ -31,10 +31,11 @@ describe("tabs", () => {
 });
 
 describe("moreLinks", () => {
-  it("owner: Quick sale, Sales, Approvals, Purchases, Contacts, Staff and Settings", () => {
+  it("owner: Quick sale, Sales, Reports, Approvals, Purchases, Contacts, Staff and Settings", () => {
     expect(moreLinks("owner").map((l) => l.label)).toEqual([
       "quickSale",
       "sales",
+      "reports",
       "approvals",
       "purchases",
       "contacts",
@@ -42,18 +43,20 @@ describe("moreLinks", () => {
       "settings",
     ]);
   });
-  it("manager: Quick sale, Sales, Purchases and Contacts", () => {
+  it("manager: Quick sale, Sales, Reports, Purchases and Contacts", () => {
     expect(moreLinks("manager").map((l) => l.label)).toEqual([
       "quickSale",
       "sales",
+      "reports",
       "purchases",
       "contacts",
     ]);
   });
-  it("cashier: no Purchases (they are cost prices, T-INV-8)", () => {
+  it("cashier: Reports (their own, T-REP-4), no Purchases (cost prices, T-INV-8)", () => {
     expect(moreLinks("cashier").map((l) => l.label)).toEqual([
       "quickSale",
       "sales",
+      "reports",
       "contacts",
     ]);
   });

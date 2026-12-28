@@ -13,6 +13,7 @@ const items: { href: string; label: string; action?: Action }[] = [
   { href: "/app/products", label: "products", action: "products.view" },
   { href: "/app/low-stock", label: "lowStock", action: "products.manage" },
   { href: "/app/sales", label: "sales", action: "sales.create" },
+  { href: "/app/reports", label: "reports", action: "sales.create" },
   {
     href: "/app/approvals",
     label: "approvals",

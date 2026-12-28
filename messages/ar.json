@@ -96,7 +96,8 @@
       "sales": "المبيعات",
       "quickSale": "بيع سريع",
       "approvals": "الموافقات",
-      "approvalsCount": "الموافقات: {count, plural, one {طلب واحد مستني} two {طلبين مستنيين} few {# طلبات مستنية} other {# طلب مستني}}"
+      "approvalsCount": "الموافقات: {count, plural, one {طلب واحد مستني} two {طلبين مستنيين} few {# طلبات مستنية} other {# طلب مستني}}",
+      "reports": "التقارير"
     },
     "notAllowed": {
       "title": "مش مسموحلك",
@@ -1055,5 +1056,38 @@
       "overNo": "لأ، هغيّره",
       "button": "استلام بضاعة"
     }
+  },
+  "Reports": {
+    "title": "تقرير المبيعات",
+    "from": "من",
+    "to": "لحد",
+    "groupBy": "حسب",
+    "show": "اعرض",
+    "byGroup": "حسب {group}",
+    "groups": {
+      "day": "اليوم",
+      "product": "المنتج",
+      "category": "القسم",
+      "seller": "البائع"
+    },
+    "columns": {
+      "sales": "المبيعات",
+      "cost": "التكلفة",
+      "profit": "المكسب",
+      "margin": "نسبة المكسب",
+      "marginPct": "نسبة المكسب %",
+      "invoices": "الفواتير",
+      "salesIn": "المبيعات ({currency})",
+      "costIn": "التكلفة ({currency})",
+      "profitIn": "المكسب ({currency})"
+    },
+    "total": "الإجمالي",
+    "exportCsv": "نزّل CSV (إكسل)",
+    "exportPdf": "نزّل PDF",
+    "noSales": "مفيش مبيعات في الأيام دي.",
+    "noCategory": "من غير قسم",
+    "noName": "من غير اسم",
+    "mine": "مبيعاتك انت بس.",
+    "range": "من {from} لحد {to}"
   }
 }

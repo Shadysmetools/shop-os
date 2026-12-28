@@ -5,6 +5,7 @@ import {
   averageTicket,
   biggestDiscount,
   percentChange,
+  plainMoney,
   sumMoney,
   documentTotal,
   isBelowCost,
@@ -270,5 +271,15 @@ describe("sumMoney", () => {
   it("adds amounts in piastres; nothing is 0", () => {
     expect(sumMoney([10000, 0, -2500, 333])).toBe(7833);
     expect(sumMoney([])).toBe(0);
+  });
+});
+
+describe("plainMoney", () => {
+  it("a plain number for a spreadsheet, below 0 too", () => {
+    expect(plainMoney(60000, 2)).toBe("600.00");
+    expect(plainMoney(5, 2)).toBe("0.05");
+    expect(plainMoney(-13333, 2)).toBe("-133.33");
+    expect(plainMoney(-5, 3)).toBe("-0.005");
+    expect(plainMoney(0, 2)).toBe("0.00");
   });
 });

@@ -56,10 +56,11 @@ The same SQL queries built here become the AI assistant's tools in SO-M7. Build 
 
 **REP-4**
 - Given I pick 1 to 30 November grouped by category, When the report runs, Then each category shows sales, cost, profit and margin %, and the totals equal the dashboard totals for the same range.
+- Built so far (T-REP-4): /app/reports, the sales report for any range (this month up to today when none is picked), by day, product, category or seller, with sales, cost, profit, margin % and invoices, and the total from the database. Export CSV (UTF-8 with a BOM so Excel shows Arabic; plain numbers; a typed name that starts like a formula gets a ' in front) and Export PDF (the shop, the range, the table, Arabic from the right). The page and both files come from the same call, so they always agree. Not built yet: the report picker (Top products, Receivables, Stock value) and the date presets.
 
 **REP-5**
 - Given I am cashier Sara, When I open Reports, Then I see "My sales" only, and requesting another seller's data returns nothing.
-- Built so far (T-REP-3): a cashier's home shows "My sales today", their top products and their last 7 days (no profit, no receivables). The Reports page itself comes with T-REP-4.
+- Built so far (T-REP-3): a cashier's home shows "My sales today", their top products and their last 7 days (no profit, no receivables). T-REP-4: a cashier's Reports page and exports hold only their own sales, without cost or profit.
 
 **REP-6**
 - Given a profit report on screen, When I click "Export CSV", Then the file opens in Excel with Arabic text readable and the same numbers.

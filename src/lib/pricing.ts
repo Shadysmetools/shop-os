@@ -203,3 +203,13 @@ export function percentChange(now: number, before: number): number | null {
 export function sumMoney(amounts: number[]): number {
   return amounts.reduce((sum, amount) => sum + amount, 0);
 }
+
+/**
+ * T-REP-4: an amount as a plain number for a spreadsheet ("600.00",
+ * "-133.33"): no currency or thousands sign, so Excel can add it up.
+ */
+export function plainMoney(minor: number, decimals = 2): string {
+  const sign = minor < 0 ? "-" : "";
+  const text = String(Math.abs(minor)).padStart(decimals + 1, "0");
+  return `${sign}${text.slice(0, -decimals)}.${text.slice(-decimals)}`;
+}

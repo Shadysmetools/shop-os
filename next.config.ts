@@ -19,6 +19,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/app/sales/[id]/pdf": ["./src/lib/invoice-pdf/fonts/*.ttf"],
     "/app/sales/[id]/share": ["./src/lib/invoice-pdf/fonts/*.ttf"],
+    "/app/reports/pdf": ["./src/lib/invoice-pdf/fonts/*.ttf"],
   },
   turbopack: {
     rules: {
