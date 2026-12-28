@@ -17,7 +17,9 @@ import { createClient } from "@/lib/supabase/server";
 // Home (T-UX-2): "how is my shop today?". The numbers come from one SQL
 // function (shop_home_summary). T-REP-2: an owner or manager also gets the
 // dashboard (today's sales, profit, top products, who owes, 7 days), from
-// the report functions, all asked for at once.
+// the report functions, all asked for at once. T-REP-3 (D4): a cashier gets
+// their own ("My sales today"): the functions give them only their own
+// sales and no profit, and who owes the shop is left out.
 export default async function AppHome() {
   const user = await requireUser();
   const membership = await getMyMembership();
@@ -32,12 +34,13 @@ export default async function AppHome() {
   const supabase = await createClient();
   const [summary, dashboard] = await Promise.all([
     new SupabaseShopSummaryRepository(supabase).summary(shop.id),
-    can(role, "sales.viewAll")
+    can(role, "sales.create")
       ? shopTimezone(supabase, shop.id).then((timezone) =>
           loadDashboard(
             new SupabaseReportsRepository(supabase),
             shop.id,
             shopToday(timezone),
+            { mine: !can(role, "sales.viewAll") },
           ),
         )
       : null,
@@ -55,6 +58,7 @@ export default async function AppHome() {
       {dashboard && summary.productCount > 0 && (
         <DashboardView
           data={dashboard}
+          mine={!can(role, "sales.viewAll")}
           currency={shop.currency}
           locale={locale}
         />
@@ -71,8 +75,8 @@ export default async function AppHome() {
 
 // The shop's time zone, read here and not with the membership: every page
 // loads the membership, and during a release the app can run a minute before
-// the database has this column. Then the home page of an owner or manager
-// fails (the report functions aren't there either), not every page.
+// the database has this column. Then the home page fails (the report
+// functions aren't there either), not every page.
 async function shopTimezone(
   supabase: Awaited<ReturnType<typeof createClient>>,
   shopId: string,

@@ -23,10 +23,13 @@ import { WeekChart } from "./week-chart";
 // The low-stock card is the home card below it (HomeCardsView).
 export async function DashboardView({
   data,
+  mine = false,
   currency,
   locale,
 }: {
   data: Dashboard;
+  /** T-REP-3: a cashier's own sales (D4): "My sales today". */
+  mine?: boolean;
   currency: string;
   locale: "ar" | "en";
 }) {
@@ -58,7 +61,7 @@ export async function DashboardView({
       <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <OpenCard
           icon={<ShoppingBag aria-hidden="true" className="size-6" />}
-          label={t("salesToday")}
+          label={t(mine ? "mySalesToday" : "salesToday")}
           value={soldToday ? money(today.sales) : null}
           empty={
             <>
@@ -131,7 +134,7 @@ export async function DashboardView({
         <div className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-sm">
           <span className="flex items-center gap-2 text-base font-medium">
             <Trophy aria-hidden="true" className="size-6" />
-            {t("topToday")}
+            {t(mine ? "myTopToday" : "topToday")}
           </span>
           {data.top.length === 0 ? (
             <span className="text-muted-foreground">{t("noTopToday")}</span>
@@ -153,41 +156,48 @@ export async function DashboardView({
           )}
         </div>
 
-        <OpenCard
-          icon={<HandCoins aria-hidden="true" className="size-6" />}
-          label={t("owed")}
-          value={receivables.debtors > 0 ? money(receivables.total) : null}
-          empty={<span>{t("nobodyOwes")}</span>}
-          lines={[t("debtors", { count: receivables.debtors })]}
-        >
-          <ul className="flex flex-col gap-2">
-            {receivables.rows.map((d) => (
-              <li key={d.contactId} className="flex justify-between gap-3">
-                <Link
-                  href={`/app/contacts/${d.contactId}`}
-                  className="min-w-0 truncate underline-offset-4 hover:underline"
-                >
-                  {d.name}
-                </Link>
-                <span className="shrink-0 text-end tabular-nums">
-                  {money(d.balance)}
-                  <span className="block text-sm text-muted-foreground">
-                    {t("days", { count: d.oldestUnpaidDays })}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-          <Link
-            href="/app/contacts?type=owing"
-            className="text-sm font-medium underline underline-offset-4"
+        {receivables && (
+          <OpenCard
+            icon={<HandCoins aria-hidden="true" className="size-6" />}
+            label={t("owed")}
+            value={receivables.debtors > 0 ? money(receivables.total) : null}
+            empty={<span>{t("nobodyOwes")}</span>}
+            lines={[t("debtors", { count: receivables.debtors })]}
           >
-            {t("everyoneOwing")}
-          </Link>
-        </OpenCard>
+            <ul className="flex flex-col gap-2">
+              {receivables.rows.map((d) => (
+                <li key={d.contactId} className="flex justify-between gap-3">
+                  <Link
+                    href={`/app/contacts/${d.contactId}`}
+                    className="min-w-0 truncate underline-offset-4 hover:underline"
+                  >
+                    {d.name}
+                  </Link>
+                  <span className="shrink-0 text-end tabular-nums">
+                    {money(d.balance)}
+                    <span className="block text-sm text-muted-foreground">
+                      {t("days", { count: d.oldestUnpaidDays })}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <Link
+              href="/app/contacts?type=owing"
+              className="text-sm font-medium underline underline-offset-4"
+            >
+              {t("everyoneOwing")}
+            </Link>
+          </OpenCard>
+        )}
       </div>
 
-      <WeekChart week={data.week} currency={currency} locale={locale} />
+      <WeekChart
+        week={data.week}
+        mine={mine}
+        currency={currency}
+        locale={locale}
+      />
     </section>
   );
 }

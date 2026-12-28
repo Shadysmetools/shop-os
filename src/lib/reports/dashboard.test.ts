@@ -85,6 +85,17 @@ describe("loadDashboard", () => {
     expect(data.byProduct.map((p) => p.labelAr)).toEqual(["شاي"]);
   });
 
+  it("a cashier's own dashboard (D4): no receivables, nobody else's", async () => {
+    const { repo, calls } = fakeReports();
+    const data = await loadDashboard(repo, "shop-1", "2026-11-10", {
+      mine: true,
+    });
+    expect(calls.some((c) => c.startsWith("receivables"))).toBe(false);
+    expect(data.receivables).toBeNull();
+    // The sales themselves are filtered by the database (report functions).
+    expect(data.today.sales).toBe(60000);
+  });
+
   it("top products: only what was sold, not what only came back", async () => {
     const { repo } = fakeReports();
     const { top } = await loadDashboard(repo, "shop-1", "2026-11-10");

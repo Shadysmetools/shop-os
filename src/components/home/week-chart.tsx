@@ -8,10 +8,12 @@ import { sumMoney } from "@/lib/pricing";
 // oldest day is on the right and time reads right to left, like the text.
 export async function WeekChart({
   week,
+  mine = false,
   currency,
   locale,
 }: {
   week: { day: string; sales: number }[];
+  mine?: boolean;
   currency: string;
   locale: "ar" | "en";
 }) {
@@ -26,7 +28,7 @@ export async function WeekChart({
     <div className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-sm">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 id="week" className="text-base font-medium">
-          {t("week")}
+          {t(mine ? "myWeek" : "week")}
         </h3>
         {most > 0 && (
           <span className="text-sm text-muted-foreground">
