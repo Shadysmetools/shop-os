@@ -1,6 +1,7 @@
 -- T-REP-5 (#44): faster reports and home screen with 50,000 invoices
 -- (measured with supabase/perf/big-shop.sql, checked by `pnpm perf:check`).
--- Three functions and one new index. What the functions return stays the same.
+-- Four functions and one new index. What the functions return to a
+-- logged-in user stays the same.
 --
 -- 1. shop_home_summary ran as the caller, so RLS checked
 --    private.is_member(shop_id) once for EVERY stock movement (126k calls,
@@ -8,6 +9,11 @@
 --    contacts_owing and the report functions) and checks membership ONCE.
 --    Same answers: another shop's id still gives zeros and no value; stock
 --    value only for an owner or manager.
+--    open_stock_alerts (the low-stock list and the menu badge on EVERY page
+--    of an owner or manager) had the same cost: is_member per stock line
+--    of each low product. Same fix; another shop's id still gives no rows.
+--    (Called with the secret key, which has no user, both now give
+--    nothing; nothing calls them that way.)
 -- 2. report_sales_summary and report_top_products joined products (and
 --    categories) by id only, so the planner read the whole products table
 --    of every shop. With p.shop_id = p_shop_id it uses (shop_id, ...)
@@ -54,6 +60,49 @@ as $$
   left join on_hand o on o.product_id = p.id
   left join public.product_costs c on c.shop_id = p.shop_id and c.product_id = p.id
   where p.shop_id = p_shop_id and p.is_active and private.is_member(p_shop_id);
+$$;
+
+create or replace function public.open_stock_alerts(p_shop_id uuid)
+returns table (
+  product_id uuid,
+  name_ar text,
+  name_en text,
+  unit text,
+  on_hand numeric,
+  min_stock numeric,
+  since timestamptz
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select l.product_id, l.name_ar, l.name_en, l.unit, l.on_hand, l.min_stock, l.since
+  from (
+    select
+      a.id,
+      a.product_id,
+      p.name_ar,
+      p.name_en,
+      p.unit,
+      p.is_active,
+      coalesce((
+        select sum(m.qty)
+        from public.stock_movements m
+        where m.shop_id = a.shop_id and m.product_id = a.product_id
+      ), 0) as on_hand,
+      p.min_stock,
+      a.created_at as since
+    from public.stock_alerts a
+    join public.products p on p.shop_id = a.shop_id and p.id = a.product_id
+    where a.shop_id = p_shop_id
+      and a.resolved_at is null
+      and private.is_member(p_shop_id) -- once, not per row
+  ) l
+  where l.is_active
+    and l.min_stock > 0
+    and l.on_hand <= l.min_stock
+  order by l.since, l.id;
 $$;
 
 -- 2. ------------------------------------------------------------------------

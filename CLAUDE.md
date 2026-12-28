@@ -113,7 +113,7 @@ e2e/                  Playwright tests. sales-flow.spec.ts (T-SAL-8) runs the wh
 supabase/migrations/  Every database change, as SQL files. Never edit one that already ran on staging.
 supabase/seed.sql     Local sample data, loaded by db:reset (never staging or prod). Two demo shops; every shop_id table needs rows for both
 supabase/tests/       pgTAP tests (pnpm test:rls): RLS gate, cross-tenant loop over every shop_id table
-supabase/perf/        T-REP-5: big-shop.sql, the 50k-invoice fake shop (local only). A function that reads a big table under RLS checks is_member per row: make it security definer and check once (shop_home_summary, contacts_owing), join by shop_id too, and give every table an index that starts with shop_id. The seed adds 300 small neighbour shops so Postgres plans like production. Run pnpm perf:check after changing a report or a sales/stock table
+supabase/perf/        T-REP-5: big-shop.sql, the 50k-invoice fake shop (local only). A function that reads a big table under RLS checks is_member per row: make it security definer and check once (shop_home_summary, open_stock_alerts, contacts_owing), join by shop_id too, and give every table an index that starts with shop_id. The seed adds 300 small neighbour shops so Postgres plans like production. Run pnpm perf:check after changing a report or a sales/stock table
 supabase/config.toml  Local Supabase settings (ports, auth)
 docs/prd/             What to build, per milestone
 docs/adr/             Why we decided things

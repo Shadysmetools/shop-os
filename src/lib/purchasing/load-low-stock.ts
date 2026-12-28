@@ -16,7 +16,7 @@ type Row = {
 /**
  * T-PUR-1: the shop's low products (the open alerts, T-INV-4) with their
  * default supplier and last cost. For owners and managers: the cost is
- * theirs only (RLS), like the list itself.
+ * theirs only (RLS); the list checks membership itself.
  */
 export async function loadLowStock(
   supabase: SupabaseClient,

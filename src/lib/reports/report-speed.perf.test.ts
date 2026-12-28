@@ -4,10 +4,11 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { SupabaseShopSummaryRepository } from "@/lib/home/supabase-shop-summary-repository";
+import { SupabaseStockAlertRepository } from "@/lib/stock/supabase-stock-alert-repository";
 import { logInWithPassword } from "@/test/local-supabase";
 
 import { loadDashboard } from "./dashboard";
-import { shopToday } from "./report-dates";
+import { addDays, shopToday } from "./report-dates";
 import { SupabaseReportsRepository } from "./supabase-reports-repository";
 
 // T-REP-5: speed budgets with 50,000 invoices. `pnpm perf:seed` makes the
@@ -19,8 +20,9 @@ const perfShop = "5e000000-0000-4000-8000-00000000000e";
 const smallShop = "5a000000-0000-4000-8000-00000000000a"; // seed.sql: Ahmed Mobile
 const ahmed = "a0000000-0000-4000-8000-000000000001";
 
-/** The home page's data (src/app/app/page.tsx): the cards + the dashboard. */
-const HOME_BUDGET_MS = 500;
+/** The home page's data: the low-stock badge (app/layout.tsx, every page),
+ *  the cards and the dashboard (app/page.tsx). */
+const HOME_BUDGET_MS = 300;
 /** PRD 06: a year of sales, by product, in under 2 seconds. */
 const YEAR_BUDGET_MS = 2000;
 
@@ -60,6 +62,7 @@ describe("with 50,000 invoices", () => {
     const today = shopToday("Africa/Cairo");
     const ms = await median(() =>
       Promise.all([
+        new SupabaseStockAlertRepository(client).countOpen(perfShop),
         new SupabaseShopSummaryRepository(client).summary(perfShop),
         loadDashboard(new SupabaseReportsRepository(client), perfShop, today, {
           mine: false,
@@ -72,7 +75,7 @@ describe("with 50,000 invoices", () => {
 
   it(`a year by product takes under ${YEAR_BUDGET_MS} ms`, async () => {
     const today = shopToday("Africa/Cairo");
-    const from = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
+    const from = addDays(today, -365);
     const ms = await median(() =>
       new SupabaseReportsRepository(client).salesSummary(perfShop, {
         from,
@@ -98,17 +101,17 @@ const calls = [
   `select * from public.report_top_products('${smallShop}', current_date - 365, current_date, 'qty', 5)`,
   `select * from public.report_receivables('${smallShop}', 5)`,
   `select * from public.shop_home_summary('${smallShop}')`,
+  `select * from public.open_stock_alerts('${smallShop}')`,
 ];
 
+/** The call's row count ("rows 3") and each big table it scanned whole. */
 function fullScans(sql: string): string[] {
   const script = `
 begin;
 set local role authenticated;
 select set_config('request.jwt.claims',
   '{"sub":"${ahmed}","role":"authenticated"}', true) \\g /dev/null
-\\o /dev/null
-${sql};
-\\o
+select 'rows ' || count(*) from (${sql}) as answer;
 reset role;
 select x.relname || ' ' || x.seq_scan || 'x (' || t.n_live_tup || ' rows)'
 from pg_stat_xact_user_tables x join pg_stat_user_tables t using (relid)
@@ -134,7 +137,24 @@ rollback;
 }
 
 describe("no full scan of a big table (over 1,000 rows)", () => {
+  // Or the check would pass on an empty database.
+  it("the tables are big and the small shop has data", () => {
+    const sizes = execFileSync(
+      "docker",
+      ["exec", "-i", "supabase_db_shop-os", "psql", "-U", "postgres", "-qAt"],
+      {
+        input: `select min(reltuples) from pg_class where oid in (
+  'public.sales_lines'::regclass, 'public.stock_movements'::regclass,
+  'public.products'::regclass, 'public.contact_ledger'::regclass);`,
+        encoding: "utf8",
+      },
+    );
+    expect(Number(sizes.trim())).toBeGreaterThan(1000);
+  });
+
   it.each(calls)("%s", (sql) => {
-    expect(fullScans(sql)).toEqual([]);
+    const [count, ...scans] = fullScans(sql);
+    expect(count, "the small shop's answer").toMatch(/^rows [1-9]/);
+    expect(scans).toEqual([]);
   });
 });

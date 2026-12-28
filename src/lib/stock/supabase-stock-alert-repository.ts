@@ -10,7 +10,8 @@ import type {
 // stock_alerts table. It never writes to it: sync calls the database
 // function sync_stock_alert, which locks the product, checks you belong to
 // its shop and applies the low-stock rule. Give it a client logged in as
-// the user, so RLS applies.
+// the user: RLS applies to the table, and open_stock_alerts (security
+// definer since T-REP-5) checks membership itself.
 
 // A row of open_stock_alerts (migration 20261210090000).
 type AlertRow = {

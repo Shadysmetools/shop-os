@@ -5,8 +5,9 @@ import type {
   ShopSummaryRepository,
 } from "./shop-summary-repository";
 
-// The real one: calls shop_home_summary (one row, runs as the user so RLS
-// applies; stock_value is NULL unless the user is an owner or manager).
+// The real one: calls shop_home_summary (one row; security definer since
+// T-REP-5: it checks membership itself, once, so another shop's id gives
+// zeros; stock_value is NULL unless the user is an owner or manager).
 // The stock value (on hand x cost) lives ONLY in that SQL function, so when
 // cost prices move to their own table (#109) that function is the one thing
 // to change.

@@ -8,6 +8,9 @@
 -- payment later; 1 in 50 has a return. Plus 5,000 orders and quotations,
 -- which reports must skip. Running it again rebuilds the shop.
 --
+-- 100 products are low (min stock over on hand), with open alerts: the
+-- menu badge counts them on every page.
+--
 -- Plus 300 small "Neighbour" shops (3 products, 10 invoices, a return
 -- each): production has many shops, and Postgres plans a function's query
 -- for "one shop" as table rows / number of shops. With only the Perf Shop
@@ -18,7 +21,13 @@
 -- One `do` block: all or nothing (the SET around it pauses the triggers).
 -- Triggers are paused (session_replication_role = replica) so 50k invoices
 -- take seconds: this file fills in what they would have (costs, names,
--- ledger lines). It deletes only the Perf Shop.
+-- ledger lines). It deletes only its own shops (by id).
+
+-- 0. Start again: the old Perf Shop and its neighbours (ids 5e1…), with
+--    triggers ON, so deleting a shop takes everything in it (cascade).
+delete from public.shops
+where id = '5e000000-0000-4000-8000-00000000000e' or id::text like '5e100000-%';
+delete from auth.users where email like '%@perf.shop-os.test';
 
 set session_replication_role = replica;
 
@@ -30,30 +39,6 @@ begin
 drop table if exists perf_products, perf_customers, perf_docs, perf_lines,
   perf_returns, nb_shops, nb_products, nb_docs, nb_returns;
 perform setseed(0.42);
-
--- 0. Start again: the old Perf Shop and everything in it.
-foreach t in array array[
-    'stock_movements', 'contact_ledger', 'payments', 'sales_return_lines',
-    'sales_returns', 'stock_reservations', 'approvals', 'sales_lines',
-    'sales_documents', 'contacts', 'product_costs', 'products',
-    'shop_members'
-  ] loop
-    execute format('delete from public.%I where shop_id = $1', t) using v_shop;
-  end loop;
-  delete from public.shops where id = v_shop;
-  foreach t in array array[
-    'stock_movements', 'contact_ledger', 'payments', 'sales_return_lines',
-    'sales_returns', 'sales_lines', 'sales_documents', 'contacts',
-    'product_costs', 'products'
-  ] loop
-    execute format(
-      'delete from public.%I where shop_id in (select id from public.shops where name like ''Neighbour %%'')',
-      t);
-  end loop;
-  delete from public.shops where name like 'Neighbour %';
-  delete from auth.identities
-    where user_id in (select id from auth.users where email like '%@perf.shop-os.test');
-  delete from auth.users where email like '%@perf.shop-os.test';
 
 -- 1. The people.
 insert into auth.users (
@@ -107,6 +92,24 @@ from perf_products;
 insert into public.product_costs (product_id, shop_id, cost_price)
 select id, '5e000000-0000-4000-8000-00000000000e', round(price * 0.6)
 from perf_products;
+
+-- 20 categories, 15 products each.
+insert into public.categories (id, shop_id, name)
+select ('5e000000-0000-4000-8000-0000000c' || lpad(k::text, 4, '0'))::uuid,
+       '5e000000-0000-4000-8000-00000000000e', 'Category ' || k
+from generate_series(1, 20) k;
+update public.products p
+set category_id = ('5e000000-0000-4000-8000-0000000c' || lpad((1 + x.n % 20)::text, 4, '0'))::uuid
+from perf_products x
+where p.id = x.id;
+
+-- 100 low products: min stock above anything they could have, and the open
+-- alert the LowStockObserver would have made.
+update public.products p set min_stock = 1000000
+from perf_products x where p.id = x.id and x.n <= 100;
+insert into public.stock_alerts (shop_id, product_id, level, min_stock, created_at)
+select '5e000000-0000-4000-8000-00000000000e', id, 0, 1000000, now() - interval '30 days'
+from perf_products where n <= 100;
 
 insert into public.stock_movements (shop_id, product_id, qty, type, created_at, created_by_name)
 select '5e000000-0000-4000-8000-00000000000e', id, 100000, 'opening',
@@ -194,8 +197,9 @@ insert into public.payments (
 select '5e000000-0000-4000-8000-00000000000e', s.id, s.contact_id, 'in',
        case when s.contact_id is null then 'cash' else 'card' end,
        s.total, null, s.created_by,
-       s.created_at + case when s.contact_id is null then interval '0'
-                           else interval '5 days' end
+       -- never in the future
+       least(now(), s.created_at + case when s.contact_id is null then interval '0'
+                                        else interval '5 days' end)
 from public.sales_documents s
 join perf_docs d on d.id = s.id
 where d.type = 'invoice'
@@ -230,7 +234,8 @@ where d.type = 'invoice';
 -- 6. 1 in 50 invoices: its first line comes back a day later, as a refund.
 create temp table perf_returns as
 select gen_random_uuid() as id, l.document_id, l.product_id, l.qty,
-       l.price * l.qty as amount, l.created_at + interval '1 day' as created_at
+       l.price * l.qty as amount,
+       least(now(), l.created_at + interval '1 day') as created_at
 from perf_lines l
 join perf_docs d on d.id = l.document_id
 where d.type = 'invoice' and d.n % 50 = 0 and l.pos = 1;
@@ -253,7 +258,8 @@ from perf_returns;
 
 -- 7. 300 small neighbour shops (see the top).
 create temp table nb_shops as
-select gen_random_uuid() as id, n from generate_series(1, 300) n;
+select ('5e100000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid as id, n
+from generate_series(1, 300) n;
 insert into public.shops (id, name) select id, 'Neighbour ' || n from nb_shops;
 
 create temp table nb_products as
@@ -290,7 +296,8 @@ select shop_id, product_id, -1, 'sale', 'sale', id, created_at from nb_docs;
 create temp table nb_returns as
 select distinct on (shop_id) gen_random_uuid() as rid, * from nb_docs order by shop_id, created_at;
 insert into public.sales_returns (id, shop_id, document_id, reason, amount, refund, refund_method, created_at)
-select rid, shop_id, id, 'changed_mind', price, price, 'cash', created_at + interval '1 day'
+select rid, shop_id, id, 'changed_mind', price, price, 'cash',
+       least(now(), created_at + interval '1 day')
 from nb_returns;
 insert into public.sales_return_lines (shop_id, return_id, document_id, product_id, qty)
 select shop_id, rid, id, product_id, 1 from nb_returns;
