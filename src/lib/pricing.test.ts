@@ -5,6 +5,7 @@ import {
   averageTicket,
   biggestDiscount,
   percentChange,
+  sumMoney,
   documentTotal,
   isBelowCost,
   leftToPay,
@@ -262,5 +263,12 @@ describe("percentChange", () => {
   it("nothing yesterday: no percent (not infinity)", () => {
     expect(percentChange(60000, 0)).toBeNull();
     expect(percentChange(60000, -100)).toBeNull();
+  });
+});
+
+describe("sumMoney", () => {
+  it("adds amounts in piastres; nothing is 0", () => {
+    expect(sumMoney([10000, 0, -2500, 333])).toBe(7833);
+    expect(sumMoney([])).toBe(0);
   });
 });

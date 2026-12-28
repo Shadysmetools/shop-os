@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 
 import { formatMoney } from "@/lib/format-money";
+import { sumMoney } from "@/lib/pricing";
 
 // T-REP-2: sales of the last 7 days as bars. Plain HTML, no chart library:
 // the bars sit in a row that follows the page's direction, so in Arabic the
@@ -31,7 +32,7 @@ export async function WeekChart({
           <span className="text-sm text-muted-foreground">
             {t("weekTotal", {
               money: formatMoney(
-                week.reduce((sum, d) => sum + d.sales, 0),
+                sumMoney(week.map((d) => d.sales)),
                 currency,
                 locale,
               ),

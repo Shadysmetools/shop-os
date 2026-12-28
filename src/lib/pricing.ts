@@ -198,3 +198,8 @@ export function averageTicket(sales: number, invoices: number): number | null {
 export function percentChange(now: number, before: number): number | null {
   return before > 0 ? Math.round(((now - before) * 100) / before) : null;
 }
+
+/** T-REP-2: amounts added up (piastres), e.g. the 7-day total. None: 0. */
+export function sumMoney(amounts: number[]): number {
+  return amounts.reduce((sum, amount) => sum + amount, 0);
+}
