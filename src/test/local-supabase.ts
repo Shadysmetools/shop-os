@@ -124,6 +124,22 @@ export async function passwordCheck(
   return String((login.body as { error_code?: string }).error_code);
 }
 
+/** Logs in an existing user (e.g. one from a seed file); throws if it can't. */
+export async function logInWithPassword(
+  email: string,
+  password: string,
+): Promise<TestUser> {
+  const login = await call("/auth/v1/token?grant_type=password", {
+    method: "POST",
+    headers: headers(publishableKey),
+    body: JSON.stringify({ email, password }),
+  });
+  if (login.status !== 200)
+    throw new Error(`Can't log in as ${email}: ${JSON.stringify(login.body)}`);
+  const body = login.body as { access_token: string; user: { id: string } };
+  return { id: body.user.id, email, token: body.access_token };
+}
+
 /** Finds a user by email with the secret key (null if there is none). */
 export async function findUserByEmail(email: string) {
   const res = await call("/auth/v1/admin/users?per_page=1000", {

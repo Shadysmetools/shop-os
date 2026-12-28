@@ -18,7 +18,9 @@
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
-    "db:status": "supabase status"
+    "db:status": "supabase status",
+    "perf:seed": "docker exec -i supabase_db_shop-os psql -U postgres -v ON_ERROR_STOP=1 -q -f - < supabase/perf/big-shop.sql",
+    "perf:check": "vitest run --mode perf"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
