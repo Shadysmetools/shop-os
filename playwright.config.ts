@@ -19,6 +19,13 @@ export default defineConfig({
   forbidOnly: isCI,
   // No automatic retries: a flaky test must be fixed, not re-run until green.
   retries: 0,
+  // The app, the database and several browsers share one machine (a laptop,
+  // or a small CI runner), so a step takes longer than Playwright's defaults
+  // (30 s a test, 5 s a check) expect. Long flows (sales, payments) took 31 s
+  // and a login 5+ s on a busy run, and failed for that alone. A real wait
+  // that never ends still fails, just later.
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
   reporter: isCI
     ? [["github"], ["html", { open: "never" }]]
     : [["list"], ["html", { open: "never" }]],
