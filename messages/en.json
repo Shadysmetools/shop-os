@@ -96,7 +96,8 @@
       "sales": "Sales",
       "quickSale": "Quick sale",
       "approvals": "Approvals",
-      "approvalsCount": "Approvals: {count} waiting"
+      "approvalsCount": "Approvals: {count} waiting",
+      "reports": "Reports"
     },
     "notAllowed": {
       "title": "Not allowed",
@@ -1055,5 +1056,38 @@
       "overNo": "No, change it",
       "button": "Receive goods"
     }
+  },
+  "Reports": {
+    "title": "Sales report",
+    "from": "From",
+    "to": "To",
+    "groupBy": "Group by",
+    "show": "Show",
+    "byGroup": "By {group}",
+    "groups": {
+      "day": "Day",
+      "product": "Product",
+      "category": "Category",
+      "seller": "Seller"
+    },
+    "columns": {
+      "sales": "Sales",
+      "cost": "Cost",
+      "profit": "Profit",
+      "margin": "Margin",
+      "marginPct": "Margin %",
+      "invoices": "Invoices",
+      "salesIn": "Sales ({currency})",
+      "costIn": "Cost ({currency})",
+      "profitIn": "Profit ({currency})"
+    },
+    "total": "Total",
+    "exportCsv": "Export CSV (Excel)",
+    "exportPdf": "Export PDF",
+    "noSales": "No sales in these days.",
+    "noCategory": "No category",
+    "noName": "No name",
+    "mine": "Only your own sales.",
+    "makeSale": "Make a sale"
   }
 }

@@ -25,16 +25,23 @@ let ahmed: TestUser, hoda: TestUser, karim: TestUser, mona: TestUser;
 let shopA: string, shopB: string;
 const today = cairoToday();
 
-const reportsFor = (user: TestUser) =>
+const reportsFor = (user: TestUser, pageSize?: number, calls = { count: 0 }) =>
   new SupabaseReportsRepository(
     createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
       {
-        global: { headers: { Authorization: `Bearer ${user.token}` } },
+        global: {
+          headers: { Authorization: `Bearer ${user.token}` },
+          fetch: (...args: Parameters<typeof fetch>) => {
+            calls.count++;
+            return fetch(...args);
+          },
+        },
         auth: { persistSession: false, autoRefreshToken: false },
       },
     ),
+    pageSize,
   );
 
 async function insert(table: string, row: Record<string, unknown>) {
@@ -147,6 +154,22 @@ describe("sales summary", () => {
       ["Hoda Adel", 20000, 1],
       ["Ahmed Samy", 10000, 1],
     ]);
+  });
+
+  it("reads past the API's row limit (max_rows), page by page, in order", async () => {
+    // One row a page here; on the real API a page is max_rows (1000) rows.
+    const calls = { count: 0 };
+    const rows = await reportsFor(ahmed, 1, calls).salesSummary(shopA, {
+      from: today,
+      to: today,
+      groupBy: "seller",
+    });
+    expect(rows.map((r) => r.label)).toEqual([
+      "Karim Nabil",
+      "Hoda Adel",
+      "Ahmed Samy",
+    ]);
+    expect(calls.count).toBeGreaterThanOrEqual(3);
   });
 
   it("a cashier sees only their own sales, without cost or profit (D4, T-INV-8)", async () => {

@@ -14,20 +14,33 @@ import type {
 const toNumber = (value: unknown) => (value === null ? null : Number(value));
 
 export class SupabaseReportsRepository implements ReportsRepository {
-  constructor(private readonly supabase: SupabaseClient) {}
+  /** pageSize: the API sends at most max_rows (supabase/config.toml, 1000)
+   *  rows per call, so a long report is read page by page. */
+  constructor(
+    private readonly supabase: SupabaseClient,
+    private readonly pageSize = 1000,
+  ) {}
 
   async salesSummary(
     shopId: string,
     { from, to, groupBy = "total" }: ReportRange & { groupBy?: ReportGroup },
   ): Promise<SummaryRow[]> {
-    const { data, error } = await this.supabase.rpc("report_sales_summary", {
-      p_shop_id: shopId,
-      p_from: from,
-      p_to: to,
-      p_group_by: groupBy,
-    });
-    if (error) throw error;
-    return (data as Record<string, unknown>[]).map((row) => ({
+    const rows: Record<string, unknown>[] = [];
+    // The function sorts its rows (day; then sales, key), so the pages follow on.
+    for (;;) {
+      const { data, error } = await this.supabase
+        .rpc("report_sales_summary", {
+          p_shop_id: shopId,
+          p_from: from,
+          p_to: to,
+          p_group_by: groupBy,
+        })
+        .range(rows.length, rows.length + this.pageSize - 1);
+      if (error) throw error;
+      rows.push(...(data as Record<string, unknown>[]));
+      if (data.length < this.pageSize) break;
+    }
+    return rows.map((row) => ({
       key: row.key as string | null,
       label: row.label as string | null,
       labelAr: row.label_ar as string | null,
