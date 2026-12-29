@@ -88,9 +88,9 @@ Code: `src/lib/ai/tools.ts` (schemas generated from zod, sent as-is to the Claud
 
 | Tool | Input | Returns | From |
 |---|---|---|---|
-| `sales_summary` | `from`, `to` (YYYY-MM-DD, at most 366 days), `group_by`: total / day / product / category / seller (default total) | `rows`: name, name_ar, sales, profit, margin_pct, invoices (at most 15, then `more`; by day newest first) and, when grouped, `total` for the whole period | `report_sales_summary` |
+| `sales_summary` | `from`, `to` (YYYY-MM-DD, at most 366 days), `group_by`: total / day / product / category / seller (default total) | `rows`: name, name_ar (by day: `date` instead), sales, profit, margin_pct, invoices (at most 15, then `more`; by day newest first) and, when grouped, `total` for the whole period | `report_sales_summary` |
 | `top_products` | `from`, `to`, `sort`: qty / profit (default qty), `limit` 1-10 (5) | `rows`: name, name_ar, qty, sales, profit | `report_top_products` |
-| `receivables` | `limit` 1-10 (5) | `total_owed`, `debtors`, `top` (biggest debts first, from the report's 100): name, owes, oldest_unpaid_days | `report_receivables` |
+| `receivables` | `limit` 1-10 (5) | `total_owed`, `debtors`, `top` (biggest debts first, from the report's 100; over 100 debtors `top_of_oldest: 100` says so): name, owes, oldest_unpaid_days | `report_receivables` |
 | `low_stock` | `limit` 1-20 (10) | `count`, `items`: name, name_ar, on_hand, min_stock, unit | `open_stock_alerts` |
 | `find_product` | `query` (1-60 characters: name, SKU or barcode), `limit` 1-10 (5) | `matches`: name, name_ar, sku, barcode, price, on_hand, min_stock, unit, active; `more: true` if more matched | the products search (`search_text`, T-INV-9) |
 

@@ -201,7 +201,7 @@ describe("results", () => {
   it("sales_summary by day: newest days first, and the period's total", async () => {
     const days = Array.from({ length: 31 }, (_, i) => ({
       key: `2026-12-${String(i + 1).padStart(2, "0")}`,
-      label: `2026-12-${String(i + 1).padStart(2, "0")}`,
+      label: null, // the real report: by day the date is only in key
       label_ar: null,
       sales: 10000,
       cost: 5000,
@@ -234,7 +234,7 @@ describe("results", () => {
       total: { sales: string };
       more: number;
     };
-    expect(result.rows[0].name).toBe("2026-12-31");
+    expect(result.rows[0]).toMatchObject({ date: "2026-12-31" });
     expect(result.rows.length + result.more).toBe(31);
     expect(result.total.sales).toBe("3100.00");
   });
@@ -265,6 +265,47 @@ describe("results", () => {
     );
     expect(out.ok && out.result).toMatchObject({ more: true });
     expect(out.ok && (out.result.matches as unknown[]).length).toBe(2);
+  });
+
+  it("find_product: more stays true when rows are also cut for size", async () => {
+    const product = (i: number) => ({
+      name_ar: "ع".repeat(60),
+      name_en: `${"x".repeat(55)} ${i}`,
+      sku: "s".repeat(40),
+      barcode: "1".repeat(40),
+      unit: "piece",
+      sale_price: 100,
+      min_stock: 0,
+      on_hand: 1,
+      is_active: true,
+    });
+    const { db } = fakeDb({
+      ai_find_product: Array.from({ length: 11 }, (_, i) => product(i)),
+    });
+    const out = await runTool(
+      "find_product",
+      { query: "x", limit: 10 },
+      ctx(db),
+    );
+    expect(out.ok && out.result.more).toBe(true);
+    expect(out.ok && (out.result.matches as unknown[]).length).toBeLessThan(10);
+  });
+
+  it("receivables over 100 debtors says the top is from the 100 oldest", async () => {
+    const { db } = fakeDb({
+      ai_receivables: [
+        {
+          contact_id: "c1",
+          name: "A",
+          balance: 1000,
+          oldest_unpaid_days: 9,
+          total_balance: 999000,
+          debtors: 150,
+        },
+      ],
+    });
+    const out = await runTool("receivables", {}, ctx(db));
+    expect(out.ok && out.result.top_of_oldest).toBe(100);
   });
 
   it("at most a year: 366 days in a leap year, not 367", async () => {

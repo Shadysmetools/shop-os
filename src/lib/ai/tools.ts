@@ -97,9 +97,11 @@ const tools = {
       // and only the first 15 rows fit.
       if (input.group_by === "day") rows = [...rows].reverse();
       const money = moneyOf(shop);
+      // By day the report has no label: the day is its key (YYYY-MM-DD).
       const shape = (r: SummaryRow) => ({
-        name: short(r.label),
-        name_ar: short(r.label_ar),
+        ...(input.group_by === "day" && r.key !== "total"
+          ? { date: r.key }
+          : { name: short(r.label), name_ar: short(r.label_ar) }),
         sales: money(r.sales),
         profit: r.profit == null ? null : money(r.profit),
         margin_pct: r.margin_pct == null ? null : Number(r.margin_pct),
@@ -172,6 +174,8 @@ const tools = {
         currency: shop.currency,
         total_owed: money(all[0]?.total_balance ?? 0),
         debtors: Number(all[0]?.debtors ?? 0),
+        // More than 100 owe: the biggest are picked from the 100 oldest only.
+        ...(Number(all[0]?.debtors ?? 0) > 100 ? { top_of_oldest: 100 } : {}),
         top: rows.map((r) => ({
           name: short(r.name),
           owes: money(r.balance),
@@ -331,7 +335,15 @@ function fit(result: Record<string, unknown>): Record<string, unknown> {
   const shaped = () => ({
     ...result,
     [key]: list,
-    ...(dropped ? { more: ((result.more as number) ?? 0) + dropped } : {}),
+    // "more: true" (find_product: we don't know how many) stays true.
+    ...(dropped
+      ? {
+          more:
+            result.more === true
+              ? true
+              : ((result.more as number) ?? 0) + dropped,
+        }
+      : {}),
   });
   while (list.length > 0 && size(shaped()) > MAX_BYTES) {
     list.pop();
@@ -341,6 +353,7 @@ function fit(result: Record<string, unknown>): Record<string, unknown> {
 }
 
 type SummaryRow = {
+  key: string;
   label: string | null;
   label_ar: string | null;
   sales: number;

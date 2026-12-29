@@ -164,6 +164,17 @@ describe("the same numbers as the report functions (REP-1)", () => {
     expect(expected.length).toBe(2);
   });
 
+  it("sales_summary by day: each row says its day", async () => {
+    const out = await tool("sales_summary", {
+      from: today,
+      to: today,
+      group_by: "day",
+    });
+    expect(out.rows).toEqual([
+      expect.objectContaining({ date: today, sales: "550.00", invoices: 2 }),
+    ]);
+  });
+
   it("sales_summary total: today's sales are 550.00", async () => {
     const out = await tool("sales_summary", { from: today, to: today });
     expect((out.rows as { sales: string }[])[0].sales).toBe("550.00");
