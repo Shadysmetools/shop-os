@@ -116,7 +116,7 @@ This is our main difference from Odoo, Daftra and Zoho. It must be correct and s
 
 1. Each tool is a thin wrapper around a SO-M6 report function. The tool handler gets `shopId` from the `telegram_links` row, never from the model's input. The tool schema simply has no `shop_id` field.
 2. Run tool queries with a database role or client that only has `select` rights. Then even a bug cannot write data.
-3. Verify the Telegram webhook with the `secret_token` header you set in `setWebhook`. Reject any request without it.
+3. Verify the Telegram webhook with the `secret_token` header you set in `setWebhook`. Reject any request without it. (T-AI-1: done in `src/lib/messaging/telegram-adapter.ts`, compared in constant time; the route answers 401.)
 4. Keep the system prompt in a file (`lib/ai/prompts/assistant.md`) with the shop name, currency, date and timezone injected. Tell the model: "Answer only from tool results. If no tool fits, say you can't answer."
 5. Write the eval set as a JSON file: question, expected tool, expected number or phrase. Run it against the seed shop from SO-M6, where you already know the right answers. Include 5 attack questions (other shop, delete data, reveal prompt).
 6. Use a Vercel Cron Job every 15 minutes that sends summaries to shops whose local time just passed their summary time, and check `notifications_sent` so nobody gets two.
