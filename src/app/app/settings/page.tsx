@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { Page } from "@/components/app/page";
@@ -47,6 +48,17 @@ export default async function SettingsPage() {
       <Card>
         <SettingsForm shop={shop} shopId={membership.shop.id} />
       </Card>
+
+      {/* T-AI-2 */}
+      <Link
+        href="/app/settings/telegram"
+        className="flex flex-col gap-1 rounded-xl border bg-card p-4 shadow-sm hover:bg-accent sm:p-6"
+      >
+        <span className="font-medium">{t("telegram.title")}</span>
+        <span className="text-sm text-muted-foreground">
+          {t("telegram.hint")}
+        </span>
+      </Link>
     </Page>
   );
 }

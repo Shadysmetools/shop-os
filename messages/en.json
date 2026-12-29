@@ -281,6 +281,10 @@
       "generic": "Something went wrong. Please try again.",
       "shopChanged": "This page is for another shop: you switched shop in another tab. Reload the page.",
       "noAnswer": "No answer. Check your internet, then save again. It won't be saved twice."
+    },
+    "telegram": {
+      "title": "Telegram",
+      "hint": "Ask the bot about your shop."
     }
   },
   "Products": {
@@ -1098,5 +1102,26 @@
     "howToLink": "To link your shop: in Shop OS open Settings → Telegram, tap Link Telegram and send me /link and the 6-digit code, like /link 123456.",
     "linkedHello": "Hello! This chat is linked to {shop}. Questions about your shop come soon.",
     "tryLater": "I can't answer right now, try again in a minute."
+  },
+  "TelegramSettings": {
+    "title": "Telegram",
+    "intro": "Link your Telegram so the Shop OS bot can answer you about this shop. Only you, the owner, can link it.",
+    "notLinked": "Not linked",
+    "link": "Link Telegram",
+    "newCode": "New code",
+    "valid": "This code is valid for 10 minutes and works once.",
+    "send": "Send this to the Shop OS bot in Telegram:",
+    "openBot": "Open @{bot} in Telegram",
+    "linked": "Linked",
+    "linkedAs": "Linked as @{name}",
+    "since": "Since {date}",
+    "unlink": "Unlink",
+    "unlinkQuestion": "Unlink Telegram? The bot stops answering about this shop until you link again.",
+    "unlinkYes": "Yes, unlink",
+    "keep": "Keep it",
+    "errors": {
+      "notAllowed": "Only the shop owner can link Telegram.",
+      "generic": "Something went wrong. Try again."
+    }
   }
 }

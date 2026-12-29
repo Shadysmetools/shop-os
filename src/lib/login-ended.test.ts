@@ -28,6 +28,7 @@ const files: Record<string, Action> = Object.assign(
   await import("./settings-actions"),
   await import("./shop-actions"),
   await import("./stock-actions"),
+  await import("./telegram-actions"),
 );
 // The invite page (/invite) is for people who are not in /app yet.
 const notInApp = ["sendFreshLinkAction", "acceptInviteAction"];
