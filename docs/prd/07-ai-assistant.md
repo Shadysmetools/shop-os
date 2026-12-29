@@ -77,6 +77,25 @@ This is our main difference from Odoo, Daftra and Zoho. It must be correct and s
 | `ai_audit_log` | `id`, `shop_id`, `user_id`, `channel` (`telegram`), `question`, `tool_calls` (jsonb), `answer`, `model`, `input_tokens`, `output_tokens`, `latency_ms`, `error`, `created_at` | Insert only. |
 | `notifications_sent` | `id`, `shop_id`, `kind` (`daily_summary`/`low_stock`), `ref_id`, `sent_on` (date) | Unique (`shop_id`, `kind`, `ref_id`, `sent_on`) stops duplicates. |
 
+## Tools (T-AI-3)
+
+Code: `src/lib/ai/tools.ts` (schemas generated from zod, sent as-is to the Claude API); database: migration `20270109090000_ai_tools.sql`.
+
+- **No tool takes a shop.** Each call names only the Telegram user the webhook verified. The database finds their active link (T-AI-2), checks they are still the owner, and runs the REP-1 report function **as them**, so its own checks (member, role, D4) apply too.
+- **Read only:** every `ai_*` function is STABLE, and PostgREST runs a STABLE function in a read-only transaction (a write anywhere inside is refused). The app calls them with POST: in a URL (GET) the owner's words could be read as a filter and land in access logs. There is no user session, so RLS isn't the wall here: secret key only, the shop from the link, the report functions' own checks as the owner, and the read-only transaction. `supabase/tests/ai_tools.test.sql` checks every `ai_*` function, also future ones.
+- **Small:** every result is JSON under 2 KB (rows are dropped from the end and counted in `more`). Money is a plain amount string in the shop's currency (`"4350.00"`) next to `currency`.
+- A strict schema: an unknown field (for example `shop_id`) makes the call `invalid_input`.
+
+| Tool | Input | Returns | From |
+|---|---|---|---|
+| `sales_summary` | `from`, `to` (YYYY-MM-DD, at most 366 days), `group_by`: total / day / product / category / seller (default total) | `rows`: name, name_ar (by day: `date` instead), sales, profit, margin_pct, invoices (at most 15, then `more`; by day newest first) and, when grouped, `total` for the whole period | `report_sales_summary` |
+| `top_products` | `from`, `to`, `sort`: qty / profit (default qty), `limit` 1-10 (5) | `rows`: name, name_ar, qty, sales, profit | `report_top_products` |
+| `receivables` | `limit` 1-10 (5) | `total_owed`, `debtors`, `top` (biggest debts first, from the report's 100; over 100 debtors `top_of_oldest: 100` says so): name, owes, oldest_unpaid_days | `report_receivables` |
+| `low_stock` | `limit` 1-20 (10) | `count`, `items`: name, name_ar, on_hand, min_stock, unit | `open_stock_alerts` |
+| `find_product` | `query` (1-60 characters: name, SKU or barcode), `limit` 1-10 (5) | `matches`: name, name_ar, sku, barcode, price, on_hand, min_stock, unit, active; `more: true` if more matched | the products search (`search_text`, T-INV-9) |
+
+Errors: `unknown_tool`, `invalid_input`, `not_linked` (no active link, or no longer the owner), `failed`.
+
 ## Screens
 
 | Screen | Description |
