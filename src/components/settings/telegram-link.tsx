@@ -22,12 +22,12 @@ type Props = {
   botUsername: string | null;
 };
 
-// A new key when the link comes or goes: the code, the confirm step and old
+// A new key when the shop changes or the link comes or goes: the code, the confirm step and old
 // errors are forgotten (review #207: an unlinked page showed the used code).
 export function TelegramLink(props: Props) {
   return (
     <TelegramLinkInner
-      key={props.linked ? "linked" : "not-linked"}
+      key={`${props.shopId}-${props.linked ? "linked" : "not-linked"}`}
       {...props}
     />
   );
