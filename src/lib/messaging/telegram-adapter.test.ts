@@ -87,6 +87,12 @@ describe("receive", () => {
         message: { ...update().message, from: { id: 9, is_bot: true } },
       }),
       "{not json",
+      "null",
+      "[]",
+      { update_id: 3, message: { ...update().message, text: 5 } },
+      { update_id: 4, message: { ...update().message, chat: undefined } },
+      { update_id: 5, message: { ...update().message, from: undefined } },
+      { message: update().message },
       { update_id: 2, message: { ...update().message, text: "   " } },
     ])
       expect(await adapter().receive(withSecret(body))).toEqual({
@@ -107,6 +113,12 @@ describe("send", () => {
         body: JSON.stringify({ chat_id: "4242", text: "Hello" }),
       }),
     );
+  });
+
+  it("gives up after a while if Telegram doesn't answer (it would resend the update)", async () => {
+    const fetch = vi.fn().mockResolvedValue(Response.json({ ok: true }));
+    await adapter(fetch).send("4242", "Hello");
+    expect(fetch.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
   });
 
   it("Telegram says no: an error that never contains the bot token", async () => {

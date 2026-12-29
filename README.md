@@ -215,6 +215,7 @@ One bot per environment, so a test message never reaches a real shop. For each o
    node --env-file=.env.telegram scripts/telegram-webhook.mjs set https://shop-os-staging.vercel.app
    node --env-file=.env.telegram scripts/telegram-webhook.mjs info   # bot name, URL, last error
    ```
+   `set` also drops messages Telegram is still holding for the bot (so old ones don't arrive at once); run it when nobody is writing to the bot, for example after changing the secret.
 5. Send the bot any message: it answers "Hello". Delete `.env.telegram` afterwards if you like; Vercel keeps the values.
 
 A Vercel preview link of a PR uses the Preview values too, but Telegram only calls the one URL you set, so the staging bot always talks to https://shop-os-staging.vercel.app.

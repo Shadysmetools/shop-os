@@ -10,6 +10,8 @@ import type { MessagingChannel, Received } from "./messaging-channel";
 
 type Fetch = typeof globalThis.fetch;
 
+const SEND_TIMEOUT_MS = 10_000;
+
 // Only what we read of a Telegram Update.
 type TelegramUpdate = {
   update_id?: number;
@@ -54,8 +56,12 @@ export class TelegramAdapter implements MessagingChannel {
     } catch {
       return { kind: "ignored" };
     }
+    // Only a secret holder gets here, but a strange body must still never
+    // throw: a 500 makes Telegram send it again and again.
+    if (typeof update !== "object" || update === null)
+      return { kind: "ignored" };
     const message = update.message;
-    const text = message?.text?.trim();
+    const text = typeof message?.text === "string" ? message.text.trim() : "";
     const from = message?.from;
     const chatId = message?.chat?.id;
     if (
@@ -87,6 +93,8 @@ export class TelegramAdapter implements MessagingChannel {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ chat_id: chatId, text }),
+        // Telegram resends an update we don't answer in time; don't hang on it.
+        signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
       },
     );
     if (!response.ok)
