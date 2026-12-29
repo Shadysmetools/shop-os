@@ -1,5 +1,60 @@
+import { createTranslator } from "next-intl";
+
+import ar from "../../../messages/ar.json";
+import en from "../../../messages/en.json";
+import type { TelegramLinks } from "@/lib/telegram/telegram-links";
+
+import type { IncomingMessage } from "./messaging-channel";
 import type { Assistant } from "./webhook";
 
-// T-AI-1: the first step only proves the way in and out works. Linking a shop
-// (T-AI-2), the tools (T-AI-3) and Claude's answers (T-AI-4) come here.
-export const assistant: Assistant = async () => "Hello";
+// T-AI-2: what the bot answers.
+// - `/link 123456` (or `/start 123456`, what the bot link sends) links this
+//   chat to the shop whose owner made the code.
+// - Anything else from a chat that isn't linked: how to link, and no data.
+// - A linked chat: for now only the shop's name; T-AI-3/4 add the answers.
+// Arabic unless the person's Telegram app is in English (PRD 07).
+
+const COMMAND = /^\/(link|start)(?:@\w+)?(?:\s+(\S+))?$/i;
+
+function translatorFor(message: IncomingMessage) {
+  const locale = message.languageCode?.toLowerCase().startsWith("en")
+    ? "en"
+    : "ar";
+  return createTranslator({
+    locale,
+    messages: locale === "en" ? en : ar,
+    namespace: "Telegram",
+  });
+}
+
+export function createAssistant(links: TelegramLinks): Assistant {
+  return async (message) => {
+    const t = translatorFor(message);
+    const command = COMMAND.exec(message.text.trim());
+    try {
+      if (command) {
+        const code = command[2];
+        if (!code) return t("howToLink");
+        const result = await links.link({
+          code,
+          telegramUserId: message.senderId,
+          chatId: message.chatId,
+          username: message.senderUsername,
+        });
+        if (result.status === "linked")
+          return t("linked", { shop: result.shopName });
+        return t(result.status === "blocked" ? "blocked" : "wrongCode");
+      }
+      const link = await links.findLink(message.senderId);
+      if (!link) return t("notLinked");
+      return t("linkedHello", { shop: link.shopName });
+    } catch (error) {
+      // Never the text: it may be a code or the owner's question.
+      console.error("Telegram assistant failed", {
+        id: message.id,
+        error: error instanceof Error ? error.message : "unknown",
+      });
+      return t("tryLater");
+    }
+  };
+}

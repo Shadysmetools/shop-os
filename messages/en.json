@@ -1089,5 +1089,14 @@
     "noName": "No name",
     "mine": "Only your own sales.",
     "makeSale": "Make a sale"
+  },
+  "Telegram": {
+    "linked": "Linked to {shop}. You'll be able to ask about your shop here soon.",
+    "wrongCode": "That code is wrong or has expired. Get a new one in Shop OS: Settings → Telegram → Link Telegram.",
+    "blocked": "Too many wrong codes. Try again in an hour.",
+    "notLinked": "Please link your shop first: in Shop OS open Settings → Telegram, tap Link Telegram and send me /link and the 6-digit code.",
+    "howToLink": "To link your shop: in Shop OS open Settings → Telegram, tap Link Telegram and send me /link and the 6-digit code, like /link 123456.",
+    "linkedHello": "Hello! This chat is linked to {shop}. Questions about your shop come soon.",
+    "tryLater": "I can't answer right now, try again in a minute."
   }
 }

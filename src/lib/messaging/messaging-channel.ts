@@ -12,6 +12,8 @@ export type IncomingMessage = {
   chatId: string;
   /** Who wrote it (Telegram: the user id), to find their shop (T-AI-2). */
   senderId: string;
+  /** Their @name without the @, if they have one (shown in Settings). */
+  senderUsername?: string;
   text: string;
   /** The sender's app language, if the channel tells us ("ar", "en"). */
   languageCode?: string;

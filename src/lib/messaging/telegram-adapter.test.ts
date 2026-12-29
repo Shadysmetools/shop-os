@@ -12,7 +12,13 @@ const update = (over: Record<string, unknown> = {}) => ({
   update_id: 1001,
   message: {
     message_id: 7,
-    from: { id: 42, is_bot: false, first_name: "Ahmed", language_code: "ar" },
+    from: {
+      id: 42,
+      is_bot: false,
+      first_name: "Ahmed",
+      username: "ahmed_mobile",
+      language_code: "ar",
+    },
     chat: { id: 4242, type: "private" },
     date: 1798500000,
     text: "إيه أكتر حاجة اتباعت النهارده؟",
@@ -42,6 +48,7 @@ describe("receive", () => {
         id: "1001",
         chatId: "4242",
         senderId: "42",
+        senderUsername: "ahmed_mobile",
         text: "إيه أكتر حاجة اتباعت النهارده؟",
         languageCode: "ar",
       },
@@ -87,6 +94,18 @@ describe("receive", () => {
         message: { ...update().message, from: { id: 9, is_bot: true } },
       }),
       "{not json",
+      // T-AI-2: groups and channels never get an answer (shop data would
+      // reach everyone in them), only a private chat with the bot.
+      update({
+        message: { ...update().message, chat: { id: -100, type: "group" } },
+      }),
+      update({
+        message: {
+          ...update().message,
+          chat: { id: -100, type: "supergroup" },
+        },
+      }),
+      update({ message: { ...update().message, chat: { id: 4242 } } }),
       "null",
       "[]",
       { update_id: 3, message: { ...update().message, text: 5 } },

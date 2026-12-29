@@ -11,7 +11,7 @@ const update = {
   update_id: 5,
   message: {
     from: { id: 42, is_bot: false },
-    chat: { id: 4242 },
+    chat: { id: 4242, type: "private" },
     text: "hi",
   },
 };
@@ -25,12 +25,17 @@ const post = (headers: Record<string, string> = {}) =>
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("POST /api/telegram/webhook", () => {
-  it("Telegram's update with the secret: replies Hello to the chat", async () => {
+  // The database part is in telegram-links.db.test.ts; here the secret key
+  // is missing, so the answer is "try again" (and the route doesn't crash).
+  it("Telegram's update with the secret: an answer goes to the chat", async () => {
     vi.stubEnv("TELEGRAM_BOT_TOKEN", "1:token");
     vi.stubEnv("TELEGRAM_WEBHOOK_SECRET", secret);
+    vi.stubEnv("SUPABASE_SECRET_KEY", "");
+    vi.spyOn(console, "error").mockImplementation(() => {});
     const fetch = vi.fn().mockResolvedValue(Response.json({ ok: true }));
     vi.stubGlobal("fetch", fetch);
 
@@ -42,7 +47,7 @@ describe("POST /api/telegram/webhook", () => {
     expect(fetch).toHaveBeenCalledOnce();
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
       chat_id: "4242",
-      text: "Hello",
+      text: "مش قادر أرد دلوقتي، جرب تاني بعد دقيقة.",
     });
   });
 

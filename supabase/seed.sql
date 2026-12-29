@@ -408,3 +408,17 @@ set cost_price = v.cost_price
 from (values ('CHG-20W', 26000), ('LIP-RED', 6200)) as v (sku, cost_price)
 join public.products p on p.sku = v.sku
 where c.product_id = p.id;
+
+-- T-AI-2: an old Telegram link for each owner, already ended (so the demo
+-- shops show "not linked"), and the used code it came from. The hash is
+-- made up: no digits give it.
+insert into public.telegram_link_codes (id, shop_id, user_id, code_hash, expires_at, used_at) values
+  ('7c000000-0000-4000-8000-00000000000a', '5a000000-0000-4000-8000-00000000000a',
+   'a0000000-0000-4000-8000-000000000001', repeat('c', 64), now() - interval '30 days', now() - interval '30 days'),
+  ('7c000000-0000-4000-8000-00000000000b', '5b000000-0000-4000-8000-00000000000b',
+   'b0000000-0000-4000-8000-000000000002', repeat('d', 64), now() - interval '30 days', now() - interval '30 days');
+insert into public.telegram_links (shop_id, user_id, telegram_user_id, chat_id, telegram_username, code_id, linked_at, revoked_at) values
+  ('5a000000-0000-4000-8000-00000000000a', 'a0000000-0000-4000-8000-000000000001',
+   900000001, 900000001, 'ahmed_demo', '7c000000-0000-4000-8000-00000000000a', now() - interval '30 days', now() - interval '20 days'),
+  ('5b000000-0000-4000-8000-00000000000b', 'b0000000-0000-4000-8000-000000000002',
+   900000002, 900000002, 'mona_demo', '7c000000-0000-4000-8000-00000000000b', now() - interval '30 days', now() - interval '20 days');
