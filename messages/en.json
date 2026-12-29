@@ -1121,7 +1121,8 @@
     "keep": "Keep it",
     "errors": {
       "notAllowed": "Only the shop owner can link Telegram.",
-      "generic": "Something went wrong. Try again."
+      "generic": "Something went wrong. Try again.",
+      "shopChanged": "This page is for another shop: you switched shop in another tab. Reload the page."
     }
   }
 }

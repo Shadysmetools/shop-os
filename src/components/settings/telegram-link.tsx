@@ -16,13 +16,24 @@ import {
 const getCode = orNoAnswer(linkTelegramAction, { formError: "generic" });
 const unlink = orNoAnswer(unlinkTelegramAction, { formError: "generic" });
 
-export function TelegramLink({
-  linked,
-  botUsername,
-}: {
+type Props = {
+  shopId: string;
   linked: { username: string | null; since: string } | null;
   botUsername: string | null;
-}) {
+};
+
+// A new key when the link comes or goes: the code, the confirm step and old
+// errors are forgotten (review #207: an unlinked page showed the used code).
+export function TelegramLink(props: Props) {
+  return (
+    <TelegramLinkInner
+      key={props.linked ? "linked" : "not-linked"}
+      {...props}
+    />
+  );
+}
+
+function TelegramLinkInner({ shopId, linked, botUsername }: Props) {
   const t = useTranslations("TelegramSettings");
   const [codeState, codeAction, codePending] = useActionState<
     TelegramFormState,
@@ -57,8 +68,16 @@ export function TelegramLink({
             {t("unlink")}
           </Button>
         ) : (
-          <form action={unlinkAction} className="space-y-3">
-            <p className="text-sm">{t("unlinkQuestion")}</p>
+          <form
+            action={unlinkAction}
+            role="group"
+            aria-labelledby="unlink-question"
+            className="space-y-3"
+          >
+            <input type="hidden" name="shopId" value={shopId} />
+            <p id="unlink-question" className="text-sm">
+              {t("unlinkQuestion")}
+            </p>
             <div className="flex flex-wrap gap-2">
               <Button
                 type="submit"
@@ -70,6 +89,9 @@ export function TelegramLink({
               <Button
                 type="button"
                 variant="outline"
+                // The question just appeared: start on the safe answer.
+                autoFocus
+                disabled={unlinkPending}
                 onClick={() => {
                   setConfirming(false);
                   requestAnimationFrame(() => unlinkButton.current?.focus());
@@ -91,35 +113,38 @@ export function TelegramLink({
   return (
     <div className="space-y-4">
       <p className="font-medium">{t("notLinked")}</p>
-      {codeState.code && (
-        <div className="space-y-3" aria-live="polite">
-          <p
-            data-testid="telegram-code"
-            dir="ltr"
-            className="text-start font-mono text-4xl font-semibold tracking-widest"
-          >
-            {codeState.code}
-          </p>
-          <p className="text-sm text-muted-foreground">{t("valid")}</p>
-          <p className="text-sm">
-            {t("send")}{" "}
-            <code dir="ltr" className="rounded bg-muted px-1.5 py-0.5">
-              /link {codeState.code}
-            </code>
-          </p>
-          {botUsername && (
-            <a
-              className="text-sm font-medium underline underline-offset-4"
-              href={`https://t.me/${encodeURIComponent(botUsername)}?start=${codeState.code}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {t("openBot", { bot: botUsername })}
-            </a>
-          )}
-        </div>
-      )}
+      {/* Always there, so a screen reader announces the code when it comes. */}
+      <div className="space-y-3" aria-live="polite">
+        {codeState.code && (
+          <>
+            <p className="text-start font-mono text-4xl font-semibold tracking-widest">
+              {/* The digits read left to right, but sit at the start of the line. */}
+              <span data-testid="telegram-code" dir="ltr">
+                {codeState.code}
+              </span>
+            </p>
+            <p className="text-sm text-muted-foreground">{t("valid")}</p>
+            <p className="text-sm">
+              {t("send")}{" "}
+              <code dir="ltr" className="rounded bg-muted px-1.5 py-0.5">
+                /link {codeState.code}
+              </code>
+            </p>
+            {botUsername && (
+              <a
+                className="inline-block py-2 text-sm font-medium underline underline-offset-4"
+                href={`https://t.me/${encodeURIComponent(botUsername)}?start=${codeState.code}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t("openBot", { bot: botUsername })}
+              </a>
+            )}
+          </>
+        )}
+      </div>
       <form action={codeAction}>
+        <input type="hidden" name="shopId" value={shopId} />
         <Button type="submit" disabled={codePending}>
           {codeState.code ? t("newCode") : t("link")}
         </Button>
