@@ -7,8 +7,10 @@ import { moneyDecimals, plainMoney } from "@/lib/pricing";
 // - The shop is never an input. Each call names only the Telegram user the
 //   webhook verified; the database (migration 20270109090000) finds their
 //   linked shop and runs the REP-1 report function as them.
-// - Read only: the database functions are STABLE and every call is a GET
-//   (a read-only transaction).
+// - Read only: the database functions are STABLE, and PostgREST runs a
+//   STABLE function in a read-only transaction (POST or GET; checked: a
+//   write inside one is refused). POST, not GET: in a URL the owner's words
+//   could be read as a filter ("in.ear") and would end up in access logs.
 // - Small: each result is JSON under 2 KB, a few rows plus totals.
 
 /** Calls one ai_* database function, read only. */
@@ -52,7 +54,8 @@ const range = {
   to: day.describe("Last day, YYYY-MM-DD, included"),
 };
 const oneYear = (r: { from: string; to: string }) =>
-  r.from <= r.to && (Date.parse(r.to) - Date.parse(r.from)) / 86_400_000 <= 366;
+  // from..to both included: 366 days at most (a leap year).
+  r.from <= r.to && (Date.parse(r.to) - Date.parse(r.from)) / 86_400_000 <= 365;
 const limit = (max: number, fallback: number) =>
   z.number().int().min(1).max(max).default(fallback);
 
@@ -83,24 +86,35 @@ const tools = {
       })
       .refine(oneYear),
     async run(ctx, input, shop) {
-      const rows = (await call(ctx, "ai_sales_summary", {
-        p_from: input.from,
-        p_to: input.to,
-        p_group_by: input.group_by,
-      })) as SummaryRow[];
+      const summary = (group_by: string) =>
+        call(ctx, "ai_sales_summary", {
+          p_from: input.from,
+          p_to: input.to,
+          p_group_by: group_by,
+        }) as Promise<SummaryRow[]>;
+      let rows = await summary(input.group_by);
+      // By day the report goes oldest first; the newest days matter most,
+      // and only the first 15 rows fit.
+      if (input.group_by === "day") rows = [...rows].reverse();
       const money = moneyOf(shop);
+      const shape = (r: SummaryRow) => ({
+        name: short(r.label),
+        name_ar: short(r.label_ar),
+        sales: money(r.sales),
+        profit: r.profit == null ? null : money(r.profit),
+        margin_pct: r.margin_pct == null ? null : Number(r.margin_pct),
+        invoices: Number(r.invoices),
+      });
+      // Grouped rows may be cut: the period's total comes from the report
+      // too (never added up here, rule 4).
+      const total =
+        input.group_by === "total" ? null : (await summary("total"))[0];
       return {
         from: input.from,
         to: input.to,
         currency: shop.currency,
-        rows: rows.slice(0, 15).map((r) => ({
-          name: short(r.label),
-          name_ar: short(r.label_ar),
-          sales: money(r.sales),
-          profit: r.profit == null ? null : money(r.profit),
-          margin_pct: r.margin_pct == null ? null : Number(r.margin_pct),
-          invoices: Number(r.invoices),
-        })),
+        ...(total ? { total: shape(total) } : {}),
+        rows: rows.slice(0, 15).map(shape),
         ...(rows.length > 15 ? { more: rows.length - 15 } : {}),
       };
     },
@@ -142,17 +156,22 @@ const tools = {
 
   receivables: tool({
     description:
-      "Who owes the shop money: the total owed, how many customers owe, and the biggest debts with how old the oldest unpaid one is.",
+      "Who owes the shop money: the total owed, how many customers owe, and the biggest debts first, each with how many days its oldest unpaid invoice is.",
     input: z.strictObject({ limit: limit(10, 5) }),
     async run(ctx, input, shop) {
-      const rows = (await call(ctx, "ai_receivables", {
-        p_limit: input.limit,
+      // The report lists the oldest debts first: take its most (100) and keep
+      // the biggest.
+      const all = (await call(ctx, "ai_receivables", {
+        p_limit: 100,
       })) as DebtRow[];
+      const rows = [...all]
+        .sort((a, b) => Number(b.balance) - Number(a.balance))
+        .slice(0, input.limit);
       const money = moneyOf(shop);
       return {
         currency: shop.currency,
-        total_owed: money(rows[0]?.total_balance ?? 0),
-        debtors: Number(rows[0]?.debtors ?? 0),
+        total_owed: money(all[0]?.total_balance ?? 0),
+        debtors: Number(all[0]?.debtors ?? 0),
         top: rows.map((r) => ({
           name: short(r.name),
           owes: money(r.balance),
@@ -194,13 +213,16 @@ const tools = {
       limit: limit(10, 5),
     }),
     async run(ctx, input, shop) {
-      const rows = (await call(ctx, "ai_find_product", {
+      // One more than asked: then we know whether more matched.
+      const found = (await call(ctx, "ai_find_product", {
         p_query: input.query,
-        p_limit: input.limit,
+        p_limit: input.limit + 1,
       })) as ProductRow[];
+      const rows = found.slice(0, input.limit);
       const money = moneyOf(shop);
       return {
         currency: shop.currency,
+        ...(found.length > input.limit ? { more: true } : {}),
         matches: rows.map((r) => ({
           name: short(r.name_en ?? r.name_ar),
           name_ar: short(r.name_ar ?? r.name_en),
@@ -256,21 +278,34 @@ export async function runTool(
     const message = error instanceof Error ? error.message : "";
     if (message.includes("ai_not_linked"))
       return { ok: false, error: "not_linked" };
-    // The tool and the error only: never the inputs (the owner's words).
+    // The tool and the error code only: a message can quote the owner's
+    // words (PostgREST: "failed to parse filter (in.ear)").
     console.error("AI tool failed", {
       tool: name,
-      error: message.slice(0, 200),
+      error: error instanceof ToolDbError ? error.code : "unknown",
     });
     return { ok: false, error: "failed" };
   }
 }
 
-/** The Supabase side: the secret-key client, GET only. */
+/** A database error, by code only (ai_not_linked for "no active link"). */
+export class ToolDbError extends Error {
+  constructor(readonly code: string) {
+    super(code);
+  }
+}
+
+/** The Supabase side: the secret-key client, the ai_* functions only. */
 export function supabaseToolDb(client: () => SupabaseClient): ToolDb {
   return {
     async call(fn, args) {
-      const { data, error } = await client().rpc(fn, args, { get: true });
-      if (error) throw new Error(`${fn}: ${error.message}`);
+      const { data, error } = await client().rpc(fn, args);
+      if (error)
+        throw new ToolDbError(
+          error.message === "ai_not_linked"
+            ? "ai_not_linked"
+            : `${fn}: ${error.code}`,
+        );
       return (data ?? []) as unknown[];
     },
   };

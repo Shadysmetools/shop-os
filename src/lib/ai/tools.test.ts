@@ -102,15 +102,18 @@ describe("every call", () => {
     });
   });
 
-  it("any other database error: failed, and no message text leaks", async () => {
+  it("any other database error: failed, and the owner's words are never logged", async () => {
     const db: ToolDb = {
-      call: vi.fn().mockRejectedValue(new Error("connection lost")),
+      call: vi.fn(async (fn: string) => {
+        if (fn === "ai_shop") return [shop];
+        throw new Error("failed to parse filter (in.ear)");
+      }),
     };
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await runTool("low_stock", {}, ctx(db))).toEqual({
-      ok: false,
-      error: "failed",
-    });
+    expect(await runTool("find_product", { query: "in.ear" }, ctx(db))).toEqual(
+      { ok: false, error: "failed" },
+    );
+    expect(JSON.stringify(log.mock.calls)).not.toContain("in.ear");
     log.mockRestore();
   });
 });
@@ -154,6 +157,129 @@ describe("results", () => {
         ],
       },
     });
+  });
+
+  it("receivables: the biggest debts first (the report gives the oldest first)", async () => {
+    const { db, call } = fakeDb({
+      ai_receivables: [
+        {
+          contact_id: "c1",
+          name: "Old small",
+          balance: 1000,
+          oldest_unpaid_days: 90,
+          total_balance: 501000,
+          debtors: 3,
+        },
+        {
+          contact_id: "c2",
+          name: "Old mid",
+          balance: 100000,
+          oldest_unpaid_days: 60,
+          total_balance: 501000,
+          debtors: 3,
+        },
+        {
+          contact_id: "c3",
+          name: "New big",
+          balance: 400000,
+          oldest_unpaid_days: 2,
+          total_balance: 501000,
+          debtors: 3,
+        },
+      ],
+    });
+    const out = await runTool("receivables", { limit: 2 }, ctx(db));
+    expect(
+      out.ok && (out.result.top as { name: string }[]).map((t) => t.name),
+    ).toEqual(["New big", "Old mid"]);
+    expect(call).toHaveBeenCalledWith(
+      "ai_receivables",
+      expect.objectContaining({ p_limit: 100 }),
+    );
+  });
+
+  it("sales_summary by day: newest days first, and the period's total", async () => {
+    const days = Array.from({ length: 31 }, (_, i) => ({
+      key: `2026-12-${String(i + 1).padStart(2, "0")}`,
+      label: `2026-12-${String(i + 1).padStart(2, "0")}`,
+      label_ar: null,
+      sales: 10000,
+      cost: 5000,
+      profit: 5000,
+      margin_pct: 50,
+      invoices: 1,
+    }));
+    const total = [
+      {
+        key: "total",
+        label: "Total",
+        label_ar: null,
+        sales: 310000,
+        cost: 155000,
+        profit: 155000,
+        margin_pct: 50,
+        invoices: 31,
+      },
+    ];
+    const call = vi.fn(async (fn: string, args: Record<string, unknown>) =>
+      fn === "ai_shop" ? [shop] : args.p_group_by === "total" ? total : days,
+    );
+    const out = await runTool(
+      "sales_summary",
+      { from: "2026-12-01", to: "2026-12-31", group_by: "day" },
+      ctx({ call }),
+    );
+    const result = (out.ok && out.result) as {
+      rows: { name: string }[];
+      total: { sales: string };
+      more: number;
+    };
+    expect(result.rows[0].name).toBe("2026-12-31");
+    expect(result.rows.length + result.more).toBe(31);
+    expect(result.total.sales).toBe("3100.00");
+  });
+
+  it("find_product says when more products matched", async () => {
+    const product = (i: number) => ({
+      name_ar: null,
+      name_en: `Cable ${i}`,
+      sku: null,
+      barcode: null,
+      unit: "piece",
+      sale_price: 100,
+      min_stock: 0,
+      on_hand: 1,
+      is_active: true,
+    });
+    const { db, call } = fakeDb({
+      ai_find_product: [product(1), product(2), product(3)],
+    });
+    const out = await runTool(
+      "find_product",
+      { query: "cable", limit: 2 },
+      ctx(db),
+    );
+    expect(call).toHaveBeenCalledWith(
+      "ai_find_product",
+      expect.objectContaining({ p_limit: 3 }),
+    );
+    expect(out.ok && out.result).toMatchObject({ more: true });
+    expect(out.ok && (out.result.matches as unknown[]).length).toBe(2);
+  });
+
+  it("at most a year: 366 days in a leap year, not 367", async () => {
+    const { db, call } = fakeDb();
+    expect(
+      await runTool(
+        "sales_summary",
+        { from: "2024-01-01", to: "2025-01-01" },
+        ctx(db),
+      ),
+    ).toEqual({
+      ok: false,
+      error: "invalid_input",
+    });
+    expect(call).not.toHaveBeenCalled();
   });
 
   it("receivables: the total, how many owe, and the top ones", async () => {

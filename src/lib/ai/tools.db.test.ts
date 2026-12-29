@@ -236,6 +236,21 @@ describe("the same numbers as the report functions (REP-1)", () => {
     expect((await tool("find_product", { query: "%" })).matches).toEqual([]);
   });
 
+  it("find_product: words that look like API filters are just words (review #208)", async () => {
+    // Sent in a URL (GET), "in.ear" was read as a filter and the call failed.
+    for (const query of ["in.ear", "eq.5", "not.a.b", "x&p_limit=99"]) {
+      expect(await runTool("find_product", { query }, ctx), query).toEqual({
+        ok: true,
+        result: { currency: "EGP", matches: [] },
+      });
+    }
+  });
+
+  it("find_product: a query that is only a tatweel or a harakah finds nothing, not everything", async () => {
+    for (const query of ["ـ", "\u064E"])
+      expect((await tool("find_product", { query })).matches).toEqual([]);
+  });
+
   it("every result is under 2 KB", async () => {
     for (const [name, input] of [
       ["sales_summary", { from: today, to: today, group_by: "product" }],
@@ -256,6 +271,29 @@ describe("only the linked shop", () => {
     const out = await tool("find_product", { query: "Charger" });
     expect(JSON.stringify(out)).not.toContain("other");
     expect((out.matches as unknown[]).length).toBe(1);
+  });
+
+  it("an owner who becomes a cashier gets not_linked (and back as owner: works again)", async () => {
+    // A shop keeps at least one owner: add a second one first.
+    await asAdmin("POST", "shop_members", {
+      shop_id: shopId,
+      user_id: other.id,
+      role: "owner",
+    });
+    const setRole = (role: string) =>
+      asAdmin(
+        "PATCH",
+        `shop_members?shop_id=eq.${shopId}&user_id=eq.${owner.id}`,
+        { role },
+      );
+    expect(rowsOf(await setRole("cashier"))).toHaveLength(1);
+    const demoted = await runTool("low_stock", {}, ctx);
+    expect(rowsOf(await setRole("owner"))).toHaveLength(1);
+    await asAdmin(
+      "DELETE",
+      `shop_members?shop_id=eq.${shopId}&user_id=eq.${other.id}`,
+    );
+    expect(demoted).toEqual({ ok: false, error: "not_linked" });
   });
 
   it("a Telegram user who isn't linked gets not_linked", async () => {

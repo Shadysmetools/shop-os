@@ -7,11 +7,15 @@
 -- a logged-in request has). So the REP-1 report functions do their own
 -- checks (member, role, D4) exactly as on the dashboard: a second wall.
 --
--- Read only, three times over:
--- - every function is STABLE: Postgres refuses insert/update/delete in it;
--- - the app calls them with GET, which PostgREST runs as a read-only
---   transaction;
+-- Read only, twice over:
+-- - every function is STABLE, and PostgREST runs a STABLE function in a
+--   READ ONLY transaction (checked: a write anywhere inside, even in a
+--   volatile function it calls, is refused with 25006);
 -- - they only select, or call report functions that only select.
+-- The tools use the secret key (no user session to give RLS), so the walls
+-- are: secret key only, the shop from the link alone, the report functions'
+-- own checks as the owner, and the read-only transaction (ADR 0003 rule 2
+-- says "select rights only"; this is how it is met here).
 
 -- ---------------------------------------------------------------------------
 -- private.ai_act_as(telegram user) -> the shop. Raises ai_not_linked when the
@@ -167,15 +171,20 @@ begin
   if p_query is null or length(btrim(p_query)) not between 1 and 60 then
     raise exception 'ai_query_invalid' using errcode = 'P0001';
   end if;
-  if p_limit is null or p_limit not between 1 and 10 then
+  if p_limit is null or p_limit not between 1 and 11 then
     raise exception 'ai_limit_invalid' using errcode = 'P0001';
   end if;
   if not private.is_member(v_shop) then
     return;
   end if;
   -- The words are searched as typed: % and _ are not wildcards.
+  v_pattern := public.normalize_search(btrim(p_query));
+  -- Only a tatweel or a harakah: nothing left to look for (not "everything").
+  if v_pattern = '' then
+    return;
+  end if;
   v_pattern := '%' || replace(replace(replace(
-    public.normalize_search(btrim(p_query)), '\', '\\'), '%', '\%'), '_', '\_') || '%';
+    v_pattern, '\', '\\'), '%', '\%'), '_', '\_') || '%';
 
   return query
     select p.id, p.name_ar, p.name_en, p.sku, p.barcode, p.unit,
