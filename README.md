@@ -121,7 +121,7 @@ Check any deploy at `/api/health`. It answers `{ "status": "ok", "env": "staging
 
 ### Smoke test after a staging deploy
 
-After every merge into `staging`, the **Smoke test staging** workflow (`.github/workflows/smoke-staging.yml`) waits until the staging `/api/health` shows the merged commit, then runs the smoke tests (`e2e/smoke.spec.ts`, `e2e/health.spec.ts`) against https://shop-os-staging.vercel.app. A red run means staging is down, stuck on an old commit, or not marked `staging`. The smoke tests never log in or write data.
+After every merge into `staging`, the **Smoke test staging** workflow (`.github/workflows/smoke-staging.yml`) waits until the staging `/api/health` shows the merged commit, then runs the smoke tests (`e2e/smoke.spec.ts`, `e2e/health.spec.ts`, `e2e/telegram-webhook-smoke.spec.ts`) against https://shop-os-staging.vercel.app. A red run means staging is down, stuck on an old commit, or not marked `staging`. The smoke tests never log in or write data.
 
 Run them yourself against any deploy:
 
@@ -157,6 +157,8 @@ Names from `.env.example`:
 | `SUPABASE_SECRET_KEY` | `shop-os-staging` secret key | `shop-os-prod` secret key | **No**, server only, never `NEXT_PUBLIC_` |
 | `APP_ENV` | `staging` | `production` | No |
 | `GOOGLE_SIGN_IN_ENABLED` | `true` once Google is on in Supabase, else leave it out | same | No |
+| `TELEGRAM_BOT_TOKEN` | the **staging** bot's token | the **production** bot's token | **No**, server only |
+| `TELEGRAM_WEBHOOK_SECRET` | a random secret for staging | a different one for production | **No**, server only |
 
 ## How to work
 
@@ -198,6 +200,25 @@ All three links go to our `/auth/confirm` page with a one-time `token_hash`, so 
 6. **Secret key in Vercel (T-ACC-13):** `SUPABASE_SECRET_KEY` must be set for staging and production (server-only, never `NEXT_PUBLIC_`). Sign-up uses it to blank the password of an unconfirmed account that someone else started. Without it, sign-up still works but logs `signup-guard: SUPABASE_SECRET_KEY is not set`.
 
 The SMTP password lives **only** in Supabase's settings: never in the repo, `.env` files, chat or screenshots.
+
+### Telegram bot (T-AI-1)
+
+Telegram sends every message to the bot to `POST /api/telegram/webhook`. The route checks the `X-Telegram-Bot-Api-Secret-Token` header (401 without the right one) and, for now, answers "Hello". The code talks to a `MessagingChannel` (`src/lib/messaging/`), so WhatsApp later is one more adapter.
+
+One bot per environment, so a test message never reaches a real shop. For each one (staging, then production):
+
+1. In Telegram, talk to **@BotFather**: `/newbot`, for example "Shop OS Staging". It gives you the bot token. Never paste it in a PR, an issue, a chat or a screenshot.
+2. Make a secret: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+3. In Vercel (Settings → Environment Variables), set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` for that environment only (Preview = staging, Production = production), then redeploy.
+4. Put the same two in a file `.env.telegram` on your laptop (git-ignored, like every `.env*`) and tell Telegram where to send updates:
+   ```bash
+   node --env-file=.env.telegram scripts/telegram-webhook.mjs set https://shop-os-staging.vercel.app
+   node --env-file=.env.telegram scripts/telegram-webhook.mjs info   # bot name, URL, last error
+   ```
+   `set` also drops messages Telegram is still holding for the bot (so old ones don't arrive at once); run it when nobody is writing to the bot, for example after changing the secret.
+5. Send the bot any message: it answers "Hello". Delete `.env.telegram` afterwards if you like; Vercel keeps the values.
+
+A Vercel preview link of a PR uses the Preview values too, but Telegram only calls the one URL you set, so the staging bot always talks to https://shop-os-staging.vercel.app.
 
 ### Sign in with Google (T-ACC-9)
 
