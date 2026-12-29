@@ -79,6 +79,7 @@ function toError(error: PostgrestError): ContactError {
   )
     return "phoneTaken";
   if (error.message === "contact_manager_only") return "notAllowed";
+  if (error.message === "contact_has_bills") return "hasBills";
   throw error;
 }
 

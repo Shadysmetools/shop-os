@@ -1,3 +1,4 @@
+import type { ContactType } from "../contact-repository";
 import { contactSearchTerm, contactSearchText } from "../contact-search";
 
 import {
@@ -16,12 +17,21 @@ export class FakeContactLedgerRepository implements ContactLedgerRepository {
   // contact id -> its shop and its lines, newest first.
   private contacts = new Map<
     string,
-    { shopId: string; name: string; entries: LedgerEntry[] }
+    {
+      shopId: string;
+      name: string;
+      type: ContactType;
+      entries: LedgerEntry[];
+    }
   >();
 
-  newContact(shopId: string, name = "Contact"): string {
+  newContact(
+    shopId: string,
+    name = "Contact",
+    type: ContactType = "customer",
+  ): string {
     const id = crypto.randomUUID();
-    this.contacts.set(id, { shopId, name, entries: [] });
+    this.contacts.set(id, { shopId, name, type, entries: [] });
     return id;
   }
 
@@ -61,7 +71,23 @@ export class FakeContactLedgerRepository implements ContactLedgerRepository {
     );
   }
 
-  async owing(shopId: string, { query = "", page, pageSize }: OwingSearch) {
+  async owing(shopId: string, search: OwingSearch) {
+    return this.debts(shopId, search, (c) => c.balance > 0);
+  }
+
+  async owed(shopId: string, search: OwingSearch) {
+    return this.debts(
+      shopId,
+      search,
+      (c) => c.balance < 0 && c.type !== "customer",
+    );
+  }
+
+  private debts(
+    shopId: string,
+    { query = "", page, pageSize }: OwingSearch,
+    wanted: (c: { balance: number; type: ContactType }) => boolean,
+  ) {
     const phone = "+201000000000";
     const term = contactSearchTerm(query);
     const debtors = [...this.contacts]
@@ -70,13 +96,13 @@ export class FakeContactLedgerRepository implements ContactLedgerRepository {
         id,
         name: c.name,
         phone,
-        type: "customer" as const,
+        type: c.type,
         balance: sum(c.entries),
       }))
       .filter(
-        (c) => c.balance > 0 && contactSearchText(c.name, phone).includes(term),
+        (c) => wanted(c) && contactSearchText(c.name, phone).includes(term),
       )
-      .sort((a, b) => b.balance - a.balance);
+      .sort((a, b) => Math.abs(b.balance) - Math.abs(a.balance));
     const start = (page - 1) * pageSize;
     return {
       items: debtors.slice(start, start + pageSize),

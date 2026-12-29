@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { ContactType } from "../contact-repository";
 import type {
   ContactLedgerRepository,
   LedgerEntryType,
@@ -12,7 +13,7 @@ export type LedgerContractSetup = {
   repo: ContactLedgerRepository; // acts as an owner of one shop
   shopId: string; // that shop
   /** Adds a new contact (no entries yet) to that shop; returns its id. */
-  newContact(name?: string): Promise<string>;
+  newContact(name?: string, type?: ContactType): Promise<string>;
   /** An entry a later ticket will write: an invoice, a payment... */
   addEntry(
     contactId: string,
@@ -189,6 +190,40 @@ export function contactLedgerContract(
         expect.arrayContaining([big, small]),
       );
       expect(everyone.items.every((c) => c.balance > 0)).toBe(true);
+    });
+
+    it("owed: only suppliers we owe, the biggest debt first, by page and by name", async () => {
+      const { repo, shopId, newContact, addEntry } = setup();
+      const we = async (name: string, amount: number, type: ContactType) => {
+        const id = await newContact(name, type);
+        await addEntry(id, "bill", amount);
+        return id;
+      };
+      const small = await we("مورد أحمد", -100, "supplier");
+      const big = await we("مورد محمود", -900, "both");
+      await we("مورد مديون", 500, "supplier"); // paid too much: owes us
+      await we("مورد عميل", -300, "customer"); // not a supplier
+      const paid = await we("مورد دفعنا", -300, "supplier");
+      await addEntry(paid, "supplier_payment", 300);
+
+      const search = { query: "مورد", page: 1, pageSize: 25 };
+      const all = await repo.owed(shopId, search);
+      expect(all.total).toBe(2);
+      expect(all.items.map((c) => [c.id, c.type, c.balance])).toEqual([
+        [big, "both", -900],
+        [small, "supplier", -100],
+      ]);
+      const second = await repo.owed(shopId, {
+        ...search,
+        page: 2,
+        pageSize: 1,
+      });
+      expect(second.items.map((c) => c.id)).toEqual([small]);
+      expect(second.total).toBe(2);
+      expect(await repo.owed(shopId, { ...search, page: 9 })).toEqual({
+        items: [],
+        total: 2,
+      });
     });
 
     it("the statement gives at most `limit` lines, the newest", async () => {

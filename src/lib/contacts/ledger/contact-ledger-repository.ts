@@ -13,7 +13,8 @@ import type { ContactType } from "../contact-repository";
 //   - fake-contact-ledger-repository.ts: in memory, for unit tests
 // Both must pass contact-ledger-repository.contract.ts.
 
-/** Today people only add "opening". The others come with SAL and PUR. */
+/** People only add "opening" by hand. The others come from sales and
+ * purchases. */
 export const ledgerEntryTypes = [
   "opening", // what was owed before Shop OS
   "invoice",
@@ -43,13 +44,13 @@ export type ContactBalance = {
   opening: number | null; // the part set as opening balance; null = never set
 };
 
-/** Someone who owes us, as the list shows them. */
+/** Someone who owes us, or a supplier we owe, as the lists show them. */
 export type Debtor = {
   id: string;
   name: string;
   phone: string;
   type: ContactType;
-  balance: number; // piastres, always above 0
+  balance: number; // piastres: above 0 = they owe us, below 0 = we owe them
 };
 export type OwingSearch = {
   query?: string; // part of a name or phone, as typed; empty = everyone
@@ -77,6 +78,12 @@ export interface ContactLedgerRepository {
   /** "Who owes me": active contacts with a balance above 0, the biggest
    * first, one page at a time; and how many there are. */
   owing(
+    shopId: string,
+    search: OwingSearch,
+  ): Promise<{ items: Debtor[]; total: number }>;
+  /** "Suppliers I owe" (T-PUR-4): active suppliers with a balance below 0,
+   * the biggest debt first, in the same way. */
+  owed(
     shopId: string,
     search: OwingSearch,
   ): Promise<{ items: Debtor[]; total: number }>;

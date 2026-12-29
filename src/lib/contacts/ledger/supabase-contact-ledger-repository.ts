@@ -62,10 +62,24 @@ export class SupabaseContactLedgerRepository implements ContactLedgerRepository 
     );
   }
 
-  async owing(shopId: string, { query = "", page, pageSize }: OwingSearch) {
+  owing(shopId: string, search: OwingSearch) {
+    return this.debts("contacts_owing", shopId, search);
+  }
+
+  owed(shopId: string, search: OwingSearch) {
+    return this.debts("suppliers_owed", shopId, search);
+  }
+
+  /** The biggest debt first: the highest balance of who owes us, the lowest
+   * (the most below 0) of who we owe. */
+  private async debts(
+    list: "contacts_owing" | "suppliers_owed",
+    shopId: string,
+    { query = "", page, pageSize }: OwingSearch,
+  ) {
     const matching = (head: boolean) =>
       this.supabase.rpc(
-        "contacts_owing",
+        list,
         {
           p_shop_id: shopId,
           p_pattern: containsPattern(contactSearchTerm(query)),
@@ -74,7 +88,7 @@ export class SupabaseContactLedgerRepository implements ContactLedgerRepository 
       );
     const from = (page - 1) * pageSize;
     const { data, error, count } = await matching(false)
-      .order("balance", { ascending: false })
+      .order("balance", { ascending: list === "suppliers_owed" })
       .order("id") // the same balance: a fixed order, so pages don't overlap
       .range(from, from + pageSize - 1);
     // Past the last page: PostgREST answers PGRST103 and no count.
