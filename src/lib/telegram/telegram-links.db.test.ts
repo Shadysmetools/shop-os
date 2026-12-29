@@ -176,6 +176,25 @@ describe("/link <code>", () => {
 });
 
 describe("5 wrong codes", () => {
+  it("a successful link in between doesn't wipe the wrong tries (review #206)", async () => {
+    // Anyone can own a shop: without this, 4 guesses + linking your own code,
+    // again and again, would never be blocked.
+    const chat = newTelegramId();
+    for (let i = 0; i < 4; i++)
+      expect((await link("000000", chat)).status).toBe("invalid");
+    expect((await link((await newCode()).code, chat)).status).toBe("linked");
+    expect((await link("000000", chat)).status).toBe("blocked");
+  });
+
+  it("the tries count again from zero an hour after the first one", async () => {
+    const chat = newTelegramId();
+    for (let i = 0; i < 4; i++) await link("000000", chat);
+    await asAdmin("PATCH", `telegram_link_guard?chat_id=eq.${chat}`, {
+      window_started_at: new Date(Date.now() - 3_601_000).toISOString(),
+    });
+    expect((await link("000000", chat)).status).toBe("invalid");
+  });
+
   it("block the chat for 1 hour, even for the right code", async () => {
     const chat = newTelegramId();
     const results = [];
@@ -218,6 +237,38 @@ describe("5 wrong codes", () => {
 });
 
 describe("unlink", () => {
+  it("also makes a code that wasn't used yet useless", async () => {
+    const { code } = await newCode();
+    await unlink();
+    expect((await link(code, newTelegramId())).status).toBe("invalid");
+  });
+
+  it("a code made by an owner who was then demoted does nothing", async () => {
+    const { code } = await newCode();
+    await asAdmin(
+      "PATCH",
+      `shop_members?shop_id=eq.${shopId}&user_id=eq.${manager.id}`,
+      { role: "owner" },
+    );
+    await asAdmin(
+      "PATCH",
+      `shop_members?shop_id=eq.${shopId}&user_id=eq.${owner.id}`,
+      { role: "manager" },
+    );
+    const result = await link(code, newTelegramId());
+    await asAdmin(
+      "PATCH",
+      `shop_members?shop_id=eq.${shopId}&user_id=eq.${owner.id}`,
+      { role: "owner" },
+    );
+    await asAdmin(
+      "PATCH",
+      `shop_members?shop_id=eq.${shopId}&user_id=eq.${manager.id}`,
+      { role: "manager" },
+    );
+    expect(result.status).toBe("invalid");
+  });
+
   it("the owner ends the link; the bot no longer finds the shop", async () => {
     const telegramId = newTelegramId();
     await link((await newCode()).code, telegramId);

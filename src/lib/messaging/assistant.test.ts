@@ -61,6 +61,16 @@ describe("/link <code>", () => {
     }
   });
 
+  it("a code typed in Arabic or Persian digits is the same code (review #206)", async () => {
+    for (const text of ["/link ٤٨٢٩١٣", "/link ۴۸۲۹۱۳"]) {
+      const links = fakeLinks({ status: "linked", shopName: "Ahmed Mobile" });
+      await createAssistant(links)(message(text));
+      expect(links.link).toHaveBeenCalledWith(
+        expect.objectContaining({ code: "482913" }),
+      );
+    }
+  });
+
   it("a wrong code and a blocked chat get their own answer, with no shop data", async () => {
     const wrong = await createAssistant(fakeLinks({ status: "invalid" }))(
       message("/link 000000", "en"),

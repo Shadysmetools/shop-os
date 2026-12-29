@@ -6,7 +6,9 @@
 --    bot. The webhook calls link_telegram_chat with the secret key; it uses
 --    the code up and saves the link: this Telegram user -> this shop + owner.
 -- 3. 5 wrong or expired codes from one chat: that chat can't try for 1 hour
---    (telegram_link_guard). Without that, 1,000,000 codes are guessable.
+--    (telegram_link_guard). Without that, 1,000,000 codes are guessable. A
+--    successful link does not reset the count (else: 4 guesses + your own
+--    shop's code, again and again).
 -- 4. telegram_link_for(telegram user) is how the bot finds the shop, and only
 --    while the person is still the shop's owner. unlink_telegram ends it.
 --
@@ -96,6 +98,10 @@ begin
     raise exception 'only the owner can link Telegram' using errcode = '42501';
   end if;
 
+  -- One at a time per owner and shop, so two quick clicks can't leave two
+  -- live codes.
+  perform pg_advisory_xact_lock(hashtextextended(p_shop_id::text || v_user::text, 0));
+
   -- My older codes for this shop stop working, and expired ones go away
   -- (so their digits can be given out again).
   delete from public.telegram_link_codes c
@@ -164,6 +170,10 @@ begin
     join public.telegram_link_codes c on c.id = l.code_id
     where c.code_hash = v_hash and l.telegram_user_id = p_telegram_user_id
       and l.revoked_at is null and c.used_at > now() - interval '10 minutes'
+      and exists (
+        select 1 from public.shop_members m
+        where m.shop_id = l.shop_id and m.user_id = l.user_id and m.role = 'owner'
+      )
   ) then
     return query
       select 'linked'::text, s.name from public.telegram_links l
@@ -210,7 +220,9 @@ begin
     (shop_id, user_id, telegram_user_id, chat_id, telegram_username, code_id)
   values (v_code.shop_id, v_code.user_id, p_telegram_user_id, p_chat_id,
           left(nullif(p_username, ''), 64), v_code.id);
-  delete from public.telegram_link_guard g where g.chat_id = p_chat_id;
+  -- The wrong tries are NOT wiped here: anyone can own a shop, and linking
+  -- their own code between guesses would otherwise reset the count forever.
+  -- They expire on their own, an hour after the first one.
 
   select s.name into v_shop from public.shops s where s.id = v_code.shop_id;
   return query select 'linked'::text, v_shop;
@@ -256,6 +268,9 @@ begin
   if (select auth.uid()) is null or not private.has_role(p_shop_id, array['owner']) then
     raise exception 'only the owner can unlink Telegram' using errcode = '42501';
   end if;
+  -- A code I made but didn't use stops working too (it may have leaked).
+  delete from public.telegram_link_codes c
+  where c.shop_id = p_shop_id and c.user_id = (select auth.uid()) and c.used_at is null;
   update public.telegram_links l set revoked_at = now()
   where l.shop_id = p_shop_id and l.user_id = (select auth.uid())
     and l.revoked_at is null;
