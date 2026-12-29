@@ -16,8 +16,13 @@ const SEND_TIMEOUT_MS = 10_000;
 type TelegramUpdate = {
   update_id?: number;
   message?: {
-    from?: { id?: number; is_bot?: boolean; language_code?: string };
-    chat?: { id?: number };
+    from?: {
+      id?: number;
+      is_bot?: boolean;
+      username?: string;
+      language_code?: string;
+    };
+    chat?: { id?: number; type?: string };
     text?: string;
   };
 };
@@ -69,7 +74,10 @@ export class TelegramAdapter implements MessagingChannel {
       !text ||
       !from?.id ||
       from.is_bot ||
-      chatId === undefined
+      chatId === undefined ||
+      // T-AI-2: only a private chat with the bot. In a group, a linked
+      // owner's answers would reach everyone in it.
+      message?.chat?.type !== "private"
     )
       return { kind: "ignored" };
 
@@ -80,6 +88,9 @@ export class TelegramAdapter implements MessagingChannel {
         id: String(update.update_id),
         chatId: String(chatId),
         senderId: String(from.id),
+        ...(typeof from.username === "string" && from.username
+          ? { senderUsername: from.username }
+          : {}),
         text,
         ...(from.language_code ? { languageCode: from.language_code } : {}),
       },

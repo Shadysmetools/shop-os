@@ -87,6 +87,7 @@ This is our main difference from Odoo, Daftra and Zoho. It must be correct and s
 
 ## Edge cases
 
+- **Who can link (T-AI-2):** only the shop's **owner**, in v1. A manager or cashier gets no code. If the owner stops being an owner, the bot stops answering for that shop at once. A code is 6 digits, valid 10 minutes, used once; a new code makes the old one useless. 5 wrong or expired codes from one chat block that chat from linking for 1 hour. The bot answers only in a private chat, never in a group. `/link <code>` and `/start <code>` (what the bot link sends) both work.
 - Telegram retries a webhook if we take too long. Reply fast and use `update_id` to ignore duplicates.
 - Claude API is down or slow. Reply "I can't answer right now, try again in a minute" and log the error.
 - Shop hits the monthly token cap. Reply with a clear message. Commands like `/today` still work without Claude.
