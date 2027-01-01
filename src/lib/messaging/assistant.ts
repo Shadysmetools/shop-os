@@ -64,6 +64,7 @@ export function createAssistant(links: TelegramLinks, ask: Ask): Assistant {
       });
       if (result.kind === "answer") return result.text;
       if (result.kind === "not_linked") return t("notLinked");
+      if (result.kind === "too_long") return t("tooLong");
       return t(result.kind === "cant_help" ? "cantHelp" : "tryLater");
     } catch (error) {
       // Never the text: it may be a code or the owner's question.

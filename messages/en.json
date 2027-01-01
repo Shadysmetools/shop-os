@@ -1101,6 +1101,7 @@
     "notLinked": "Please link your shop first: in Shop OS open Settings → Telegram, tap Link Telegram and send me /link and the 6-digit code.",
     "howToLink": "To link your shop: in Shop OS open Settings → Telegram, tap Link Telegram and send me /link and the 6-digit code, like /link 123456.",
     "cantHelp": "Sorry, I can't help with that. I only answer questions about your shop.",
+    "tooLong": "That's a long message. Please ask a shorter question (up to 1,000 characters).",
     "tryLater": "I can't answer right now, try again in a minute."
   },
   "TelegramSettings": {

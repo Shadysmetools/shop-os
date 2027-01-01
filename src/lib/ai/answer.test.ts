@@ -96,8 +96,18 @@ afterEach(() => vi.restoreAllMocks());
 describe("a question about today's sales", () => {
   it("calls sales_summary, sends its real numbers back, answers with Claude's text", async () => {
     vi.spyOn(console, "info").mockImplementation(() => {});
+    const call = toolCall("sales_summary", {
+      from: "2027-01-01",
+      to: "2027-01-01",
+    });
+    // Thinking comes back too: it must go back unchanged (review #209).
+    (call.content as unknown[]).unshift({
+      type: "thinking",
+      thinking: "",
+      signature: "sig",
+    });
     const { client, create } = claude(
-      toolCall("sales_summary", { from: "2027-01-01", to: "2027-01-01" }),
+      call,
       reply("النهارده بعت بـ 4,350.00 جنيه في 12 فاتورة."),
     );
     const d = db({ ai_sales_summary: summary });
@@ -112,15 +122,15 @@ describe("a question about today's sales", () => {
       expect.objectContaining({ p_telegram_user_id: "42" }),
     );
     const second = sent(create, 1);
+    expect(second.messages[1]).toEqual({
+      role: "assistant",
+      content: call.content,
+    });
     const results = second.messages.at(-1)!.content as {
       type: string;
-      tool_use_id: string;
       content: string;
     }[];
-    expect(results[0]).toMatchObject({
-      type: "tool_result",
-      tool_use_id: "t" + (nextId - 1),
-    });
+    expect(results[0]).toMatchObject({ type: "tool_result" });
     expect(JSON.parse(results[0].content).rows[0].sales).toBe("4350.00");
   });
 
@@ -273,11 +283,64 @@ describe("when it can't answer", () => {
     expect(await ask(client, db())(question("?"))).toEqual({ kind: "failed" });
   });
 
-  it("a very long answer is cut to fit one Telegram message", async () => {
+  it("a very long answer is cut to fit one Telegram message, never inside an emoji", async () => {
     vi.spyOn(console, "info").mockImplementation(() => {});
-    const { client } = claude(reply("x".repeat(5000), "max_tokens"));
+    const { client } = claude(reply("x".repeat(3999) + "😀😀"));
     const out = await ask(client, db())(question("?"));
-    expect(out.kind === "answer" && out.text.length).toBeLessThanOrEqual(4000);
+    expect(out).toEqual({ kind: "answer", text: "x".repeat(3999) + "😀" });
+  });
+
+  it("stopped by max_tokens: failed, a cut answer is never sent as complete (review #209)", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { client } = claude(reply("Today's total is 4,3", "max_tokens"));
+    expect(await ask(client, db())(question("?"))).toEqual({ kind: "failed" });
+  });
+
+  it("room for thinking and the answer: max_tokens 4000 (review #209)", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const { client, create } = claude(reply("ok"));
+    await ask(client, db())(question("?"));
+    expect(sent(create, 0).max_tokens).toBe(4000);
+  });
+
+  it("a question over 1,000 characters: too_long, Claude is never called", async () => {
+    const { client, create } = claude();
+    const d = db();
+    expect(await ask(client, d)(question("x".repeat(1001)))).toEqual({
+      kind: "too_long",
+    });
+    expect(create).not.toHaveBeenCalled();
+    expect(d.call).not.toHaveBeenCalled();
+  });
+
+  it("one deadline for the whole answer: slow Claude gives up in time, usage logged (review #209)", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let signal: AbortSignal | undefined;
+    const create = vi.fn(
+      (
+        _params: MessageCreateParamsNonStreaming,
+        options?: { signal?: AbortSignal },
+      ) => {
+        void _params;
+        signal = options?.signal;
+        return new Promise<BetaMessage>(() => {}); // never answers
+      },
+    );
+    const started = Date.now();
+    const out = await createAsk({
+      claude: () => ({ create }),
+      db: db(),
+      deadlineMs: 50,
+    })(question("?"));
+    expect(out).toEqual({ kind: "failed" });
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(signal?.aborted).toBe(true); // the request itself is cancelled
+    expect(info.mock.calls[0][1]).toMatchObject({
+      requests: 1,
+      outcome: "failed",
+    });
   });
 });
 
@@ -311,11 +374,34 @@ describe("token usage, per shop", () => {
       .mockResolvedValueOnce(toolCall("low_stock", {}))
       .mockRejectedValueOnce(new Error("down"));
     await ask({ create }, db())(question("?"));
+    // requests = calls tried (the 2nd failed); tokens = what came back.
     expect(info.mock.calls[0][1]).toMatchObject({
       shop_id: "shop-1",
-      requests: 1,
+      requests: 2,
       input_tokens: 100,
       outcome: "failed",
+    });
+  });
+
+  it("also when the very first call fails; the model is the one that answered", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await ask(
+      { create: vi.fn().mockRejectedValue(new Error("down")) },
+      db(),
+    )(question("?"));
+    expect(info.mock.calls[0][1]).toMatchObject({
+      requests: 1,
+      outcome: "failed",
+    });
+    info.mockClear();
+    const { client } = claude({
+      ...reply("ok"),
+      model: "claude-haiku-5-5-served",
+    } as BetaMessage);
+    await ask(client, db())(question("?"));
+    expect(info.mock.calls[0][1]).toMatchObject({
+      model: "claude-haiku-5-5-served",
     });
   });
 });

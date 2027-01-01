@@ -158,6 +158,7 @@ describe("a linked chat asks (T-AI-4)", () => {
       /only answer questions about your shop/i,
     );
     expect(await answerFor({ kind: "failed" })).toMatch(/try again/i);
+    expect(await answerFor({ kind: "too_long" })).toMatch(/shorter/i);
   });
 });
 
