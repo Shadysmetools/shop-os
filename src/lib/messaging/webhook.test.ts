@@ -41,6 +41,30 @@ describe("handleWebhook", () => {
     expect(send).toHaveBeenCalledWith("4242", "Hello");
   });
 
+  it("a slow answer: 200 first, the answer is sent after (Telegram's timeout, T-AI-4)", async () => {
+    const { channel, send } = fakeChannel({ kind: "message", message });
+    let finish: (text: string) => void = () => {};
+    const assistant = vi.fn(
+      () => new Promise<string>((done) => (finish = done)),
+    );
+    const tasks: (() => Promise<void>)[] = [];
+    const response = await handleWebhook(
+      channel,
+      request,
+      assistant,
+      (task) => {
+        tasks.push(task);
+      },
+    );
+    expect(response.status).toBe(200);
+    expect(send).not.toHaveBeenCalled();
+    expect(tasks).toHaveLength(1);
+    const running = tasks[0]();
+    finish("4,350.00 EGP");
+    await running;
+    expect(send).toHaveBeenCalledWith("4242", "4,350.00 EGP");
+  });
+
   it("unauthorized: 401, no assistant, nothing sent", async () => {
     const { channel, send } = fakeChannel({ kind: "unauthorized" });
     const assistant = vi.fn();

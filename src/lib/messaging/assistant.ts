@@ -2,6 +2,7 @@ import { createTranslator } from "next-intl";
 
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
+import type { Ask } from "@/lib/ai/answer";
 import { toWesternDigits } from "@/lib/digits";
 import type { TelegramLinks } from "@/lib/telegram/telegram-links";
 
@@ -12,7 +13,8 @@ import type { Assistant } from "./webhook";
 // - `/link 123456` (or `/start 123456`, what the bot link sends) links this
 //   chat to the shop whose owner made the code.
 // - Anything else from a chat that isn't linked: how to link, and no data.
-// - A linked chat: for now only the shop's name; T-AI-3/4 add the answers.
+// - A linked chat: anything else is a question for Claude (T-AI-4,
+//   src/lib/ai/answer.ts), with the sender Telegram verified.
 // Arabic unless the person's Telegram app is in English (PRD 07).
 
 // Persian keyboards type ۰-۹ (toWesternDigits does Arabic ٠-٩).
@@ -32,7 +34,7 @@ function translatorFor(message: IncomingMessage) {
   });
 }
 
-export function createAssistant(links: TelegramLinks): Assistant {
+export function createAssistant(links: TelegramLinks, ask: Ask): Assistant {
   return async (message) => {
     const t = translatorFor(message);
     const command = COMMAND.exec(message.text.trim());
@@ -54,7 +56,15 @@ export function createAssistant(links: TelegramLinks): Assistant {
       }
       const link = await links.findLink(message.senderId);
       if (!link) return t("notLinked");
-      return t("linkedHello", { shop: link.shopName });
+      const result = await ask({
+        text: message.text,
+        telegramUserId: message.senderId,
+        shopId: link.shopId,
+        ...(message.languageCode ? { languageCode: message.languageCode } : {}),
+      });
+      if (result.kind === "answer") return result.text;
+      if (result.kind === "not_linked") return t("notLinked");
+      return t(result.kind === "cant_help" ? "cantHelp" : "tryLater");
     } catch (error) {
       // Never the text: it may be a code or the owner's question.
       console.error("Telegram assistant failed", {

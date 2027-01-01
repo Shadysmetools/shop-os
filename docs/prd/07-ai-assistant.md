@@ -96,6 +96,16 @@ Code: `src/lib/ai/tools.ts` (schemas generated from zod, sent as-is to the Claud
 
 Errors: `unknown_tool`, `invalid_input`, `not_linked` (no active link, or no longer the owner), `failed`.
 
+## Answers (T-AI-4)
+
+- `src/lib/ai/answer.ts` loops: call Claude with the five tools -> run the ones it asks for -> send the results back, until it answers. At most 3 tool rounds; the 4th request allows no tools, so it answers from what it has.
+- **Models (Strategy, `model-choice.ts`):** `claude-haiku-5-5` at low effort; `claude-sonnet-5-5` at medium effort when the question names a month, quarter or year (English or Arabic), with the API's refusal fallback.
+- **System prompt:** `src/lib/ai/prompts/assistant.md`, version on its first line. It gets the shop's name (quoted as data), currency, time zone and today. Rules: numbers only from tool results, say "I don't know" when no tool fits, only questions about this shop, the question's language (Egyptian Arabic for Arabic), short plain text.
+- **Telegram's timeout:** the webhook answers 200 at once; the answer is sent after (Next `after()`).
+- **Token usage:** one `AI usage` log line per question (shop, model, prompt version, tokens, tools, latency, outcome; never the words). The `ai_audit_log` table comes with T-AI-5.
+- A refusal gets "I only answer questions about your shop"; Claude down or no key gets "try again in a minute".
+- One question at a time: the bot doesn't remember earlier messages yet.
+
 ## Screens
 
 | Screen | Description |
