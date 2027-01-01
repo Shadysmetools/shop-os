@@ -1095,12 +1095,13 @@
     "makeSale": "Make a sale"
   },
   "Telegram": {
-    "linked": "Linked to {shop}. You'll be able to ask about your shop here soon.",
+    "linked": "Linked to {shop}. Ask me about your shop: today's sales, top products, who owes you, low stock.",
     "wrongCode": "That code is wrong or has expired. Get a new one in Shop OS: Settings → Telegram → Link Telegram.",
     "blocked": "Too many wrong codes. Try again in an hour.",
     "notLinked": "Please link your shop first: in Shop OS open Settings → Telegram, tap Link Telegram and send me /link and the 6-digit code.",
     "howToLink": "To link your shop: in Shop OS open Settings → Telegram, tap Link Telegram and send me /link and the 6-digit code, like /link 123456.",
-    "linkedHello": "Hello! This chat is linked to {shop}. Questions about your shop come soon.",
+    "cantHelp": "Sorry, I can't help with that. I only answer questions about your shop.",
+    "tooLong": "That's a long message. Please ask a shorter question (up to 1,000 characters).",
     "tryLater": "I can't answer right now, try again in a minute."
   },
   "TelegramSettings": {

@@ -2,6 +2,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { POST } from "./route";
 
+// Next's after() only works inside a real request: here it keeps the work,
+// and the test runs it once the response is back (T-AI-4).
+const later: (() => Promise<void>)[] = [];
+vi.mock("next/server", () => ({
+  after: (task: () => Promise<void>) => {
+    later.push(task);
+  },
+}));
+const runLater = async () => {
+  while (later.length) await later.shift()!();
+};
+
 // T-AI-1: the webhook as Telegram calls it. Env vars and Telegram's API are
 // stand-ins here; e2e/telegram-webhook-smoke.spec.ts checks the 401s on the
 // running app (and on staging after every deploy).
@@ -44,6 +56,8 @@ describe("POST /api/telegram/webhook", () => {
     );
 
     expect(response.status).toBe(200);
+    expect(fetch).not.toHaveBeenCalled(); // the answer comes after the 200
+    await runLater();
     expect(fetch).toHaveBeenCalledOnce();
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
       chat_id: "4242",

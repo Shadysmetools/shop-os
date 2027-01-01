@@ -160,6 +160,7 @@ Names from `.env.example`:
 | `TELEGRAM_BOT_TOKEN` | the **staging** bot's token | the **production** bot's token | **No**, server only |
 | `TELEGRAM_WEBHOOK_SECRET` | a random secret for staging | a different one for production | **No**, server only |
 | `TELEGRAM_BOT_USERNAME` | the staging bot's name, without @ (optional) | the production bot's name | No (it's public anyway) |
+| `ANTHROPIC_API_KEY` | a Claude API key for staging | a different key for production | **No**, server only |
 
 ## How to work
 
@@ -218,6 +219,8 @@ One bot per environment, so a test message never reaches a real shop. For each o
    ```
    `set` also drops messages Telegram is still holding for the bot (so old ones don't arrive at once); run it when nobody is writing to the bot, for example after changing the secret.
 5. Send the bot any message: it says how to link. As the shop's owner, open **Settings → Telegram**, tap **Link Telegram** and send the bot `/link` and the code (T-AI-2). Delete `.env.telegram` afterwards if you like; Vercel keeps the values.
+
+**Answers (T-AI-4).** A linked owner's question goes to Claude (`claude-haiku-5-5`; `claude-sonnet-5-5` for a month, quarter or year) with the read-only tools of T-AI-3. Set `ANTHROPIC_API_KEY` in Vercel for that environment: a key from the Claude Console (console.anthropic.com → API keys), one per environment, never in a PR or a screenshot. Without it the bot answers "try again in a minute". Telegram gets its 200 at once and the answer follows. Each answer logs one `AI usage` line in Vercel's logs (shop, model, tokens; never the words).
 
 A Vercel preview link of a PR uses the Preview values too, but Telegram only calls the one URL you set, so the staging bot always talks to https://shop-os-staging.vercel.app.
 

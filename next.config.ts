@@ -20,6 +20,8 @@ const nextConfig: NextConfig = {
     "/app/sales/[id]/pdf": ["./src/lib/invoice-pdf/fonts/*.ttf"],
     "/app/sales/[id]/share": ["./src/lib/invoice-pdf/fonts/*.ttf"],
     "/app/reports/pdf": ["./src/lib/invoice-pdf/fonts/*.ttf"],
+    // T-AI-4: the assistant's system prompt is read from its file.
+    "/api/telegram/webhook": ["./src/lib/ai/prompts/*.md"],
   },
   turbopack: {
     rules: {
