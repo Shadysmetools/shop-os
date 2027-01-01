@@ -23,6 +23,8 @@ describe("chooseModel", () => {
       "كابل مشهور",
       "2 year warranty chargers",
       "sales in the last 7 days",
+      "بشكل عام المحل عامل إيه؟", // "in general"
+      "12 month warranty cables",
     ])
       expect(chooseModel(q), q).toEqual({
         model: "claude-haiku-5-5",
@@ -53,6 +55,12 @@ describe("chooseModel", () => {
       "مبيعات ٣ أشهر",
       "وبالشهر اللي فات؟",
       "المبيعات في مارس",
+      // Re-review #209.
+      "آخر شهرين",
+      "الشهرين اللي فاتوا",
+      "كسبت كام شهريًا؟",
+      "الأرباح سنويا",
+      "الأشهر اللي فاتت",
     ])
       expect(chooseModel(q), q).toEqual({
         model: "claude-sonnet-5-5",

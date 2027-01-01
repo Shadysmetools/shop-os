@@ -21,15 +21,17 @@ const ENGLISH = new Set(
   ),
 );
 const ARABIC = new Set(
-  "شهر شهور الشهور شهري شهرية سنة سنه سنين سنوات سنتين سنوي سنوية عام يناير فبراير مارس أبريل ابريل مايو يونيو يوليو أغسطس اغسطس سبتمبر أكتوبر اكتوبر نوفمبر ديسمبر".split(
+  "شهر شهرين شهور الشهور شهري شهرية شهريا سنة سنه سنين سنوات سنتين سنوي سنوية سنويا يناير فبراير مارس أبريل ابريل مايو يونيو يوليو أغسطس اغسطس سبتمبر أكتوبر اكتوبر نوفمبر ديسمبر".split(
     " ",
   ),
 );
-// Only with ال: "الربع اللي فات" is a quarter, "ربع كيلو" is a quarter kilo.
-const ARABIC_EXACT = new Set(["الربع"]);
-// أشهر is "months" after a number ("٣ أشهر"), else "most famous".
+// Only with ال: "الربع اللي فات" is a quarter, "ربع كيلو" is a quarter kilo;
+// "العام ده" is this year, "بشكل عام" is "in general".
+const ARABIC_EXACT = new Set(["الربع", "العام", "والعام"]);
+// أشهر is "months" after a number ("٣ أشهر") or with ال ("الأشهر اللي
+// فاتت"), else "most famous".
 const MONTHS_AFTER_NUMBER = new Set(["أشهر", "اشهر"]);
-// "2 year warranty" isn't a report: English years need no number in front.
+const THE_MONTHS = new Set(["الأشهر", "الاشهر"]);
 const DAYS = /^(days?|يوم|أيام|ايام)$/;
 
 const stripArabic = (word: string) => {
@@ -45,18 +47,20 @@ function isLongRange(question: string): boolean {
     toWesternDigits(question)
       .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
       .toLowerCase()
+      // Harakat and tanween: "شهريًا" is "شهريا".
+      .replace(/[\u064B-\u065F\u0670]/g, "")
       .match(/[\p{L}\p{M}]+|\d+/gu) ?? [];
   return words.some((word, i) => {
     const before = words[i - 1];
     if (/^\d+$/.test(word)) return false;
     if (/^[a-z]+$/.test(word)) {
       if (!ENGLISH.has(word)) return DAYS.test(word) && Number(before) > 31;
-      // "may I…" isn't the month. "a 2 year warranty" (singular after a
-      // number) isn't a range; "the last 2 years" is.
+      // "may I…" isn't the month. "a 2 year warranty", "12 month warranty"
+      // (singular after a number) aren't ranges; "the last 2 years" is.
       if (word === "may") return false;
-      return !(word === "year" && /^\d+$/.test(before ?? ""));
+      return !(/^(year|month)$/.test(word) && /^\d+$/.test(before ?? ""));
     }
-    if (ARABIC_EXACT.has(word)) return true;
+    if (ARABIC_EXACT.has(word) || THE_MONTHS.has(word)) return true;
     if (MONTHS_AFTER_NUMBER.has(word)) return /^\d+$/.test(before ?? "");
     if (DAYS.test(word)) return Number(before) > 31;
     return ARABIC.has(stripArabic(word));

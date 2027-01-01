@@ -19,8 +19,9 @@ import {
 // Telegram gets its 200 at once; the answer is sent after (after()), so a
 // slow model never makes Telegram send the message again.
 
-// Room for the answer after the 200: up to 4 Claude calls (25 s timeout each
-// is the worst case, a normal answer takes a few seconds).
+// Room for the answer after the 200: src/lib/ai/answer.ts gives all its
+// Claude calls one 45 s deadline, leaving time to send "try again". A normal
+// answer takes a few seconds.
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
